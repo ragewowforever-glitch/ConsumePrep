@@ -65,15 +65,114 @@ local function IconButton(parent, texture, size, tip)
 	return b
 end
 
--- Scaled copies of the game's font objects; changing ns.db.settings.fontScale updates every
--- text in the window at once (font strings follow their font object).
+-- Copies of the game's font objects with the chosen font and style; changing them updates
+-- every text in the window at once (font strings follow their font object).
+-- Size is not done here: the whole window scales (UI.ApplyScale), so text and layout grow together.
 local fontCache = {}
+
+UI.FONTS = {
+	{ key = "default", name = "Game default" },
+	{ key = "FRIZ", name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+	{ key = "ARIAL", name = "Arial Narrow (thin)", path = "Fonts\\ARIALN.TTF" },
+	{ key = "SKURRI", name = "Skurri", path = "Fonts\\SKURRI.TTF" },
+	{ key = "MORPHEUS", name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
+}
+UI.FONT_STYLES = {
+	{ key = "default", name = "Game default" },
+	{ key = "NONE", name = "Plain", flags = "" },
+	{ key = "OUTLINE", name = "Outline (bolder)", flags = "OUTLINE" },
+	{ key = "THICKOUTLINE", name = "Thick outline (boldest)", flags = "THICKOUTLINE" },
+}
+
+-- The built-in fonts, plus any from LibSharedMedia when another addon provides it.
+function UI.FontList()
+	local list = {}
+	for _, f in ipairs(UI.FONTS) do
+		list[#list + 1] = f
+	end
+	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+	if LSM and LSM.List then
+		local seen = {}
+		for _, f in ipairs(UI.FONTS) do
+			seen[f.name] = true
+		end
+		for _, name in ipairs(LSM:List("font") or {}) do
+			if not seen[name] then
+				list[#list + 1] = { key = "LSM:" .. name, name = name, path = LSM:Fetch("font", name) }
+			end
+		end
+	end
+	return list
+end
+
+local function fontPath(key)
+	for _, f in ipairs(UI.FontList()) do
+		if f.key == key then
+			return f.path
+		end
+	end
+end
+
+local function fontFlags(key)
+	for _, f in ipairs(UI.FONT_STYLES) do
+		if f.key == key then
+			return f.flags
+		end
+	end
+end
 
 local function applyFontScale(f)
 	local path, size, flags = f.basePath, f.baseSize, f.baseFlags
 	if path and size then
-		local scale = (ns.db and ns.db.settings and ns.db.settings.fontScale) or 1
-		f:SetFont(path, math.floor(size * scale + 0.5), flags or "")
+		local s = ns.db and ns.db.settings or {}
+		local ok = f:SetFont(fontPath(s.fontFace) or path, size, fontFlags(s.fontStyle) or flags or "")
+		if ok == false then
+			f:SetFont(path, size, flags or "")
+		end
+	end
+end
+
+-- Window scale: every ConsumePrep window (not the tracker) grows and shrinks as a whole.
+local scaledFrames = {}
+UI.MIN_SCALE, UI.MAX_SCALE = 0.7, 2.0
+
+function UI.Scale()
+	local s = ns.db and ns.db.settings and ns.db.settings.uiScale or 1
+	return math.max(UI.MIN_SCALE, math.min(UI.MAX_SCALE, s))
+end
+
+local function ScaleFrame(f)
+	scaledFrames[#scaledFrames + 1] = f
+	f:SetScale(UI.Scale())
+	if f.SetClampedToScreen then
+		f:SetClampedToScreen(true)
+	end
+	return f
+end
+UI.ScaleFrame = ScaleFrame
+
+-- Shrinks the main window if it would no longer fit on screen at this scale.
+function UI.FitToScreen(frame)
+	if not (frame and frame.GetEffectiveScale and UIParent.GetWidth) then
+		return
+	end
+	local ratio = (UIParent:GetEffectiveScale() or 1) / (frame:GetEffectiveScale() or 1)
+	local maxW = (UIParent:GetWidth() or 0) * ratio - 20
+	local maxH = (UIParent:GetHeight() or 0) * ratio - 20
+	local w, h = frame:GetWidth(), frame:GetHeight()
+	if maxW > 0 and maxH > 0 and w and h and (w > maxW or h > maxH) then
+		frame:SetSize(math.max(560, math.min(w, maxW)), math.max(420, math.min(h, maxH)))
+	end
+end
+
+function UI.ApplyScale()
+	local s = UI.Scale()
+	for _, f in ipairs(scaledFrames) do
+		f:SetScale(s)
+	end
+	UI.FitToScreen(_G.ConsumePrepFrame)
+	if UI.LayoutUseButtons then
+		UI.LayoutUseButtons()
 	end
 end
 
@@ -98,6 +197,7 @@ function UI.ApplyFontScale()
 		applyFontScale(f)
 	end
 end
+UI.ApplyFont = UI.ApplyFontScale
 
 local function Text(parent, font, text)
 	local fs = parent:CreateFontString(nil, "OVERLAY", font or FONT)
@@ -200,6 +300,9 @@ local function Panel(parent, name)
 	f:SetBackdrop(BACKDROP)
 	f:SetBackdropColor(0.06, 0.06, 0.08, 0.96)
 	f:SetBackdropBorderColor(0.5, 0.5, 0.55, 1)
+	if parent == UIParent then
+		ScaleFrame(f)
+	end
 	return f
 end
 
@@ -1573,7 +1676,7 @@ function UI.StartItemDrag(row)
 		return
 	end
 	if not Drag then
-		Drag = CreateFrame("Frame", "ConsumePrepDrag", UIParent, "BackdropTemplate")
+		Drag = ScaleFrame(CreateFrame("Frame", "ConsumePrepDrag", UIParent, "BackdropTemplate"))
 		Drag:SetFrameStrata("TOOLTIP")
 		Drag:SetSize(220, 24)
 		if Drag.SetBackdrop then
@@ -1993,10 +2096,23 @@ function UI.BuildPreparePage(page)
 end
 
 -- Edit mode is per session and starts off, so the list can't be rearranged by accident.
-function UI.SetFontScale(v)
-	v = math.floor(math.max(0.8, math.min(1.4, v)) * 10 + 0.5) / 10
-	ns.db.settings.fontScale = v
-	UI.ApplyFontScale()
+function UI.SetScale(v)
+	v = math.floor(math.max(UI.MIN_SCALE, math.min(UI.MAX_SCALE, v)) * 10 + 0.5) / 10
+	ns.db.settings.uiScale = v
+	UI.ApplyScale()
+	UI.Refresh()
+end
+UI.SetFontScale = UI.SetScale
+
+function UI.SetFontFace(key)
+	ns.db.settings.fontFace = key
+	UI.ApplyFont()
+	UI.Refresh()
+end
+
+function UI.SetFontStyle(key)
+	ns.db.settings.fontStyle = key
+	UI.ApplyFont()
 	UI.Refresh()
 end
 
@@ -2599,8 +2715,10 @@ function UI.LayoutUseButtons()
 				n = n + 1
 				local b = GetUseButton(n)
 				local scale = row.usePH:GetEffectiveScale() / uiScale
+				-- same size as the (possibly scaled) window, placed over the row's placeholder
+				b:SetScale(scale)
 				b:ClearAllPoints()
-				b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * scale, cy * scale)
+				b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
 				b:SetAttribute("item", "item:" .. e.use.id)
 				b:SetAttribute("target-slot", e.slot)
 				b.def = e.use
@@ -3331,29 +3449,73 @@ function UI.BuildSettingsPage(page)
 		ReloadUI()
 	end)
 
-	-- text size for this window
-	local fl = Text(page, "GameFontNormal", "Text size")
-	fl:SetPoint("LEFT", relearn, "RIGHT", 18, 0)
-	local fMinus = IconButton(page, TEX.minus, 16, "Smaller text")
+	-- size of the whole window (text and layout together), font and font style
+	cur = line(30)
+	local fl = Text(page, "GameFontNormal", "Size")
+	fl:SetPoint("TOPLEFT", 6, cur - 6)
+	local fMinus = IconButton(page, TEX.minus, 16, "Smaller")
 	fMinus:SetPoint("LEFT", fl, "RIGHT", 8, 0)
 	local fVal = Text(page, "GameFontHighlight", "")
 	fVal:SetPoint("LEFT", fMinus, "RIGHT", 4, 0)
-	fVal:SetWidth(40)
+	fVal:SetWidth(44)
 	fVal:SetJustifyH("CENTER")
-	local fPlus = IconButton(page, TEX.plus, 16, "Larger text")
+	local fPlus = IconButton(page, TEX.plus, 16, "Larger: the whole window grows, so text never overflows")
 	fPlus:SetPoint("LEFT", fVal, "RIGHT", 4, 0)
-	local function bumpFont(delta)
-		UI.SetFontScale((ns.db.settings.fontScale or 1) + delta)
-		fVal:SetText(string.format("%d%%", (ns.db.settings.fontScale or 1) * 100 + 0.5))
+	local function showScale()
+		fVal:SetText(string.format("%d%%", UI.Scale() * 100 + 0.5))
 	end
 	fMinus:SetScript("OnClick", function()
-		bumpFont(-0.1)
+		UI.SetScale(UI.Scale() - 0.1)
+		showScale()
 	end)
 	fPlus:SetScript("OnClick", function()
-		bumpFont(0.1)
+		UI.SetScale(UI.Scale() + 0.1)
+		showScale()
+	end)
+	local function nameOf(list, key)
+		for _, f in ipairs(list) do
+			if f.key == key then
+				return f.name
+			end
+		end
+		return list[1].name
+	end
+	local ffl = Text(page, "GameFontNormal", "Font")
+	ffl:SetPoint("LEFT", fPlus, "RIGHT", 24, 0)
+	local face = Button(page, "", 170, 22)
+	face:SetPoint("LEFT", ffl, "RIGHT", 8, 0)
+	face:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			for _, f in ipairs(UI.FontList()) do
+				root:CreateRadio(f.name, function()
+					return (ns.db.settings.fontFace or "default") == f.key
+				end, function()
+					UI.SetFontFace(f.key)
+					UI.RefreshSettings()
+				end)
+			end
+		end)
+	end)
+	local fsl = Text(page, "GameFontNormal", "Style")
+	fsl:SetPoint("LEFT", face, "RIGHT", 16, 0)
+	local style = Button(page, "", 170, 22)
+	style:SetPoint("LEFT", fsl, "RIGHT", 8, 0)
+	style:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			for _, f in ipairs(UI.FONT_STYLES) do
+				root:CreateRadio(f.name, function()
+					return (ns.db.settings.fontStyle or "default") == f.key
+				end, function()
+					UI.SetFontStyle(f.key)
+					UI.RefreshSettings()
+				end)
+			end
+		end)
 	end)
 	S.updaters[#S.updaters + 1] = function()
-		fVal:SetText(string.format("%d%%", (ns.db.settings.fontScale or 1) * 100 + 0.5))
+		showScale()
+		face:SetText(nameOf(UI.FontList(), ns.db.settings.fontFace or "default") .. "  v")
+		style:SetText(nameOf(UI.FONT_STYLES, ns.db.settings.fontStyle or "default") .. "  v")
 	end
 
 	cur = line(24)
@@ -3375,6 +3537,7 @@ function UI.ApplyDefaultLayout()
 	ns.Tracker.ResetPosition()
 	ns.MinimapButton.ResetPosition()
 	UI.ApplyFontScale()
+	UI.ApplyScale()
 	if F then
 		F:ClearAllPoints()
 		F:SetPoint("CENTER")

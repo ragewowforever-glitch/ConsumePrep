@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed:** larger text no longer overflows the window. **Text size** is now **Size**: the whole
+  window scales (70 % to 200 %), text and layout together. Your old text size carries over.
+- **Font** and **Style** (plain, outline, thick outline) choices in Settings, including
+  LibSharedMedia fonts when available.
+
 ## v0.4.1
 
 v0.4.0 and v0.4.1 were both released on the same day, so this lists everything in both.

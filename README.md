@@ -101,7 +101,9 @@ the shopping list as text.
   opens **Settings** (Options and Import / Export).
 - Drag the title area to move the window. Drag the **bottom-right corner** to resize it. Position
   and size are remembered.
-- Text size is set in **Settings → Options → Text size** (80 % to 140 %).
+- **Settings → Options → Size** makes the whole window larger or smaller (70 % to 200 %), text and
+  layout together, so bigger text always fits. **Font** and **Style** (plain, outline, thick
+  outline) are next to it; fonts from LibSharedMedia appear there too if another addon provides them.
 - The window remembers the tab you were on.
 
 ---
@@ -624,7 +626,9 @@ Click the **cogwheel** at the top right. Settings has two sub-tabs: **Options** 
 | I play | Presets: Leveling, PvP, Raiding, or Custom (tick below). Same as the first-time setup. |
 | Tutorial | *Show the tutorial next time I open ConsumePrep*, **Start tutorial** to replay it now, **Setup...** to reopen the first-time question. |
 | I prepare for | Open world / Dungeons / Raids / PvP. Untick what you never do: it disappears from the list menu, Readiness, Check and the tracker (your lists for it are kept). At least one stays on. |
-| Text size | 100% | Text size in the window, 80 % to 140 % |
+| Size | 100% | Size of the ConsumePrep windows, text and layout together, 70 % to 200 % |
+| Font | Game default | Friz Quadrata, Arial Narrow (thin), Skurri, Morpheus, or LibSharedMedia fonts |
+| Style | Game default | Plain, Outline (bolder) or Thick outline (boldest) |
 
 ### Profiles
 

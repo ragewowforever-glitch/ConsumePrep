@@ -1042,11 +1042,28 @@ end
 
 do -- font size, resize, raid ready bosses
 	local UI = ns.UI
-	UI.SetFontScale(2)
-	check(ns.db.settings.fontScale == 1.4, "font scale capped at 140%")
-	UI.SetFontScale(0.1)
-	check(ns.db.settings.fontScale == 0.8, "font scale floored at 80%")
-	UI.SetFontScale(1)
+	local F0 = _G.ConsumePrepFrame
+	local scaleSet
+	F0.SetScale = function(self, v) scaleSet = v end
+	UI.SetScale(5)
+	check(ns.db.settings.uiScale == 2 and scaleSet == 2, "window scale capped at 200% and applied to the window")
+	UI.SetScale(0.1)
+	check(ns.db.settings.uiScale == 0.7 and scaleSet == 0.7, "window scale floored at 70%")
+	UI.SetScale(1.3)
+	check(math.abs(UI.Scale() - 1.3) < 0.001, "130%")
+	UI.SetScale(1)
+	F0.SetScale = nil
+	-- fonts
+	local fonts = {}
+	for _, f in ipairs(UI.FontList()) do fonts[f.key] = f end
+	check(fonts.ARIAL and fonts.FRIZ and fonts.default, "font list")
+	UI.SetFontFace("ARIAL")
+	UI.SetFontStyle("OUTLINE")
+	check(ns.db.settings.fontFace == "ARIAL" and ns.db.settings.fontStyle == "OUTLINE", "font and style saved")
+	local ok, err = pcall(UI.RefreshSettings)
+	check(ok, "settings refresh with font menus: " .. tostring(err))
+	UI.SetFontFace("default")
+	UI.SetFontStyle("default")
 	local F = _G.ConsumePrepFrame
 	local cursor = { 500, 500 }
 	GetCursorPosition = function() return cursor[1], cursor[2] end
@@ -1387,13 +1404,14 @@ do -- profile reset also resets sizes and positions
 	ns.db.framePos = { "TOPLEFT", "BOTTOMLEFT", 10, 700 }
 	ns.db.trackerPos = { "TOP", "TOP", 0, -300 }
 	ns.db.minimapAngle = 90
-	ns.db.settings.fontScale = 1.3
+	ns.db.settings.uiScale = 1.3
+	ns.db.settings.fontFace = "ARIAL"
 	ns.db.settings.showTracker = false
 	ns.db.readyRaid = "ONY"
 	ns.ResetProfile()
 	ns.UI.ApplyDefaultLayout()
 	check(ns.db.frameSize == nil and ns.db.framePos == nil and ns.db.trackerPos == nil and ns.db.minimapAngle == nil, "sizes and positions reset")
-	check(ns.db.settings.fontScale == 1 and ns.db.settings.showTracker == true, "display settings reset too")
+	check(ns.db.settings.uiScale == 1 and ns.db.settings.fontFace == "default" and ns.db.settings.showTracker == true, "display settings reset too")
 	check(ns.db.readyRaid == nil, "remembered picks reset")
 end
 
@@ -1649,6 +1667,18 @@ do -- feedback links
 	check(lk.box:GetText():find("feature_request"), "/cprep idea")
 	lk.box:GetScript("OnTextChanged")(lk.box, true)
 	check(lk.box:GetText() == lk.url, "link can't be edited by accident")
+end
+
+do -- old text size setting carries over as the window size; display settings follow profile switches
+	local settings = { fontScale = 1.3 }
+	local copy = {}
+	for k, v in pairs(ns.db.settings) do copy[k] = v end
+	ns.db.settings.uiScale = 1.4
+	ns.SetProfile("ScaleTest")
+	check(ns.db.settings.uiScale == 1.4, "window size kept when switching profile")
+	ns.SetProfile("Default")
+	ns.DeleteProfile("ScaleTest")
+	ns.db.settings.uiScale = 1
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

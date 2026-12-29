@@ -29,7 +29,9 @@ local DEFAULT_SETTINGS = {
 	listName = "ConsumePrep",
 	readyAlert = true,
 	hideDisabled = false,
-	fontScale = 1,
+	uiScale = 1,
+	fontFace = "default",
+	fontStyle = "default",
 	learnTooltips = true,
 	hideProfItems = true,
 	hideHighLevel = true,
@@ -61,10 +63,15 @@ local PROFILE_KEYS = {
 	overrides = true, specs = true, collapsed = true, raidExpanded = true,
 }
 -- Display settings that stay the same when you switch profile.
-local DISPLAY_SETTINGS = { "showTracker", "trackerLocked", "showMinimap", "checkRaid" }
+local DISPLAY_SETTINGS = { "showTracker", "trackerLocked", "showMinimap", "checkRaid", "uiScale", "fontFace", "fontStyle" }
 
 local function initProfile(p)
 	p.settings = p.settings or {}
+	-- the old "Text size" becomes the window size (text and layout now grow together)
+	if p.settings.fontScale and p.settings.uiScale == nil then
+		p.settings.uiScale = p.settings.fontScale
+	end
+	p.settings.fontScale = nil
 	copyDefaults(p.settings, DEFAULT_SETTINGS)
 	p.settings.raidFilter = p.settings.raidFilter or {}
 	p.settings.raidHours = p.settings.raidHours or {}
