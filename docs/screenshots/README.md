@@ -16,9 +16,9 @@ players' names or guild tags are left out.
 | `tracker-tooltip.png` | Hovering the Weapon icon on the tracker | Buff tracker and quick check |
 | `quick-check.png` | Quick check opened for Weapon | Buff tracker and quick check |
 | `tracker-menu.png` | Tracker right-click menu (track for, show) | Buff tracker and quick check |
-| `settings.png` | Settings / Options | Settings |
+| `settings.png` | Settings, General section (sidebar) | Settings |
 
-To retake: `settings.png` and `editor.png` (from before the setup / tutorial / leveling options),
+To retake: `editor.png` (from before the setup / tutorial / leveling options),
 `prepare.png` with the search box (the current one predates it).
 
 CurseForge: `docs/curseforge.md` shows four of these straight from GitHub (raw URLs). Uploading

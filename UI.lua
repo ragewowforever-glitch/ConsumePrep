@@ -1192,7 +1192,11 @@ end
 local WN
 function UI.ShowWhatsNew(versionKey)
 	versionKey = versionKey or ns.VersionKey(ns.AddonVersion()) or ns.WHATS_NEW[1].version
-	local entry = ns.WhatsNewFor(versionKey) or ns.WHATS_NEW[1]
+	-- everything new since the version you last saw, newest first
+	local entry = ns.WhatsNewSince(ns.db.whatsNewSeen or "0.3.1", versionKey)
+	if not entry or #entry.items == 0 then
+		entry = ns.WhatsNewFor(versionKey) or ns.WHATS_NEW[1]
+	end
 	if not WN then
 		WN = Panel(UIParent, "ConsumePrepWhatsNew")
 		WN:SetSize(480, 440)
@@ -3341,9 +3345,11 @@ function UI.BuildSettingsPage(outer)
 	end
 	local navVersion = Text(nav, "GameFontDisableSmall", "")
 	navVersion:SetPoint("BOTTOMLEFT", 12, 10)
+	navVersion:SetPoint("RIGHT", nav, "RIGHT", -8, 0)
+	navVersion:SetWordWrap(false)
 	S.updaters[#S.updaters + 1] = function()
 		local v = ns.AddonVersion()
-		navVersion:SetText("ConsumePrep " .. (ns.VersionKey(v) and ("v" .. ns.VersionKey(v)) or "(development copy)"))
+		navVersion:SetText(ns.VersionKey(v) and ("Version " .. ns.VersionKey(v)) or "Development copy")
 	end
 
 	-- one frame per section: title, description, a gold rule, then the body

@@ -1659,7 +1659,21 @@ do -- what's new
 	local onHide = wn:GetScript("OnHide"); onHide(wn)
 	check(ns.db.whatsNewSeen == "0.4.1" and not ns.ShouldShowWhatsNew(), "seen once")
 	ns.db.whatsNewSeen = "0.4.0"
-	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.1", "saw 0.4.0 already: not shown again")
+	check(ns.ShouldShowWhatsNew(), "saw 0.4.0: 0.4.1 notes still new")
+	ns.UI.ShowWhatsNew("0.4.1")
+	check(wn.body:GetText():find("Report a bug") and not wn.body:GetText():find("As mats"), "only what's new since 0.4.0")
+	wn:GetScript("OnHide")(wn)
+	-- several updates at once: everything since the last seen version
+	ns.AddonVersion = function() return "v0.4.2" end
+	ns.db.whatsNewSeen = "0.3.1"
+	ns.UI.CheckWhatsNew()
+	local body = wn.body:GetText()
+	check(body:find("As mats") and body:find("Report a bug") and body:find("Pick your font") and not body:find("Gold cost"), "0.3.1 -> 0.4.2 shows 0.4.0, 0.4.1 and 0.4.2 notes")
+	check(body:find("Pick your font") < body:find("As mats"), "newest first")
+	wn:GetScript("OnHide")(wn)
+	check(ns.db.whatsNewSeen == "0.4.2", "marked seen")
+	check(ns.VersionLess("0.4.2", "0.4.10") and not ns.VersionLess("0.4.2", "0.4.2") and ns.VersionLess("0.3.9", "0.4"), "version compare")
+	ns.AddonVersion = function() return "v0.4.1" end
 	ns.AddonVersion = function() return "v9.9.9" end
 	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "9.9.9", "version without notes: silent")
 	SlashCmdList.CONSUMEPREP("news")

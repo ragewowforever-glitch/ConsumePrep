@@ -1,23 +1,16 @@
 # Changelog
 
-## Unreleased
+## v0.4.2
 
-- **Fixed:** larger text no longer overflows the window. **Text size** is now **Size**: the whole
-  window scales (70 % to 200 %), text and layout together. Your old text size carries over.
-- **Settings redesigned**: a sidebar with General, Planning, Look & feel, Notifications,
-  Import / Export, Help & feedback and About. Each section scrolls when it doesn't fit.
-- **Look & feel** has a live preview of the font and style.
-- New option: turn off the *What's new* window after updates (Notifications).
-- **Font** and **Style** (plain, outline, thick outline) choices in Settings, including
-  LibSharedMedia fonts when available.
-
-## v0.4.1
-
-v0.4.0 and v0.4.1 were both released on the same day, so this lists everything in both.
+v0.4.0, v0.4.1 and v0.4.2 came out together, so this lists everything in all three.
 
 ### New
-- **Report a bug / Suggest a feature** in Settings, or `/cprep bug` and `/cprep idea`: a link to a
-  short GitHub form with your version and spec filled in. *(new in v0.4.1)*
+- **Settings redesigned** *(v0.4.2)*: a sidebar with General, Planning, Look & feel, Notifications,
+  Import / Export, Help & feedback and About. Each section scrolls when it doesn't fit.
+- **Font** and **Style** *(v0.4.2)*: plain, outline or thick outline, with a live preview;
+  LibSharedMedia fonts appear too when another addon provides them.
+- **Report a bug / Suggest a feature** *(v0.4.1)* in Settings > Help & feedback, or `/cprep bug` and
+  `/cprep idea`: a link to a short GitHub form with your version and spec filled in.
 - **As materials** in the Send to Auctionator window: send what an item is made from (herbs,
   oils, vials) instead of the item. Built-in recipes for common raid consumables; recipes from
   your own profession window are read too.
@@ -30,6 +23,10 @@ v0.4.0 and v0.4.1 were both released on the same day, so this lists everything i
 - **What's new** window once after each update; also in Settings and `/cprep news`.
 
 ### Changed
+- **Size** *(v0.4.2)* replaces Text size and scales the whole window, 70 % to 200 %, so larger text
+  no longer spills out of the window. Your old text size carries over.
+- **What's new** *(v0.4.2)* lists everything since the last version you saw, and can be turned off
+  in Settings > Notifications.
 - Group buff report: one line per missing buff type (flask, elixir, food) with counts, wrapped
   to fit chat; says how many players were out of range.
 - Export shopping list matches what Send would send.

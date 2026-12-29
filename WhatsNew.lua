@@ -4,9 +4,25 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.4.2",
+		items = {
+			{ "Bigger text that fits",
+				"Settings > Look & feel > |cffffd100Size|r now scales the whole window, 70 % to 200 %. Text, rows and buttons grow together, so nothing spills over any more." },
+			{ "Pick your font",
+				"Choose the |cffffd100Font|r and |cffffd100Style|r (plain, outline or thick outline) and see them in a live preview. Fonts from LibSharedMedia show up too." },
+			{ "Settings, reorganized",
+				"Settings now has a sidebar: General, Planning, Look & feel, Notifications, Import / Export, Help & feedback and About." },
+		},
+	},
+	{
 		version = "0.4.1",
-		-- players who already saw the 0.4.0 window aren't shown it again
-		seenAs = { "0.4.0" },
+		items = {
+			{ "Report a bug or suggest a feature",
+				"Settings > Help & feedback, or |cff66bbff/cprep bug|r and |cff66bbff/cprep idea|r, gives you a link to a short form with your version and spec already filled in." },
+		},
+	},
+	{
+		version = "0.4.0",
 		items = {
 			{ "Buy the herbs, not the flask",
 				"In the Send to Auctionator window, tick |cffffd100As mats|r next to an item to shop for what it's made from instead: 2 Flasks of the Titans become 60 Gromsblood, 20 Stonescale Oil and 2 Black Lotus. Materials shared by several items are added up, minus what you already have." },
@@ -20,8 +36,6 @@ ns.WHATS_NEW = {
 				"Turn on |cffffd100Edit|r and drag an item onto another category to move it there, or onto another item to reorder." },
 			{ "Share your setup",
 				"Settings > Import / Export > |cffffd100Export setup (CSV)|r copies your whole list for a spec: categories, order, ticks, amounts and per-raid changes. A guildmate pastes it into the same box and clicks Import." },
-			{ "Report a bug or suggest a feature",
-				"Settings > |cffffd100Report a bug|r / |cffffd100Suggest a feature|r, or |cff66bbff/cprep bug|r and |cff66bbff/cprep idea|r, gives you a link to a short form with your version and spec already filled in." },
 			{ "This window",
 				"Shows once after each update. Open it again any time from Settings or with |cff66bbff/cprep news|r." },
 		},
@@ -51,6 +65,39 @@ function ns.AddonVersion()
 	return ok and v or nil
 end
 
+-- "0.4.2" < "0.4.10"
+function ns.VersionLess(a, b)
+	local pa, pb = {}, {}
+	for n in tostring(a or ""):gmatch("%d+") do
+		pa[#pa + 1] = tonumber(n)
+	end
+	for n in tostring(b or ""):gmatch("%d+") do
+		pb[#pb + 1] = tonumber(n)
+	end
+	for i = 1, math.max(#pa, #pb) do
+		local x, y = pa[i] or 0, pb[i] or 0
+		if x ~= y then
+			return x < y
+		end
+	end
+	return false
+end
+
+-- All notes newer than `seen` up to `current`, newest first, as one entry.
+function ns.WhatsNewSince(seen, current)
+	local items = {}
+	for _, e in ipairs(ns.WHATS_NEW) do
+		local newer = not seen or ns.VersionLess(seen, e.version)
+		local notAhead = not current or not ns.VersionLess(current, e.version)
+		if newer and notAhead then
+			for _, it in ipairs(e.items) do
+				items[#items + 1] = it
+			end
+		end
+	end
+	return { version = current or (ns.WHATS_NEW[1] and ns.WHATS_NEW[1].version), items = items }
+end
+
 function ns.WhatsNewFor(versionKey)
 	for _, e in ipairs(ns.WHATS_NEW) do
 		if e.version == versionKey then
@@ -78,16 +125,7 @@ function ns.ShouldShowWhatsNew()
 		ns.db.whatsNewSeen = key
 		return false
 	end
-	local entry = ns.WhatsNewFor(key)
-	if entry and seen then
-		for _, v in ipairs(entry.seenAs or {}) do
-			if v == seen then
-				ns.db.whatsNewSeen = key
-				return false
-			end
-		end
-	end
-	if not entry then
+	if #ns.WhatsNewSince(seen or "0.3.1", key).items == 0 then
 		ns.db.whatsNewSeen = key
 		return false
 	end
