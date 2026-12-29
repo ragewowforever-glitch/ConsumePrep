@@ -4,7 +4,9 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
-		version = "0.4.0",
+		version = "0.4.1",
+		-- players who already saw the 0.4.0 window aren't shown it again
+		seenAs = { "0.4.0" },
 		items = {
 			{ "Buy the herbs, not the flask",
 				"In the Send to Auctionator window, tick |cffffd100As mats|r next to an item to shop for what it's made from instead: 2 Flasks of the Titans become 60 Gromsblood, 20 Stonescale Oil and 2 Black Lotus. Materials shared by several items are added up, minus what you already have." },
@@ -18,6 +20,8 @@ ns.WHATS_NEW = {
 				"Turn on |cffffd100Edit|r and drag an item onto another category to move it there, or onto another item to reorder." },
 			{ "Share your setup",
 				"Settings > Import / Export > |cffffd100Export setup (CSV)|r copies your whole list for a spec: categories, order, ticks, amounts and per-raid changes. A guildmate pastes it into the same box and clicks Import." },
+			{ "Report a bug or suggest a feature",
+				"Settings > |cffffd100Report a bug|r / |cffffd100Suggest a feature|r, or |cff66bbff/cprep bug|r and |cff66bbff/cprep idea|r, gives you a link to a short form with your version and spec already filled in." },
 			{ "This window",
 				"Shows once after each update. Open it again any time from Settings or with |cff66bbff/cprep news|r." },
 		},
@@ -70,7 +74,16 @@ function ns.ShouldShowWhatsNew()
 		ns.db.whatsNewSeen = key
 		return false
 	end
-	if not ns.WhatsNewFor(key) then
+	local entry = ns.WhatsNewFor(key)
+	if entry and seen then
+		for _, v in ipairs(entry.seenAs or {}) do
+			if v == seen then
+				ns.db.whatsNewSeen = key
+				return false
+			end
+		end
+	end
+	if not entry then
 		ns.db.whatsNewSeen = key
 		return false
 	end

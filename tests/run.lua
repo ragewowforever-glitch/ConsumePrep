@@ -1611,20 +1611,22 @@ do -- what's new
 	local real = ns.AddonVersion
 	ns.AddonVersion = function() return "@project-version@" end
 	check(not ns.ShouldShowWhatsNew(), "dev copy: no popup")
-	ns.AddonVersion = function() return "v0.4.0" end
+	ns.AddonVersion = function() return "v0.4.1" end
 	local setup = ns.db.setupDone
 	ns.db.whatsNewSeen, ns.db.setupDone = nil, nil
-	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.0", "new player: no popup, marked seen")
+	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.1", "new player: no popup, marked seen")
 	ns.db.whatsNewSeen, ns.db.setupDone = "0.3.1", true
 	local show, key = ns.ShouldShowWhatsNew()
-	check(show and key == "0.4.0", "updated player: popup")
+	check(show and key == "0.4.1", "updated player: popup")
 	ns.UI.CheckWhatsNew()
 	local wn = _G.ConsumePrepWhatsNew
-	check(wn and wn:IsShown() and wn.title:GetText():find("0.4.0"), "popup shown with the version")
+	check(wn and wn:IsShown() and wn.title:GetText():find("0.4.1"), "popup shown with the version")
 	check(wn.body:GetText():find("As mats"), "notes listed")
 	wn.ok:Click()
 	local onHide = wn:GetScript("OnHide"); onHide(wn)
-	check(ns.db.whatsNewSeen == "0.4.0" and not ns.ShouldShowWhatsNew(), "seen once")
+	check(ns.db.whatsNewSeen == "0.4.1" and not ns.ShouldShowWhatsNew(), "seen once")
+	ns.db.whatsNewSeen = "0.4.0"
+	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.1", "saw 0.4.0 already: not shown again")
 	ns.AddonVersion = function() return "v9.9.9" end
 	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "9.9.9", "version without notes: silent")
 	SlashCmdList.CONSUMEPREP("news")

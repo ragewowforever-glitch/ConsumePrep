@@ -1,13 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.4.1
 
-- **Report a bug / Suggest a feature** in Settings, or `/cprep bug` and `/cprep idea`: a link to a
-  short GitHub form with your version and spec filled in.
-
-## v0.4.0
+v0.4.0 and v0.4.1 were both released on the same day, so this lists everything in both.
 
 ### New
+- **Report a bug / Suggest a feature** in Settings, or `/cprep bug` and `/cprep idea`: a link to a
+  short GitHub form with your version and spec filled in. *(new in v0.4.1)*
 - **As materials** in the Send to Auctionator window: send what an item is made from (herbs,
   oils, vials) instead of the item. Built-in recipes for common raid consumables; recipes from
   your own profession window are read too.
