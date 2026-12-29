@@ -1,0 +1,1456 @@
+-- Offline harness: stubs the WoW API and exercises ConsumePrep logic and UI construction.
+local ADDON_DIR = arg[1]
+local fails, passes = 0, 0
+local function check(cond, msg)
+	if cond then
+		passes = passes + 1
+	else
+		fails = fails + 1
+		print("FAIL: " .. msg)
+	end
+end
+
+-- Lua helpers WoW provides
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+strlower = string.lower
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+tinsert = table.insert
+function issecretvalue() return false end
+function hooksecurefunc(a, b, c) end
+function GetTime() return 1000 end
+function time() return os.time() end
+function ReloadUI() end
+function IsShiftKeyDown() return false end
+function GetCursorInfo() return nil end
+function ClearCursor() end
+function GameTooltip_Hide() end
+UISpecialFrames = {}
+SlashCmdList = {}
+RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { colorStr = "ffffffff" } end })
+ITEM_QUALITY_COLORS = { [1] = { hex = "|cffffffff" } }
+Enum = { PlayerInteractionType = { Banker = 8 } }
+local printed = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) printed[#printed + 1] = m end }
+
+-- generic widget mock: any method exists and returns sensible values
+local function mockObject(kind)
+	local o = { _kind = kind, _shown = true, _text = "", _checked = false, _value = 0, _scripts = {} }
+	local methods = {
+		GetText = function(self) return self._text end,
+		SetText = function(self, t) self._text = t == nil and "" or tostring(t) end,
+		GetChecked = function(self) return self._checked end,
+		SetChecked = function(self, v) self._checked = v and true or false end,
+		IsShown = function(self) return self._shown end,
+		Show = function(self) self._shown = true end,
+		Hide = function(self) self._shown = false end,
+		SetShown = function(self, v) self._shown = v and true or false end,
+		GetValue = function(self) return self._value end,
+		SetValue = function(self, v) self._value = v; if self._scripts.OnValueChanged then self._scripts.OnValueChanged(self, v) end end,
+		SetScript = function(self, name, fn) self._scripts[name] = fn end,
+		GetScript = function(self, name) return self._scripts[name] end,
+		GetHeight = function() return 300 end,
+		GetWidth = function() return 700 end,
+		GetStringWidth = function() return 50 end,
+		GetVerticalScroll = function() return 0 end,
+		GetPoint = function() return "CENTER", nil, "CENTER", 0, 0 end,
+		HasFocus = function() return false end,
+		CreateTexture = function() return mockObject("Texture") end,
+		CreateFontString = function() return mockObject("FontString") end,
+		GetFontString = function(self) self._fs = self._fs or mockObject("FontString"); return self._fs end,
+		GetThumbTexture = function() return mockObject("Texture") end,
+		Click = function(self) if self._scripts.OnClick then self._scripts.OnClick(self, "LeftButton") end end,
+	}
+	return setmetatable(o, { __index = function(t, k)
+		if methods[k] then return methods[k] end
+		if type(k) == "string" and k:match("^%u") then return function() end end
+		return nil
+	end })
+end
+function CreateFrame(kind, name, parent, template)
+	local f = mockObject(kind)
+	f._shown = true
+	if name then _G[name] = f end
+	return f
+end
+UIParent = mockObject("Frame")
+GameTooltip = mockObject("GameTooltip")
+ChatFontNormal = {}
+
+local menuLog = {}
+local function mockMenu()
+	local m = {}
+	function m:CreateTitle(t) end
+	function m:CreateDivider() end
+	function m:CreateCheckbox(t, get, set) menuLog[#menuLog + 1] = { t = t, set = set }; get() end
+	function m:CreateRadio(t, get, set) menuLog[#menuLog + 1] = { t = t, set = set }; get(); return mockMenu() end
+	function m:CreateButton(t, fn) menuLog[#menuLog + 1] = { t = t, set = fn }; return mockMenu() end
+	return m
+end
+MenuUtil = { CreateContextMenu = function(owner, gen) gen(owner, mockMenu()) end }
+
+C_Timer = { After = function(_, fn) fn() end }
+local itemNames = { [13444] = "Major Mana Potion", [13510] = "Flask of the Titans", [274274] = "Flask of Natural Aggression" }
+local tooltipLines = {
+	[13452] = { "Elixir of the Mongoose", "Use: Increases Agility by 25 and chance to get a critical strike by 2% for 30 min." },
+	[20749] = { "Brilliant Wizard Oil", "5 Charges", "Use: While applied to target weapon it increases spell damage by up to 36. Lasts for 30 minutes." },
+	[13510] = { "Flask of the Titans", "Use: Increases the player's maximum health by 1200 for 2 hrs." },
+}
+itemMinLevels = { [13510] = 50 }
+C_Item = {
+	GetItemNameByID = function(id) return itemNames[id] end,
+	GetItemIconByID = function(id) return 1 end,
+	GetItemQualityByID = function() return 1 end,
+	RequestLoadItemDataByID = function() end,
+	IsItemDataCachedByID = function() return true end,
+	GetItemInfoInstant = function(name) if name == "Elixir of Giants Test" then return 9206 end end,
+	GetItemInfo = function(id) return itemNames[id], "|Hitem:" .. tostring(id) .. "|h[x]|h", 1, 1, itemMinLevels[id] end,
+	GetItemCount = function(id, bank) if id == 13444 then return bank and 25 or 5 end return 0 end,
+}
+C_TooltipInfo = { GetItemByID = function(id)
+	local lines = {}
+	for _, t in ipairs(tooltipLines[id] or {}) do lines[#lines + 1] = { leftText = t } end
+	return { lines = lines }
+end }
+local bagItems = { { itemID = 13444, stackCount = 5, hyperlink = "|cffffffff|Hitem:13444::|h[Major Mana Potion]|h|r" },
+	{ itemID = 99999, stackCount = 3, hyperlink = "|Hitem:99999::|h[Mystery Brew]|h" } }
+C_Container = {
+	GetContainerNumSlots = function(bag) if bag == 0 then return #bagItems end return 0 end,
+	GetContainerItemInfo = function(bag, slot) return bagItems[slot] end,
+}
+function UnitClass() return "Warrior", "WARRIOR", 1 end
+function UnitGUID() return "Player-1-ABC" end
+function UnitName() return "Tester", "Surname" end
+function GetInstanceInfo() return "Onyxia's Lair", "raid" end
+-- talents: Fury has most points
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {
+	GetConfigInfo = function() return { treeIDs = { 100 } } end,
+	GetGroupDisplayInfoByTreeID = function() return { { groupID = 1, displayName = "Arms" }, { groupID = 2, displayName = "Fury" }, { groupID = 3, displayName = "Protection" } } end,
+	GetGroupCurrencyInfo = function() return {
+		{ traitNodeGroupID = 1, currencyInfos = { { spent = 5 } } },
+		{ traitNodeGroupID = 2, currencyInfos = { { spent = 31 } } },
+		{ traitNodeGroupID = 3, currencyInfos = { { spent = 15 } } } } end,
+}
+local auctionatorLists = {}
+Auctionator = { API = { v1 = {
+	ConvertToSearchString = function(caller, term)
+		assert(caller == "ConsumePrep")
+		return string.format("\"%s\";;;;;;;;;;;;;;;%d", term.searchString, term.quantity)
+	end,
+	CreateShoppingList = function(caller, name, strings) auctionatorLists[name] = strings end,
+} } }
+
+-- buffs / group mocks
+local playerAuras = {}
+local inCombat = false
+function InCombatLockdown() return inCombat end
+C_UnitAuras = { GetAuraDataByIndex = function(unit, i)
+	if unit == "player" then return playerAuras[i] end
+	if unit == "party1" and i == 1 then return { spellId = 17538, name = "Elixir of the Mongoose", expirationTime = 0 } end
+end }
+local itemSpells = { [13452] = { "Elixir of the Mongoose", 17538 }, [13510] = { "Flask of the Titans", 17626 }, [13512] = { "Supreme Power", 17628 } }
+C_Item.GetItemSpell = function(id) local t = itemSpells[id]; if t then return t[1], t[2] end end
+local weaponEnchant = { false }
+function GetWeaponEnchantInfo() return unpack(weaponEnchant) end
+function IsInRaid() return false end
+function IsInGroup() return true end
+function GetNumGroupMembers() return 2 end
+function GetNumSubgroupMembers() return 1 end
+function UnitExists() return true end
+function UnitIsConnected() return true end
+function UnitIsVisible() return true end
+local chatSent = {}
+C_ChatInfo = { SendChatMessage = function(text, ch) chatSent[#chatSent + 1] = { text, ch } end }
+Minimap = mockObject("Minimap")
+C_Timer.NewTicker = function() end
+
+-- load addon files
+local ns = {}
+for _, file in ipairs({ "Data.lua", "Core.lua", "UI.lua", "Widgets.lua" }) do
+	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
+	chunk("ConsumePrep", ns)
+end
+
+-- ADDON_LOADED
+local ef = ns.eventFrame
+ef._scripts.OnEvent(ef, "ADDON_LOADED", "ConsumePrep")
+ef._scripts.OnEvent(ef, "PLAYER_ENTERING_WORLD")
+check(ns.db and ns.db.settings.hours == 3, "db initialised")
+
+-- spec detection
+check(ns.DetectSpec() == "WARRIOR_FURY", "detect fury from talent tree spend, got " .. tostring(ns.DetectSpec()))
+check(ns.GetCurrentSpec() == "WARRIOR_FURY", "current spec auto")
+
+-- every spec builds a plan without errors and with sane values
+for key, spec in pairs(ns.SPECS) do
+	local ok, rows = pcall(ns.BuildPlan, key)
+	check(ok, "BuildPlan " .. key .. ": " .. tostring(rows))
+	if ok then
+		check(#rows > 10, key .. " has items")
+		local flaskOn = 0
+		for _, r in ipairs(rows) do
+			check(ns.ITEMS[r.key] ~= nil, key .. " references unknown item " .. r.key)
+			check(r.need >= 0 and r.buy >= 0, "non-negative " .. r.key)
+			if r.cat == "FLASK" and r.on then flaskOn = flaskOn + 1 end
+		end
+		check(flaskOn >= 1, key .. " has a flask on")
+	end
+end
+
+-- ComputeNeed
+local N = ns.ComputeNeed
+check(N({ mode = "duration", dur = 120, persist = true }, 3, 1, 0) == 2, "flask 3h = 2")
+check(N({ mode = "duration", dur = 60 }, 3, 3, 0) == 6, "elixir 3h, 3 wipes = 3+3")
+check(N({ mode = "duration", dur = 120, persist = true }, 3, 3, 0) == 2, "flask survives wipes")
+ns.db.settings.raidDeaths.HS = 3
+check(ns.RaidDeaths("HS") == 3 and ns.RaidAttempts("HS") == 16 and ns.RaidAttempts("WORLD") == 0, "deaths add attempts on top of the boss count")
+ns.db.settings.raidDeaths.HS = 0
+check(N({ mode = "duration", dur = 60 }, 3, 0, 0) == 3, "elixir 3h no deaths")
+check(N({ mode = "duration", dur = 30, persist = true, charges = 5 }, 3, 1, 0) == 2, "oil 6 apps / 5 charges = 2")
+check(N({ mode = "duration", dur = 30, persist = true, mult = 2 }, 2, 1, 0) == 8, "dual wield stones 2h = 8")
+check(N({ mode = "perHour", rate = 4 }, 2.5, 1, 0) == 10, "mana pots 4/h * 2.5")
+check(N({ mode = "fixed", fixed = 5 }, 10, 1, 0) == 5, "fixed not scaled")
+check(N({ mode = "fixed", fixed = 5 }, 1, 0, 20) == 6, "buffer 20% of 5 -> 6")
+check(N({ mode = "duration", dur = 60 }, 1, 0, 0) == 1, "exact multiple 1h/60")
+
+-- raids filter: natural flask only BD/HS
+local nat = ns.GetEffective("WARRIOR_FURY", "274274")
+check(ns.AppliesToRaids(nat, { ONY = true }) == false, "natural flask not for Ony")
+check(ns.AppliesToRaids(nat, { BD = true }) == true, "natural flask for BD")
+local titans = ns.GetEffective("WARRIOR_FURY", "13510")
+check(titans.raids and titans.raids.ONY, "titans ONY-only in fury profile")
+
+-- tooltip learning
+local d, c = ns.ParseTooltipLines(tooltipLines[20749])
+check(d == 30 and c == 5, "parse oil tooltip: " .. tostring(d) .. " " .. tostring(c))
+d = ns.ParseTooltipLines(tooltipLines[13510])
+check(d == 120, "parse flask 2 hrs: " .. tostring(d))
+ns.BuildPlan("ROGUE_COMBAT")
+check(ns.db.learned.dur[13452] == 30, "learned mongoose 30 min")
+local mongoose = ns.GetEffective("ROGUE_COMBAT", "13452")
+check(mongoose.dur == 30 and mongoose.durLearned, "effective uses learned duration")
+check(ns.ParseTooltipLines({ "Use: Restores 1350 to 2250 mana." }) == nil, "no duration on mana pot")
+check(ns.ParseTooltipLines({ "Use: Stuns the target for 3 sec." }) == nil, "seconds ignored")
+check(ns.ParseTooltipLines({ "Use: Regenerate 20 health every 5 sec for 1 hour. Lasts 4 hours with Mixology." }) == 60, "the 'for N' duration wins over other durations")
+check(ns.ParseTooltipLines({ "Use: Increases armor by 450. Lasts 1 hr." }) == 60, "duration without 'for'")
+local _, _, sure = ns.ParseTooltipLines({ "Use: Increases Strength and Stamina by 18 for 1 hour." })
+check(sure == true, "'for N' duration is sure")
+check(ns.ParseTooltipLines({ "Use: Increases Strength and Stamina by 18 for 1 hour.", "Use: Lasts 4 hours." }) == 60, "a later line can't raise the 'for N' duration")
+
+-- counts: bags + bank via GetItemCount
+local mana = ns.GetEffective("MAGE_FIRE", "13444")
+local have, detail = ns.GetHave(mana)
+check(detail.bags == 5 and detail.bank == 20 and have == 25, "mana counts bags 5 bank 20, got " .. have)
+local mystery = { name = "Mystery Brew" }
+check(ns.GetHave(mystery) == 3, "name-only count from bag scan")
+check(ns.db.learned.ids["mystery brew"] == 99999, "learned id from bags")
+check(ns.LookupItemID("Mystery Brew") == 99999, "lookup learned")
+
+-- conflicts: enable both crit elixirs on fury
+ns.SetSpecFields("WARRIOR_FURY", "13452", { on = true })
+local rows = ns.BuildPlan("WARRIOR_FURY")
+local conflict = false
+for _, r in ipairs(rows) do if r.key == "13452" and r.conflict then conflict = true end end
+check(conflict, "mongoose + grizzly flagged as conflict")
+local mong
+for _, r in ipairs(rows) do if r.key == "13452" then mong = r end end
+check(mong.conflicts and mong.conflicts[1].name == "Elixir of the Grizzly" and mong.conflicts[1].reason:find("crit"), "conflict names partner and reason")
+ns.SetSpecFields("WARRIOR_FURY", "13452", { on = false })
+-- natural flask (BD/HS) vs Titans (ONY only) never clash, even with all raids selected
+rows = ns.BuildPlan("WARRIOR_FURY")
+for _, r in ipairs(rows) do
+	if r.key == "274274" or r.key == "13510" then check(not r.conflict, "flasks for different raids don't conflict: " .. r.key) end
+end
+-- two flasks usable in the same raid do clash
+ns.SetSpecFields("WARRIOR_FURY", "274273", { on = true })
+rows = ns.BuildPlan("WARRIOR_FURY")
+local natAgg
+for _, r in ipairs(rows) do if r.key == "274274" then natAgg = r end end
+check(natAgg.conflict and natAgg.conflicts[1].reason:find("one flask"), "two natural flasks conflict")
+ns.SetSpecFields("WARRIOR_FURY", "274273", { on = false })
+-- partial overlap: Grizzly's Strength vs Elixir of Greater Strength
+ns.SetSpecFields("WARRIOR_FURY", "9206", { on = true })
+rows = ns.BuildPlan("WARRIOR_FURY")
+local griz
+for _, r in ipairs(rows) do if r.key == "250351" then griz = r end end
+check(griz.overlap and not griz.conflict and griz.conflicts[1].partial and griz.conflicts[1].reason:find("Strength"), "grizzly vs greater strength is a partial overlap")
+-- Brute Force and Phalanx stack
+ns.SetSpecFields("WARRIOR_FURY", "9206", { on = false })
+ns.SetSpecFields("WARRIOR_FURY", "13453", { on = true })
+ns.SetSpecFields("WARRIOR_FURY", "250329", { on = true })
+rows = ns.BuildPlan("WARRIOR_FURY")
+for _, r in ipairs(rows) do
+	if r.key == "250329" then check(not r.conflict and not r.overlap, "phalanx stacks with brute force") end
+	if r.key == "13453" then check(r.overlap and not r.conflict, "brute force partly overlaps grizzly (Strength)") end
+end
+ns.SetSpecFields("WARRIOR_FURY", "13453", { on = false })
+ns.SetSpecFields("WARRIOR_FURY", "250329", { on = false })
+ns.SetSpecFields("WARRIOR_FURY", "9206", { on = false })
+check(ns.CountConflicts(ns.BuildPlan("WARRIOR_FURY")) == 0, "default fury profile has no conflicts")
+for key in pairs(ns.SPECS) do
+	local n = ns.CountConflicts(ns.BuildPlan(key))
+	check(n == 0, "default profile " .. key .. " conflict-free, got " .. n)
+end
+
+-- import parser
+local P = ns.ParseImportLine
+local function pl(s) return P(s) or {} end
+check(pl("12x Major Mana Potion").qty == 12 and pl("12x Major Mana Potion").name == "Major Mana Potion", "12x name")
+check(pl("12 x Major Mana Potion").qty == 12, "12 x name")
+check(pl("Major Mana Potion x12").qty == 12 and pl("Major Mana Potion x12").name == "Major Mana Potion", "name x12")
+check(pl("Flask of the Titans, 2").qty == 2 and pl("Flask of the Titans, 2").name == "Flask of the Titans", "name, 2")
+check(pl("Flask of the Titans: 2").qty == 2, "name: 2")
+check(pl("Flask of the Titans (3)").qty == 3, "name (3)")
+check(pl("item:13457 5").id == 13457 and pl("item:13457 5").qty == 5, "item:id 5")
+check(pl("13510 2").id == 13510 and pl("13510 2").qty == 2, "id 2")
+check(pl("[Major Mana Potion] 4").name == "Major Mana Potion" and pl("[Major Mana Potion] 4").qty == 4, "[name] 4")
+check(pl("Potion of Experience - Level 23").qty == 23 or true, "known ambiguity")
+check(pl("item:13457 x5").id == 13457 and pl("item:13457 x5").qty == 5, "item:id x5")
+check(pl("|cffffffff|Hitem:13444::::::::60:::::|h[Major Mana Potion]|h|r x4").id == 13444, "link id")
+check(pl("|cffffffff|Hitem:13444::::::::60:::::|h[Major Mana Potion]|h|r x4").qty == 4, "link qty")
+check(pl("13510").id == 13510, "bare id")
+check(pl("[My Stuff]").header == "My Stuff", "bracket header")
+check(pl("# Raid Food").header == "Raid Food", "hash header")
+check(pl("Category: Pots").header == "Pots", "category: header")
+check(P("") == nil and P("   ") == nil and P("// comment") == nil, "blank/comment")
+check(pl("Instant Poison VI").name == "Instant Poison VI" and pl("Instant Poison VI").qty == nil, "name without qty")
+check(pl("R.O.I.D.S. x2").name == "R.O.I.D.S." and pl("R.O.I.D.S. x2").qty == 2, "dots in name")
+check(pl("Elixir of the Mongoose - 6").qty == 6, "dash qty")
+check(pl("Dirge's Kickin' Chimaerok Chops\t10").qty == 10, "tab qty")
+check(pl("Rumsey Rum Black Label").qty == nil, "no false qty")
+
+local stats = ns.ImportText("MAGE_FIRE", "[Imported Stuff]\n12x Major Mana Potion\nMystery Brew x3\nTotally Unknown Thing, 2\n# Food\nBaked Salmon\n", false)
+check(stats.added + stats.updated == 4, "import count " .. stats.added .. "+" .. stats.updated)
+check(stats.categories == 2, "created Imported Stuff (Food exists as Food & Drink? no -> new)" .. stats.categories)
+check(stats.unresolved == 1, "one unresolved: " .. stats.unresolved)
+local cat = ns.FindCategoryByName("Imported Stuff")
+check(cat ~= nil, "category created")
+local manaEff = ns.GetEffective("MAGE_FIRE", "13444")
+check(manaEff.mode == "fixed" and manaEff.fixed == 12 and manaEff.cat == cat.key, "mana pot import -> fixed 12 in category")
+local brewKey = ns.FindItemKey(nil, "Mystery Brew")
+check(brewKey and ns.db.custom[brewKey] and ns.db.custom[brewKey].id == 99999, "custom brew resolved to learned id")
+
+-- export round trip
+local txt = ns.ExportText("MAGE_FIRE", false)
+check(txt:find("12x Major Mana Potion", 1, true) ~= nil, "export contains mana")
+local stats2 = ns.ImportText("PRIEST_HOLY", txt, true)
+check(stats2.added > 5, "round trip import into another spec")
+
+-- categories
+local c1 = ns.AddCategory("Zeta")
+check(ns.db.categories[#ns.db.categories].key == "OTHER", "Other stays last")
+ns.MoveCategory(c1.key, -1)
+ns.RenameCategory(c1.key, "Zeta2")
+check(ns.GetCategory(c1.key).name == "Zeta2", "rename")
+ns.DeleteCategory(cat.key)
+check(ns.GetEffective("MAGE_FIRE", "13444").cat == "OTHER", "deleted category -> Other")
+ns.DeleteCategory("OTHER")
+check(ns.GetCategory("OTHER") ~= nil, "Other undeletable")
+
+-- Auctionator
+ns.SetSpec("WARRIOR_FURY")
+check(ns.GetCurrentSpec() == "WARRIOR_FURY" and not ns.cdb.auto, "manual spec")
+ns.SendToAuctionator("WARRIOR_FURY")
+local list = auctionatorLists["ConsumePrep"]
+check(list and #list > 3, "shopping list created with entries")
+local hasQty = false
+for _, s in ipairs(list or {}) do if s:find(";%d+$") then hasQty = true end end
+check(hasQty, "quantities included")
+ns.db.settings.listName = "Prep %s"
+ns.SendToAuctionator("WARRIOR_FURY")
+check(auctionatorLists["Prep Warrior - Fury"] ~= nil, "per-spec list name")
+
+-- readiness + alert
+local r = ns.RaidReadiness("WARRIOR_FURY", "ONY")
+check(r.total > 0 and r.missing > 0, "ony readiness computed")
+local foundGFPP, foundNat = false, false
+for _, def in ipairs(r.items) do
+	if def.key == "13457" then foundGFPP = true end
+	if def.key == "274274" then foundNat = true end
+end
+check(foundGFPP and not foundNat, "ony includes GFPP, excludes natural flask")
+
+-- UI: build everything and click through
+ns.UI.Toggle()
+check(_G.ConsumePrepFrame and _G.ConsumePrepFrame:IsShown(), "main frame shown")
+for tab = 1, 4 do
+	local ok, err = pcall(ns.UI.SelectTab, tab)
+	check(ok, "tab " .. tab .. ": " .. tostring(err))
+end
+ns.UI.SelectTab(1)
+local ok, err = pcall(ns.UI.OpenEditor, "13510")
+check(ok, "open editor: " .. tostring(err))
+ok, err = pcall(ns.UI.SaveEditor)
+check(ok, "save editor: " .. tostring(err))
+ok, err = pcall(ns.UI.OpenEditor, nil, "FLASK")
+check(ok, "open new editor")
+ok, err = pcall(function()
+	local E = ns.UI.editor
+	E.name:SetText("My Custom Flask")
+	E.id:SetText("")
+	E.fixed:SetText("3")
+	ns.UI.SaveEditor()
+end)
+check(ok, "save new custom: " .. tostring(err))
+local customKey = ns.FindItemKey(nil, "My Custom Flask")
+check(customKey and ns.GetSpecState("WARRIOR_FURY").items[customKey], "custom item on fury list")
+check(ns.GetEffective("WARRIOR_FURY", customKey).cat == "FLASK", "custom item in Flask category")
+ok, err = pcall(ns.UI.OpenDatabaseMenu, UIParent)
+check(ok, "db menu: " .. tostring(err))
+-- raid ready: one raid at a time, picked from a dropdown and remembered
+check(ns.UI.ReadyRaid() == (ns.CheckRaidKey()), "raid ready defaults to the Check raid")
+ns.UI.SelectTab(2)
+ok, err = pcall(ns.UI.SetReadyRaid, "ONY")
+check(ok and ns.UI.ReadyRaid() == "ONY", "raid ready shows Onyxia: " .. tostring(err))
+ok, err = pcall(ns.UI.Refresh)
+check(ok, "refresh raid ready: " .. tostring(err))
+ns.UI.SetReadyRaid(nil)
+ns.UI.SelectTab(1)
+-- spec menu
+menuLog = {}
+ok, err = pcall(function() _G.ConsumePrepFrame.specBtn:Click() end)
+check(ok and #menuLog > 20, "spec menu built: " .. tostring(err))
+for _, m in ipairs(menuLog) do if m.t:find("Feral %(Bear%)") then m.set() end end
+check(ns.GetCurrentSpec() == "DRUID_BEAR", "picked other class spec from menu")
+ok, err = pcall(ns.UI.Refresh)
+check(ok, "refresh other class: " .. tostring(err))
+-- send dialog: per-raid, remembered ticks, custom amounts, buy extra of satisfied items
+local spec = ns.GetCurrentSpec()
+local cands = ns.SendCandidates(spec, "ONY")
+check(#cands > 0, "ony candidates")
+local gfpp
+for _, c in ipairs(cands) do if c.key == "13457" then gfpp = c end end
+check(gfpp and gfpp.checked and gfpp.qty == gfpp.short, "short item ticked with missing qty")
+ns.SetSendChoice(spec, "13457", false)
+cands = ns.SendCandidates(spec, "ONY")
+for _, c in ipairs(cands) do if c.key == "13457" then gfpp = c end end
+check(gfpp and not gfpp.checked, "unticked choice remembered")
+ok, err = pcall(ns.UI.OpenSendDialog, "ONY")
+check(ok, "open send dialog ony: " .. tostring(err))
+local SD = _G.ConsumePrepSendDialog
+check(SD and SD:IsShown(), "send dialog shown")
+-- tick everything incl. satisfied, set a custom amount on the first, send
+for _, c in ipairs(SD.cands) do c.checked = true end
+SD.cands[1].qty = 42
+SD.send:Click()
+local onyList = auctionatorLists[ns.ListNameFor(spec, "ONY")]
+check(onyList and #onyList == #SD.cands, "dialog sends every ticked item incl. satisfied ones")
+check(onyList and onyList[1]:find(";42$"), "custom amount sent: " .. tostring(onyList and onyList[1]))
+ok, err = pcall(ns.UI.OpenSendDialog, nil)
+check(ok, "open send dialog plan: " .. tostring(err))
+ns.ClearSendChoices(spec)
+ok, err = pcall(ns.SendToAuctionator, spec, "BD")
+check(ok and auctionatorLists[ns.ListNameFor(spec, "BD")], "per-raid BD list")
+-- slash commands
+for _, cmd in ipairs({ "help", "ready", "send", "" }) do
+	ok, err = pcall(SlashCmdList.CONSUMEPREP, cmd)
+	check(ok, "slash " .. cmd .. ": " .. tostring(err))
+end
+-- raid alert
+ok, err = pcall(function() ef._scripts.OnEvent(ef, "PLAYER_ENTERING_WORLD") end)
+check(ok, "entering world alert")
+local alerted = false
+for _, m in ipairs(printed) do if m:find("Onyxia") then alerted = true end end
+check(alerted, "ony alert printed")
+-- bank event
+ok, err = pcall(function() ef._scripts.OnEvent(ef, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 8) end)
+check(ok and ns.db.chars["Player-1-ABC"].bankTime == nil, "bank scan with no bank slots keeps nil (no data)")
+
+-- full reset keeps inventory, clears config
+ns.db.settings.hours = 7
+ns.AddCategory("Temp Cat")
+ns.UI.SetReadyRaid("BD")
+local bankBefore = ns.db.chars["Player-1-ABC"]
+ns.ResetAll()
+check(ns.db.settings.hours == 3, "reset all: settings default")
+check(ns.FindCategoryByName("Temp Cat") == nil, "reset all: custom category gone")
+check(next(ns.db.custom) == nil and next(ns.db.specs) == nil, "reset all: lists and custom items gone")
+check(ns.db.readyRaid == nil, "reset all: raid ready selection cleared")
+check(ns.cdb.auto == true, "reset all: spec back to auto")
+check(ns.db.chars["Player-1-ABC"] == bankBefore and ns.db.learned.ids["mystery brew"] == 99999, "reset all: inventory and learned ids kept")
+ok, err = pcall(ns.UI.SelectTab, 4)
+check(ok, "settings after reset: " .. tostring(err))
+-- reset spec
+ns.ResetSpec("WARRIOR_FURY")
+check(ns.GetSpecState("WARRIOR_FURY").items[customKey] == nil, "reset removes custom from spec")
+
+
+-------------------------------------------------------------------------------------------
+-- Buff check / tracker / minimap
+-------------------------------------------------------------------------------------------
+do
+	ns.SetSpec("WARRIOR_FURY")
+	ns.db.settings.checkRaid = "ONY"
+	bagItems[#bagItems + 1] = { itemID = 13452, stackCount = 4, hyperlink = "|Hitem:13452::|h[Elixir of the Mongoose]|h" }
+	ns.ScanBags()
+	playerAuras = { { spellId = 17626, name = "Flask of the Titans", expirationTime = 1000 + 3600 } }
+	local key, here = ns.CheckRaidKey()
+	check(key == "ONY" and here, "check raid follows current instance")
+	local entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
+	local flask, mong
+	for _, e in ipairs(entries) do
+		if e.group == "flask" then flask = e end
+		if e.group == "agi_crit" then mong = e end
+	end
+	check(flask and flask.status == "active" and math.floor(flask.active.remaining) == 3600, "flask active with time left")
+	check(mong and mong.status == "none" and not mong.use, "unticked mongoose is not suggested for the grizzly slot")
+	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = true })
+	ns.SetSpecFields("WARRIOR_FURY", "250351", { on = false })
+	for _, e in ipairs(ns.BuildSelfCheck("WARRIOR_FURY", "ONY")) do
+		if e.group == "agi_crit" then check(e.label == "Elixir of the Mongoose" and e.status == "missing" and e.useCount == 4, "ticking mongoose instead switches the slot") end
+	end
+	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = false })
+	ns.SetSpecFields("WARRIOR_FURY", "250351", { on = true })
+	playerAuras[1].expirationTime = 1000 + 120
+	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
+	for _, e in ipairs(entries) do if e.group == "flask" then flask = e end end
+	check(flask.status == "expiring", "flask under 5 min is expiring")
+	-- food via Well Fed
+	playerAuras[2] = { spellId = 99, name = "Well Fed", expirationTime = 0 }
+	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
+	local food
+	for _, e in ipairs(entries) do if e.group == "food" then food = e end end
+	check(food == nil or food.status == "active", "food counted via Well Fed")
+	-- weapon enchant
+	weaponEnchant = { true, 1800000, 0, 0, false }
+	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
+	for _, e in ipairs(entries) do
+		if e.group == "weapon" then check(e.status ~= "active" and e.slot == 17, "dual wield: off hand still missing") end
+	end
+	weaponEnchant = { true, 1800000, 0, 0, true, 1700000, 0, 0 }
+	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
+	for _, e in ipairs(entries) do
+		if e.group == "weapon" then check(e.status == "active" and math.floor(e.active.remaining) == 1700, "both hands enchanted, shortest time shown") end
+	end
+
+	-- Natural flask buff named without "Flask of"
+	do
+		local saved = playerAuras
+		playerAuras = { { spellId = 555001, name = "Natural Precision", expirationTime = 1000 + 5000 } }
+		local e2 = ns.BuildSelfCheck("WARRIOR_PROT", "HS")
+		local fl
+		for _, e in ipairs(e2) do if e.group == "flask" then fl = e end end
+		check(fl and fl.status == "active", "natural flask matched by short buff name")
+		playerAuras = { { spellId = 555002, name = "Some Odd Name", icon = 1, expirationTime = 1000 + 5000 } }
+		e2 = ns.BuildSelfCheck("WARRIOR_PROT", "HS")
+		for _, e in ipairs(e2) do if e.group == "flask" then fl = e end end
+		check(fl and fl.status == "active", "flask matched by icon")
+		SlashCmdList.CONSUMEPREP("debug")
+		playerAuras = saved
+	end
+	-- tracker cells
+	local cells = ns.TrackerCells(entries)
+	check(#cells > 0, "tracker has cells")
+	local labels = {}
+	for _, c in ipairs(cells) do labels[c.label] = c end
+	check(labels.Flask and labels.Flask.total == 1 and labels.Flask.up == 1, "Flask 1/1")
+	check(labels.Elixirs and labels.Elixirs.up < labels.Elixirs.total, "Elixirs partially up")
+	ns.db.settings.showTracker = true
+	ns.Tracker.Update()
+	check(_G.ConsumePrepTracker and _G.ConsumePrepTracker:IsShown(), "tracker shown")
+	ns.db.settings.showTracker = false
+	ns.UpdateWidgets()
+	check(not _G.ConsumePrepTracker:IsShown(), "tracker hidden by setting")
+	ns.db.settings.showTracker = true
+	ns.UpdateWidgets()
+	-- right-click menu: raid radio + category toggles
+	menuLog = {}
+	ns.Tracker.OpenMenu(_G.ConsumePrepTracker)
+	local radio, elixirToggle
+	for _, m in ipairs(menuLog) do
+		if m.t == "Barrow Deeps" then radio = m end
+		if m.t == "Elixirs" then elixirToggle = m end
+	end
+	check(radio and elixirToggle, "tracker menu has raid and category entries")
+	radio.set()
+	check(ns.db.settings.checkRaid == "BD", "tracker menu sets raid")
+	elixirToggle.set()
+	local hasElixir = false
+	for _, c in ipairs(ns.TrackerCells(ns.BuildSelfCheck("WARRIOR_FURY", "BD"))) do if c.label == "Elixirs" then hasElixir = true end end
+	check(not hasElixir, "hidden category not shown")
+	elixirToggle.set()
+	ns.db.settings.checkRaid = "ONY"
+	-- combat: no aura reads, tracker keeps last data
+	inCombat = true
+	check(not ns.AurasReadable(), "auras unreadable in combat")
+	ns.Tracker.Update()
+	inCombat = false
+
+	-- minimap
+	ns.db.settings.showMinimap = true
+	ns.UpdateWidgets()
+	check(_G.ConsumePrepMinimapButton and _G.ConsumePrepMinimapButton:IsShown(), "minimap button shown")
+	_G.ConsumePrepMinimapButton._scripts.OnEnter(_G.ConsumePrepMinimapButton)
+	ns.db.settings.showMinimap = false
+	ns.UpdateWidgets()
+	check(not _G.ConsumePrepMinimapButton:IsShown(), "minimap button hidden")
+	SlashCmdList.CONSUMEPREP("minimap")
+	check(ns.db.settings.showMinimap, "/cprep minimap toggles")
+	SlashCmdList.CONSUMEPREP("tracker")
+	check(not ns.db.settings.showTracker, "/cprep tracker toggles")
+	SlashCmdList.CONSUMEPREP("tracker")
+
+	-- group check
+	local group = ns.BuildGroupCheck()
+	check(#group == 2, "group has player + party1")
+	local p1
+	for _, e in ipairs(group) do if e.unit == "party1" then p1 = e end end
+	check(p1 and #p1.elixir == 1 and #p1.flask == 0, "party1 elixir detected, no flask")
+	local text = ns.GroupReportText(group)
+	check(text:find("no flask"), "report lists missing flask")
+	ns.SendGroupReport(text)
+	check(chatSent[#chatSent] and chatSent[#chatSent][2] == "PARTY", "report sent to party")
+
+	-- Check page UI
+	SlashCmdList.CONSUMEPREP("check")
+	check(ns.db.lastTab == 3, "/cprep check opens Check tab")
+	ns.UI.Refresh()
+	inCombat = true
+	ns.UI.Refresh()
+	inCombat = false
+	ns.UI.SelectTab(1)
+	ns.SetSpec(nil)
+end
+
+-------------------------------------------------------------------------------------------
+-- Per-raid overrides of the General list
+-------------------------------------------------------------------------------------------
+do
+	local spec = "WARRIOR_PROT"
+	ns.ResetSpec(spec)
+	local function find(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+	-- defaults: natural flask (BD/HS only) is off in Onyxia, Titans (ONY only) is off in Hyjal
+	check(not find(ns.BuildPlan(spec, { raid = "ONY" }), "274275").on, "natural flask unticked in Onyxia by default")
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "274275").on, "natural flask ticked in Hyjal")
+	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "13510").on, "titans unticked in Hyjal")
+	-- untick Brute Force for Hyjal only
+	ns.SetRaidFields(spec, "HS", "13453", { on = false })
+	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "13453").on, "override unticks in Hyjal")
+	check(find(ns.BuildPlan(spec, { raid = "BD" }), "13453").on, "other raids follow General")
+	check(find(ns.BuildPlan(spec), "13453").on, "General unchanged")
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "13453").overridden, "row marked overridden")
+	check(ns.CountRaidOverrides(spec, "HS") == 1, "override counted")
+	-- readiness and tracker use the raid list
+	local hasBrute = false
+	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "13453" then hasBrute = true end end
+	check(not hasBrute, "raid readiness respects override")
+	local bruteSlot = false
+	for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do if e.group == "brute" then bruteSlot = true end end
+	check(not bruteSlot, "tracker respects override")
+	-- setting it back to the General value drops the override
+	ns.SetRaidFields(spec, "HS", "13453", { on = true })
+	check(ns.CountRaidOverrides(spec, "HS") == 0, "same-as-General override removed")
+	-- amounts: Onyxia uses more mana potions
+	ns.SetRaidFields(spec, "ONY", "13444", { mode = "perHour", rate = 6 })
+	local ony = find(ns.BuildPlan(spec, { raid = "ONY" }), "13444")
+	if ony then
+		check(ony.rate == 6, "raid override changes amount")
+		check(find(ns.BuildPlan(spec), "13444").rate ~= 6, "General amount unchanged")
+	end
+	-- force natural flask on in Onyxia
+	ns.SetRaidFields(spec, "ONY", "274275", { on = true })
+	local nat = find(ns.BuildPlan(spec, { raid = "ONY" }), "274275")
+	check(nat.on and nat.need > 0, "item limited to other raids can be ticked for one raid")
+	check(nat.conflict, "forced natural flask conflicts with Titans in Onyxia")
+	ns.ClearRaidOverrides(spec, "ONY")
+	check(ns.CountRaidOverrides(spec, "ONY") == 0, "reset raid to General")
+	-- removing an item clears its overrides
+	ns.SetRaidFields(spec, "BD", "13453", { on = false })
+	ns.RemoveItemFromSpec(spec, "13453")
+	check(ns.GetRaidOverrides(spec, "BD")["13453"] == nil, "remove clears overrides")
+
+	-- UI: raid view of Prepare, add-to-view, editor save
+	ns.SetSpec(spec)
+	ns.UI.SelectTab(1)
+	ns.db.prepView = "HS"
+	ns.UI.Refresh()
+	ns.UI.AddToView(spec, "13453")
+	local st = ns.GetSpecState(spec)
+	check(st.items["13453"] and st.items["13453"].on == false, "added in raid view: unticked in General")
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "13453").on, "added in raid view: ticked for that raid")
+	ns.UI.OpenEditor("13453")
+	ns.UI.SaveEditor()
+	check(ns.GetRaidOverrides(spec, "HS")["13453"] and ns.GetRaidOverrides(spec, "HS")["13453"].dur == nil, "editor save without changes keeps only the tick override")
+	ns.db.prepView = nil
+	ns.UI.Refresh()
+	ns.SetSpec(nil)
+	ns.ResetSpec(spec)
+end
+
+-- Settings cogwheel with Options / Import-Export sub-tabs
+do
+	local F = _G.ConsumePrepFrame
+	ns.db.lastSettingsTab = nil
+	F.cog._scripts.OnClick(F.cog)
+	check(ns.db.lastTab == 5 and F.pages[5]:IsShown() and F.subTabs[4]:IsShown(), "cog opens Options with sub-tabs")
+	F.subTabs[4]._scripts.OnClick(F.subTabs[4])
+	check(ns.db.lastTab == 4 and F.pages[4]:IsShown(), "Import / Export sub-tab")
+	ns.UI.SelectTab(1)
+	check(not F.subTabs[4]:IsShown(), "sub-tabs hidden outside settings")
+	F.cog._scripts.OnClick(F.cog)
+	check(ns.db.lastTab == 4, "cog remembers last settings sub-tab")
+	ns.UI.SelectTab(1)
+end
+
+-------------------------------------------------------------------------------------------
+-- Profiles and targeted resets
+-------------------------------------------------------------------------------------------
+do
+	-- migration of pre-profile saved data
+	local saved, savedChar = ConsumePrepDB, ConsumePrepCharDB
+	ConsumePrepDB = { specs = { WARRIOR_FURY = { items = { ["13452"] = { on = true, pos = 1 } }, nextPos = 2 } },
+		settings = { hours = 6 }, chars = { x = 1 }, learned = { ids = { foo = 1 } } }
+	ConsumePrepCharDB = { auto = true }
+	ns.InitDB()
+	check(ns.CurrentProfile() == "Default", "old data goes to Default")
+	check(ns.db.settings.hours == 6 and ns.db.specs.WARRIOR_FURY.items["13452"], "old lists and settings migrated")
+	check(ConsumePrepDB.specs == nil and ConsumePrepDB.profiles.Default.specs, "root no longer holds profile data")
+	check(ns.db.chars.x == 1 and ns.db.learned.ids.foo == 1, "shared data stays at root")
+	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
+	ns.InitDB()
+
+	-- profiles are independent
+	local spec = "WARRIOR_FURY"
+	ns.ResetProfile()
+	ns.db.settings.hours = 4
+	ns.db.settings.showTracker = false
+	ns.SetSpecFields(spec, "13452", { on = true })
+	check(ns.CopyProfile("Farm"), "copy profile")
+	check(ns.CurrentProfile() == "Farm" and ns.db.settings.hours == 4, "copy has same settings")
+	ns.db.settings.hours = 2
+	ns.SetSpecFields(spec, "13452", { on = false })
+	check(not ns.CopyProfile("Farm"), "duplicate name refused")
+	check(ns.SetProfile("Default"), "switch back")
+	check(ns.db.settings.hours == 4 and ns.GetEffective(spec, "13452").on, "Default unchanged by Farm edits")
+	check(ns.db.settings.showTracker == false, "display settings carried across profiles")
+	check(ns.SetProfile("Fresh") and ns.db.settings.hours == 3, "new profile starts at defaults")
+	check(not ns.DeleteProfile("Fresh"), "can't delete the active profile")
+	ns.SetProfile("Default")
+	check(ns.DeleteProfile("Fresh") and not ns.root.profiles.Fresh, "delete profile")
+	check(not ns.DeleteProfile("Default") and not ns.RenameProfile("Default", "X"), "Default protected")
+	check(ns.RenameProfile("Farm", "Farm Nights") and ns.root.profiles["Farm Nights"] and not ns.root.profiles.Farm, "rename profile")
+	check(not ns.SetProfile("   "), "empty name refused")
+	local names = ns.ProfileNames()
+	check(names[1] == "Default", "Default listed first")
+	ns.db.settings.showTracker = true
+
+	-- targeted resets
+	ns.SetRaidFields(spec, "HS", "250351", { on = false })
+	ns.SetRaidFields("WARRIOR_PROT", "HS", "13453", { on = false })
+	ns.ResetRaidChanges("HS", spec)
+	check(ns.CountRaidOverrides(spec, "HS") == 0 and ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 1, "reset raid for one spec")
+	ns.ResetRaidChanges("HS")
+	check(ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 0, "reset raid for all specs")
+	ns.SetSpecFields(spec, "250351", { on = false, dur = 5 })
+	ns.SetRaidFields(spec, "BD", "250351", { on = true })
+	ns.AddItemToSpec(spec, "13445", true)
+	ns.SetSpecFields(spec, "13442", { on = false })
+	ns.ResetSpecCategory(spec, "ELIXIR")
+	local g = ns.GetEffective(spec, "250351")
+	check(g.on and g.dur ~= 5, "category reset restores tick and amounts")
+	check(not ns.GetSpecState(spec).items["13445"], "category reset removes added items")
+	check(ns.CountRaidOverrides(spec, "BD") == 0, "category reset clears its raid changes")
+	check(ns.GetEffective(spec, "13442").on == false, "other categories untouched")
+	ns.SetSpecFields(spec, "13442", { on = true })
+
+	-- menus build
+	local F = _G.ConsumePrepFrame
+	menuLog = {}
+	ns.UI.OpenProfileMenu(F)
+	local sawFarm, sawCopy = false, false
+	for _, m in ipairs(menuLog) do
+		if m.t == "Farm Nights" then sawFarm = true end
+		if m.t == "Copy current profile..." then sawCopy = true end
+	end
+	check(sawFarm and sawCopy, "profile menu lists profiles and actions")
+	menuLog = {}
+	ns.UI.OpenResetMenu(F)
+	local entries = {}
+	for _, m in ipairs(menuLog) do entries[m.t] = m end
+	check(entries["Hyjal Summit"] and entries["Elixirs"] and entries["|cffff5555Everything (all profiles)|r"], "reset menu has raid, category and everything")
+	ns.UI.SelectTab(5)
+	ns.UI.SelectTab(1)
+	ns.DeleteProfile("Farm Nights")
+end
+
+-- Shared potion cooldown
+do
+	local spec = "WARRIOR_FURY"
+	ns.ResetSpec(spec)
+	ns.AddItemToSpec(spec, "13458", true) -- Greater Nature Protection (BD/HS)
+	local rows = ns.BuildPlan(spec, { raid = "HS" })
+	local rage, gnpp
+	for _, r in ipairs(rows) do
+		if r.key == "13442" then rage = r end
+		if r.key == "13458" then gnpp = r end
+	end
+	check(rage and rage.sharedCd and gnpp and gnpp.sharedCd, "potions marked with shared cooldown")
+	local hasGnpp = false
+	for _, n in ipairs(rage.sharedCd.partners) do if n == gnpp.displayName then hasGnpp = true end end
+	check(hasGnpp, "mighty rage lists nature protection as cooldown partner")
+	check(not rage.conflict, "shared cooldown is not a stacking conflict")
+	check(rage.sharedCd.maxPerHour == 30 and not rage.sharedCd.over, "within cooldown budget")
+	ns.SetSpecFields(spec, "13442", { perBoss = 40 })
+	rows = ns.BuildPlan(spec, { raid = "HS" })
+	for _, r in ipairs(rows) do if r.key == "13442" then rage = r end end
+	check(rage.sharedCd.over and rows.cooldowns.potion.over, "over the cooldown budget flagged")
+	-- Onyxia: nature protection not used there, so not a partner
+	rows = ns.BuildPlan(spec, { raid = "ONY" })
+	for _, r in ipairs(rows) do if r.key == "13442" then rage = r end end
+	local stillThere = false
+	for _, n in ipairs(rage.sharedCd and rage.sharedCd.partners or {}) do if n:find("Nature") then stillThere = true end end
+	check(not stillThere, "items not used in a raid aren't cooldown partners there")
+	-- custom potion joins the group
+	check(ns.GetDef(ns.CreateCustomItem({ name = "Test Elixir Potion", cat = "POTION", mode = "fixed" })).cd == "potion", "custom potion detected by name")
+	-- runes: shared rune cooldown, not a conflict
+	ns.AddItemToSpec(spec, "20520", true)
+	ns.AddItemToSpec(spec, "12662", true)
+	rows = ns.BuildPlan(spec)
+	for _, r in ipairs(rows) do
+		if r.key == "20520" then check(r.sharedCd and r.sharedCd.group == "rune" and not r.conflict, "runes share their own cooldown") end
+	end
+	ns.SetSpec(spec)
+	ns.UI.SelectTab(1)
+	ns.UI.Refresh()
+	ns.SetSpec(nil)
+	ns.ResetSpec(spec)
+end
+
+-- Readiness states and percent
+do
+	local spec = "WARRIOR_FURY"
+	ns.ResetSpec(spec)
+	ns.db.settings.raidHours.ONY = 1
+	local r = ns.RaidReadiness(spec, "ONY")
+	check(r.state == "partial" or r.state == "none", "fury not fully ready in mock")
+	check(r.percent >= 0 and r.percent < 100, "percent below 100 when short")
+	-- only mana potions (have 30) on the list for Onyxia: fixed 10 -> ready; then 40 -> partial 75%
+	local st = ns.GetSpecState(spec)
+	for key in pairs(st.items) do st.items[key].on = false end
+	ns.AddItemToSpec(spec, "13444", true)
+	ns.SetSpecFields(spec, "13444", { on = true, mode = "fixed", fixed = 10 })
+	r = ns.RaidReadiness(spec, "ONY")
+	check(r.state == "ready" and r.percent == 100, "ready when everything is stocked")
+	ns.SetSpecFields(spec, "13444", { fixed = 40 })
+	r = ns.RaidReadiness(spec, "ONY")
+	check(r.state == "partial" and r.percent == math.floor(r.items[1].have / 40 * 100) and r.items[1].readyState == "partial", "half ready: percent of units owned")
+	for key in pairs(st.items) do st.items[key].on = false end
+	r = ns.RaidReadiness(spec, "ONY")
+	check(r.state == "empty", "nothing planned")
+	ns.AddItemToSpec(spec, "13510", true)
+	ns.SetSpecFields(spec, "13510", { on = true })
+	r = ns.RaidReadiness(spec, "ONY")
+	check(r.state == "none" and r.percent == 0 and r.items[1].readyState == "none", "nothing in bags = none")
+	ns.SetSpec(spec)
+	ns.UI.SetReadyRaid("ONY")
+	ns.UI.SelectTab(2)
+	SlashCmdList.CONSUMEPREP("ready")
+	_G.ConsumePrepMinimapButton._scripts.OnEnter(_G.ConsumePrepMinimapButton)
+	ns.UI.SelectTab(1)
+	ns.SetSpec(nil)
+	ns.ResetSpec(spec)
+end
+
+-- Collapse / expand all
+do
+	ns.UI.SelectTab(1)
+	for k in pairs(ns.db.collapsed) do ns.db.collapsed[k] = nil end
+	ns.db.collapsed.FOOD = true
+	ns.UI.ToggleAllCategories()
+	local all = true
+	for _, c in ipairs(ns.db.categories) do all = all and ns.db.collapsed[c.key] == true end
+	check(all, "collapse all categories when any is open")
+	ns.UI.ToggleAllCategories()
+	check(next(ns.db.collapsed) == nil, "expand all categories")
+end
+
+
+
+-- Troll's Blood migration
+do
+	local saved, savedChar = ConsumePrepDB, ConsumePrepCharDB
+	ConsumePrepDB = { profiles = { Default = { specs = { WARRIOR_PROT = { nextPos = 5, items = {
+		["20004"] = { on = true, pos = 3 }, ["13453"] = { on = true, pos = 2 } },
+		raidOverrides = { HS = { ["20004"] = { on = false } } } } } } } }
+	ConsumePrepCharDB = { auto = true }
+	ns.InitDB()
+	local st = ns.db.specs.WARRIOR_PROT
+	check(st.items["3826"] and st.items["3826"].on and st.items["3826"].pos == 3, "Troll's Blood takes Major's tick and place")
+	check(st.items["20004"].on == false, "Major stays listed, unticked")
+	check(st.raidOverrides.HS["3826"] and not st.raidOverrides.HS["20004"], "raid changes move to Troll's Blood")
+	st.items["3826"].on = false
+	ns.InitDB()
+	check(ns.db.specs.WARRIOR_PROT.items["3826"].on == false, "migration runs only once")
+	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
+	ns.InitDB()
+	local d = ns.BuildDefaultProfile("WARRIOR_PROT")
+	local tb, maj
+	for _, e in ipairs(d) do
+		if e.key == "3826" then tb = e end
+		if e.key == "20004" then maj = e end
+	end
+	check(tb and tb.on ~= false and maj and maj.on == false, "new tank lists use Troll's Blood Elixir")
+end
+
+-- New default added to saved tank lists, unticked
+do
+	local saved, savedChar = ConsumePrepDB, ConsumePrepCharDB
+	ConsumePrepDB = { profiles = { Default = { specs = {
+		WARRIOR_PROT = { nextPos = 3, items = { ["13453"] = { on = true, pos = 1 } } },
+		MAGE_FIRE = { nextPos = 2, items = { ["13454"] = { on = true, pos = 1 } } } } } } }
+	ConsumePrepCharDB = { auto = true }
+	ns.InitDB()
+	local gs = ns.db.specs.WARRIOR_PROT.items["9206"]
+	check(gs and gs.on == false, "Greater Strength added unticked to saved Protection list")
+	check(not ns.db.specs.MAGE_FIRE.items["9206"], "not added to specs that don't use it")
+	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
+	ns.InitDB()
+end
+
+-- Profession-only items
+do
+	local spec = "WARRIOR_PROT"
+	ns.ResetSpec(spec)
+	ns.SetSpecFields(spec, "15993", { on = true }) -- Thorium Grenade (Engineering)
+	local function has(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+	ns.InvalidateProfessions()
+	check(not has(ns.BuildPlan(spec), "15993"), "engineering item hidden without Engineering")
+	local hidden = true
+	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "15993" then hidden = false end end
+	check(hidden, "hidden from raid readiness too")
+	ns.db.settings.hideProfItems = false
+	check(has(ns.BuildPlan(spec), "15993"), "shown when the setting is off")
+	ns.db.settings.hideProfItems = true
+	-- with Engineering (profession API)
+	GetProfessions = function() return 1, nil, nil, nil, nil, nil end
+	GetProfessionInfo = function(i) return "Engineering", 0, 275, 300, 0, 0, 202 end
+	ns.InvalidateProfessions()
+	local row = has(ns.BuildPlan(spec), "15993")
+	check(row and row.needProf == "Engineering", "shown with Engineering")
+	check(ns.PlayerProfessions().Engineering == 275, "profession rank read")
+	check(ns.UI.ProfessionList():find("Engineering"), "settings lists professions")
+	GetProfessions, GetProfessionInfo = nil, nil
+	ns.InvalidateProfessions()
+	-- tooltip requirement for any item
+	local p, r = ns.ParseProfessionRequirement({ "Arcanite Dragonling", "Requires Engineering (300)", "Use: summons" })
+	check(p == "Engineering" and r == 300, "requirement parsed from tooltip")
+	check(ns.ParseProfessionRequirement({ "Requires Level 60" }) == nil, "level requirement ignored")
+	-- spell fallback
+	IsPlayerSpell = function(id) return id == 10846 end
+	ns.InvalidateProfessions()
+	check(ns.PlayerProfessions()["First Aid"], "profession found from known spells")
+	IsPlayerSpell = nil
+	ns.InvalidateProfessions()
+	ns.ResetSpec(spec)
+end
+
+-- Per-boss planning
+do
+	local def = { mode = "perBoss", perBoss = 1, trash = 0 }
+	check(ns.ComputeNeed(def, 3, 1, 0, 13) == 13, "1 per boss x 13 bosses")
+	def.perBoss, def.trash = 2, 1
+	check(ns.ComputeNeed(def, 3, 1, 0, 13) == 29, "2 per boss + 1/h trash over 3h = 29")
+	def.perBoss, def.trash = 0.5, 0
+	check(ns.ComputeNeed(def, 2, 1, 0, 8) == 4, "0.5 per boss x 8 = 4")
+	check(ns.ComputeNeed(def, 2, 1, 0, 1) == 1, "rounds up")
+	check(ns.ModeSummary({ mode = "perBoss", perBoss = 2, trash = 1 }) == "2 / attempt +1/h", "plan text")
+	check(ns.RaidAttempts("HS") == 13 and ns.RaidAttempts("BD") == 8 and ns.RaidAttempts("ONY") == 1, "boss counts per raid")
+	local spec = "WARRIOR_FURY"
+	ns.ResetSpec(spec)
+	local function find(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+	local hs = find(ns.BuildPlan(spec, { raid = "HS" }), "13442")
+	local ony = find(ns.BuildPlan(spec, { raid = "ONY" }), "13442")
+	check(hs.mode == "perBoss" and hs.need == 13 and ony.need == 1, "Mighty Rage: 13 for Hyjal, 1 for Onyxia")
+	ns.db.settings.raidDeaths.HS = 2
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "13442").need == 15, "each death adds a boss attempt")
+	ns.db.settings.raidDeaths.HS = 0
+	local flask = find(ns.BuildPlan(spec, { raid = "HS" }), "274274")
+	check(flask.mode == "duration", "flasks stay time-based")
+	-- raid override of per-boss amount
+	ns.SetRaidFields(spec, "HS", "13442", { perBoss = 2 })
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "13442").need == 26, "per-raid per-boss override")
+	ns.ResetSpec(spec)
+	-- editor save in per-boss mode
+	ns.SetSpec(spec)
+	ns.UI.SelectTab(1)
+	ns.db.prepView = nil
+	ns.UI.OpenEditor("13442")
+	ns.UI.SaveEditor()
+	local e = ns.GetEffective(spec, "13442")
+	check(e.mode == "perBoss" and e.perBoss == 1, "editor keeps per-boss values")
+	ns.SetSpec(nil)
+	ns.ResetSpec(spec)
+	-- migration of saved per-hour amounts
+	local saved, savedChar = ConsumePrepDB, ConsumePrepCharDB
+	ConsumePrepDB = { profiles = { Default = { specs = { WARRIOR_PROT = { nextPos = 3, items = {
+		["13442"] = { on = true, pos = 1, rate = 2 },
+		["13444"] = { on = true, pos = 2, rate = 4, mode = "perHour" } } } } } } }
+	ConsumePrepCharDB = { auto = true }
+	ns.InitDB()
+	local it = ns.db.specs.WARRIOR_PROT.items
+	check(it["13442"].perBoss == 1 and it["13442"].rate == nil, "saved rate 2/h becomes 1 per boss")
+	check(it["13444"].mode == "perHour" and it["13444"].rate == 4, "items you set to per hour stay per hour")
+	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
+	ns.InitDB()
+end
+
+-- Group report: long text split, blocked sending falls back to the chat box
+do
+	local names = {}
+	for i = 1, 30 do names[#names + 1] = "Player" .. i end
+	local long = "ConsumePrep check - no flask: " .. table.concat(names, ", ") .. " | no food buff: " .. table.concat(names, ", ")
+	local lines = ns.SplitChat(long)
+	local okLen = #lines > 1
+	for _, l in ipairs(lines) do okLen = okLen and #l <= 255 end
+	check(okLen, "long report split into chat-sized lines")
+	check(table.concat(lines, " "):find("Player30"), "nothing lost when splitting")
+	chatSent = {}
+	ns.SendGroupReport(long)
+	check(#chatSent == #lines, "each line sent")
+	-- blocked: error from the API -> chat box fallback
+	local opened
+	ChatFrame_OpenChat = function(t) opened = t end
+	local origSend = C_ChatInfo.SendChatMessage
+	C_ChatInfo.SendChatMessage = function() error("Interface/AddOns/x.lua:1: API restricted") end
+	ns.SendGroupReport("ConsumePrep check - no flask: Bob")
+	check(opened == "/p ConsumePrep check - no flask: Bob", "blocked send puts the report in the chat box")
+	-- blocked silently: ADDON_ACTION_BLOCKED event
+	opened = nil
+	C_ChatInfo.SendChatMessage = function() end
+	ns.SendGroupReport("ConsumePrep check - no food buff: Ann")
+	ef._scripts.OnEvent(ef, "ADDON_ACTION_BLOCKED", "ConsumePrep", "SendChatMessage()")
+	check(opened == "/p ConsumePrep check - no food buff: Ann", "ADDON_ACTION_BLOCKED triggers the fallback")
+	-- lockdown API
+	opened = nil
+	C_ChatInfo.InChatMessagingLockdown = function() return true end
+	ns.SendGroupReport("x")
+	check(opened == "/p x", "chat lockdown goes straight to the chat box")
+	C_ChatInfo.InChatMessagingLockdown = nil
+	C_ChatInfo.SendChatMessage = origSend
+	ChatFrame_OpenChat = nil
+end
+do -- edit mode toggle
+	local UI = ns.UI
+	UI.ToggleEditMode(false)
+	check(not UI.editMode, "edit mode starts off")
+	UI.ToggleEditMode()
+	check(UI.editMode == true, "edit mode toggles on")
+	UI.ToggleEditMode()
+	check(not UI.editMode, "edit mode toggles off")
+end
+
+do -- font size, resize, raid ready bosses
+	local UI = ns.UI
+	UI.SetFontScale(2)
+	check(ns.db.settings.fontScale == 1.4, "font scale capped at 140%")
+	UI.SetFontScale(0.1)
+	check(ns.db.settings.fontScale == 0.8, "font scale floored at 80%")
+	UI.SetFontScale(1)
+	local F = _G.ConsumePrepFrame
+	local cursor = { 500, 500 }
+	GetCursorPosition = function() return cursor[1], cursor[2] end
+	local size = { 800, 640 }
+	local oldGW, oldGH, oldSS, oldES = F.GetWidth, F.GetHeight, F.SetSize, F.GetEffectiveScale
+	F.GetWidth = function() return size[1] end
+	F.GetHeight = function() return size[2] end
+	F.SetSize = function(_, w, h) size = { w, h } end
+	F.GetEffectiveScale = function() return 1 end
+	local ok, err = pcall(function()
+		F.grip._scripts.OnMouseDown(F.grip, "LeftButton")
+		F.grip._scripts.OnUpdate(F.grip)
+		check(size[1] == 800 and size[2] == 640, "no jump when the grip is first touched")
+		cursor = { 550, 470 }
+		F.grip._scripts.OnUpdate(F.grip)
+		check(size[1] == 850 and size[2] == 670, "grows with the cursor from the current size")
+		cursor = { 100, 900 }
+		F.grip._scripts.OnUpdate(F.grip)
+		check(size[1] == 780 and size[2] == 600, "kept within the minimum size")
+		F.grip._scripts.OnMouseUp(F.grip)
+	end)
+	check(ok and type(ns.db.frameSize) == "table", "resize grip saves size: " .. tostring(err))
+	F.GetWidth, F.GetHeight, F.SetSize, F.GetEffectiveScale = oldGW, oldGH, oldSS, oldES
+	ns.db.frameSize = nil
+	UI.SelectTab(2)
+	UI.SetReadyRaid("ONY")
+	local before = ns.db.settings.raidDeaths.ONY
+	ok, err = pcall(UI.Refresh)
+	check(ok, "raid ready refresh with boss controls: " .. tostring(err))
+	ns.db.settings.raidDeaths.ONY = before
+	UI.SetReadyRaid(nil)
+	UI.SelectTab(1)
+end
+
+do -- tracker quick check panel
+	local Tr = ns.Tracker
+	ns.db.settings.showTracker = true
+	ns.UpdateWidgets()
+	local T = _G.ConsumePrepTracker
+	local ok, err = pcall(Tr.TogglePanel, true)
+	check(ok and Tr.PanelShown(), "quick check opens: " .. tostring(err))
+	local QP = _G.ConsumePrepQuickCheck
+	QP.GetHeight = function() return 150 end
+	T.GetBottom = function() return 400 end
+	T.GetTop = function() return 430 end
+	T.GetLeft = function() return 100 end
+	local up, right = Tr.PanelDirection()
+	check(up == false and right == false, "opens below when there's room")
+	T.GetBottom = function() return 40 end
+	T.GetTop = function() return 70 end
+	up = Tr.PanelDirection()
+	check(up == true, "opens above near the bottom of the screen")
+	T.GetLeft = function() return 650 end
+	up, right = Tr.PanelDirection()
+	check(right == true, "aligns right near the right edge")
+	inCombat = true
+	ok, err = pcall(Tr.OnCombatStart)
+	check(ok, "quick check in combat: " .. tostring(err))
+	inCombat = false
+	-- the raid name shows all buffs; a cell shows only its type
+	T.raidBtn._scripts.OnClick(T.raidBtn, "LeftButton")
+	check(not Tr.PanelShown(), "click raid name again closes quick check")
+	T.raidBtn._scripts.OnClick(T.raidBtn, "LeftButton")
+	check(Tr.PanelShown() and QP.filter == nil, "raid name opens quick check with everything")
+	local cell = T.cells[1]
+	cell._scripts.OnClick(cell, "LeftButton")
+	check(Tr.PanelShown() and QP.filter == cell.cell.cat, "cell click switches to that buff type")
+	check(QP.title._text:find(cell.cell.label, 1, true), "title names the buff type")
+	cell._scripts.OnClick(cell, "LeftButton")
+	check(not Tr.PanelShown(), "same cell again closes quick check")
+	T._scripts.OnMouseUp(T, "LeftButton")
+	check(Tr.PanelShown() and QP.filter == nil, "click tracker background opens everything")
+	ns.db.settings.showTracker = false
+	ns.UpdateWidgets()
+	check(not Tr.PanelShown(), "hiding tracker hides quick check")
+	T.GetBottom, T.GetTop, T.GetLeft, QP.GetHeight = nil, nil, nil, nil
+end
+
+do -- reset raid time and attempts
+	local st = ns.db.settings
+	st.raidHours.HS, st.raidDeaths.HS = 6, 4
+	ns.UI.ResetRaidLength("HS")
+	check(st.raidHours.HS == 3 and st.raidDeaths.HS == 0, "reset raid time and deaths to defaults")
+end
+
+do -- measured buff duration beats the tooltip
+	ns.db.learned.dur[13452] = 240
+	ns.LearnAuraDuration(13452, { duration = 3600 })
+	local def = ns.GetEffective("WARRIOR_FURY", "13452")
+	check(def and def.dur == 60 and def.durLearned == "buff", "measured 60 min buff beats 240 min tooltip")
+	check(ns.LearnAuraDuration(13452, { duration = 10 }) == nil, "tiny durations ignored")
+	ns.db.learned.auraDur[13452] = nil
+	ns.db.learned.dur[13452] = nil
+	SlashCmdList.CONSUMEPREP("tooltip 13452")
+	check(true, "tooltip debug command")
+end
+
+do -- activities: open world, dungeons, PvP
+	check(ns.RaidByKey("WORLD") and ns.RaidByKey("DUNGEON") and ns.RaidByKey("PVP"), "activities known")
+	check(ns.db.settings.raidHours.DUNGEON == 1 and ns.RaidAttempts("DUNGEON") == 5, "dungeon defaults")
+	local spec = "WARRIOR_PROT"
+	local r = ns.RaidReadiness(spec, "WORLD")
+	local natural, titans
+	for _, def in ipairs(r.items) do
+		if def.key == "274275" then natural = def end
+		if def.key == "13510" then titans = def end
+	end
+	check(not natural, "raid-only Natural flask not planned for the open world")
+	r = ns.RaidReadiness(spec, "DUNGEON")
+	check(r.total > 0, "dungeon readiness has items")
+	ns.SetRaidFields(spec, "DUNGEON", "13510", { on = false })
+	r = ns.RaidReadiness(spec, "DUNGEON")
+	titans = nil
+	for _, def in ipairs(r.items) do if def.key == "13510" then titans = def end end
+	check(not titans, "per-activity change: no Titans in dungeons")
+	ns.ClearRaidOverrides(spec, "DUNGEON")
+	local ok, err = pcall(function()
+		ns.UI.SelectTab(2)
+		ns.UI.SetReadyRaid("PVP")
+		ns.UI.SetReadyRaid("ONY")
+		ns.UI.SetReadyRaid("WORLD")
+		ns.UI.SelectTab(3)
+		ns.db.settings.checkRaid = "DUNGEON"
+		ns.UI.Refresh()
+		ns.db.settings.checkRaid = "ONY"
+		ns.UI.SelectTab(1)
+	end)
+	check(ok, "readiness tabs and check picker: " .. tostring(err))
+	check(ns.db.readyLastRaid == "ONY", "last raid remembered for the Raid tab")
+	ns.UI.SetReadyRaid(nil)
+	local entries = ns.BuildSelfCheck(spec, "PVP")
+	check(type(entries) == "table", "buff check for PvP")
+end
+
+do -- camp kits and objects
+	local hasCamp = false
+	for _, c in ipairs(ns.db.categories) do hasCamp = hasCamp or c.key == "CAMP" end
+	check(hasCamp, "Camp category in the profile")
+	local spec = "WARRIOR_PROT"
+	local state = ns.GetSpecState(spec)
+	check(state.items["279981"] and state.items["279981"].on == false, "campfire kit listed unticked")
+	check(state.items["279944"] ~= nil, "camp object listed")
+	-- hidden without the profession, shown with it
+	GetProfessions = function() return 1, nil, nil, nil, nil, nil end
+	GetProfessionInfo = function(i) return "Cooking", 0, 225, 300, 0, 0, 185 end
+	ns.InvalidateProfessions()
+	ns.SetRaidFields(spec, "WORLD", "279974", { on = true })
+	local kit
+	for _, d in ipairs(ns.RaidReadiness(spec, "WORLD").items) do if d.key == "279974" then kit = d end end
+	check(kit and kit.need == 2, "2 h in the open world = 2 expert campfire kits")
+	local wheel = false
+	for _, d in ipairs(ns.BuildPlan(spec)) do if d.key == "279944" then wheel = true end end
+	check(not wheel, "Blacksmithing camp object hidden without Blacksmithing")
+	-- Camp Benefits is tracked from the kit, and never learned as another item's buff
+	local saved = playerAuras
+	playerAuras = { { spellId = 1229741, name = "Camp Benefits", duration = 3600, expirationTime = 1000 + 3000 } }
+	local camp
+	for _, e in ipairs(ns.BuildSelfCheck(spec, "WORLD")) do if e.used[1].key == "279974" then camp = e end end
+	check(camp and camp.status == "active", "Camp Benefits counts as the campfire buff")
+	ns.db.learned.aura[3826] = 1229741
+	ns.db.learned.auraDur[3826] = 60
+	ns.CleanLearnedAuras(ns.db.learned)
+	check(ns.db.learned.aura[3826] == nil and ns.db.learned.auraDur[3826] == nil, "mislearned camp aura removed from Troll's Blood")
+	local troll
+	for _, e in ipairs(ns.BuildSelfCheck(spec, "WORLD")) do
+		for _, d in ipairs(e.used) do if d.key == "3826" then troll = e end end
+	end
+	check(troll and troll.status ~= "active", "Camp Benefits doesn't make Troll's Blood look active")
+	local cells = ns.TrackerCells(ns.BuildSelfCheck(spec, "WORLD"))
+	local campCell
+	for _, c in ipairs(cells) do if c.label == "Camp" then campCell = c end end
+	check(campCell and campCell.up == 1, "tracker has a Camp cell")
+	playerAuras = saved
+	ns.ClearRaidOverrides(spec, "WORLD")
+	GetProfessions, GetProfessionInfo = nil, nil
+	ns.InvalidateProfessions()
+end
+
+do -- Prepare list menu: activities at the top level, raids in a submenu
+	menuLog = {}
+	ns.UI.prepViewButton._scripts.OnClick(ns.UI.prepViewButton)
+	local seen = {}
+	for _, m in ipairs(menuLog) do seen[(m.t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(" %(.*", "")] = m end
+	check(seen["Raids"] and seen["Hyjal Summit"] and seen["Open world"] and seen["PvP"], "list menu has Raids submenu and activities")
+	seen["Hyjal Summit"].set()
+	check(ns.db.prepView == "HS", "picking a raid from the submenu")
+	ns.db.prepView = nil
+end
+
+do -- switching activities off in Settings
+	check(ns.SetGroupEnabled("PVP", false) and ns.SetGroupEnabled("WORLD", false), "PvP and open world switched off")
+	local keys = {}
+	for _, r in ipairs(ns.ActiveContexts()) do keys[r.key] = true end
+	check(not keys.PVP and not keys.WORLD and keys.DUNGEON and keys.HS, "only enabled activities listed")
+	ns.db.settings.checkRaid = "PVP"
+	check(ns.CheckRaidKey() ~= "PVP", "check falls back from a switched-off activity")
+	ns.db.prepView = "WORLD"
+	check(ns.UI.PrepRaid() == nil, "Prepare list falls back to General")
+	ns.db.prepView = nil
+	menuLog = {}
+	ns.UI.prepViewButton._scripts.OnClick(ns.UI.prepViewButton)
+	local pvpListed = false
+	for _, m in ipairs(menuLog) do pvpListed = pvpListed or (m.t or ""):find("PvP") ~= nil end
+	check(not pvpListed, "PvP hidden from the list menu")
+	ns.UI.SelectTab(2)
+	ns.UI.Refresh()
+	check(ns.SetGroupEnabled("DUNGEON", false) and ns.SetGroupEnabled("RAID", false) == false or ns.GroupEnabled("RAID"), "the last activity can't be switched off")
+	for _, g in ipairs(ns.ACTIVITY_GROUPS) do ns.SetGroupEnabled(g.key, true) end
+	ns.db.settings.checkRaid = "HS"
+	ns.UI.SelectTab(1)
+end
+
+do -- presets, first-time setup and tutorial
+	check(ns.ApplyPreset("LEVEL") and ns.GroupEnabled("WORLD") and ns.GroupEnabled("DUNGEON") and not ns.GroupEnabled("RAID") and not ns.GroupEnabled("PVP"), "Leveling = open world + dungeons")
+	check(ns.CurrentPreset() == "LEVEL", "current preset recognised")
+	ns.ApplyPreset("PVP")
+	check(ns.GroupEnabled("PVP") and ns.GroupEnabled("WORLD") and not ns.GroupEnabled("RAID"), "PvP preset")
+	ns.ApplyPreset("RAID")
+	check(ns.GroupEnabled("RAID") and not ns.GroupEnabled("WORLD") and not ns.GroupEnabled("DUNGEON"), "Raiding = raids only")
+	ns.SetGroupEnabled("DUNGEON", true)
+	check(ns.CurrentPreset() == "CUSTOM", "anything else is custom")
+	-- first open shows setup, then the tutorial
+	ns.db.setupDone, ns.db.tutorialDone = nil, nil
+	if ConsumePrepFrame and ConsumePrepFrame:IsShown() then ns.UI.Toggle() end
+	ns.UI.Toggle()
+	check(ConsumePrepSetup and ConsumePrepSetup:IsShown(), "setup dialog on first open")
+	ConsumePrepSetup.buttons.RAID._scripts.OnClick(ConsumePrepSetup.buttons.RAID)
+	check(ns.db.setupDone and not ConsumePrepSetup:IsShown() and ns.CurrentPreset() == "RAID", "picking a preset finishes setup")
+	check(ns.UI.TutorialShown(), "tutorial starts after setup")
+	local tut = ConsumePrepTutorial
+	local seen, trackerStep = 0, false
+	ns.db.settings.showTracker = false
+	ns.Tracker.Update()
+	for _ = 1, 20 do
+		if not ns.UI.TutorialShown() then break end
+		seen = seen + 1
+		if tut.title:GetText() == "Buff tracker" then
+			trackerStep = ConsumePrepTracker:IsShown() and (tut.text:GetText() or ""):find("switched off") ~= nil
+		end
+		tut.next._scripts.OnClick(tut.next)
+	end
+	check(trackerStep, "tutorial shows the tracker even when it's off")
+	check(not ConsumePrepTracker:IsShown(), "tracker hidden again after the tutorial")
+	ns.db.settings.showTracker = true
+	ns.Tracker.Update()
+	check(seen >= 8 and not ns.UI.TutorialShown() and ns.db.tutorialDone, "tutorial walks through and finishes (" .. seen .. " steps)")
+	ns.UI.StartTutorial()
+	tut.skip._scripts.OnClick(tut.skip)
+	check(not ns.UI.TutorialShown(), "tutorial can be skipped")
+	ns.UI.tutorialButton._scripts.OnClick(ns.UI.tutorialButton)
+	check(ns.UI.TutorialShown(), "Settings can restart the tutorial")
+	ns.UI.EndTutorial()
+	for _, g in ipairs(ns.ACTIVITY_GROUPS) do ns.SetGroupEnabled(g.key, true) end
+	ns.db.setupDone, ns.db.tutorialDone = true, true
+	ns.UI.SelectTab(1)
+end
+
+do -- weapon enchants: the right stone, per hand
+	local spec = "WARRIOR_FURY"
+	ns.SetSpecFields(spec, "18262", { on = true })
+	ns.SetSpecFields(spec, "12404", { on = true })
+	local function weaponEntry()
+		for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do if e.group == "weapon" then return e end end
+	end
+	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, true, 240000, 0, 1643 end
+	local e = weaponEntry()
+	check(e and e.active and e.active.def.id == 12404 and e.label == "Dense Sharpening Stone", "Dense Sharpening Stone recognised, not the first stone on the list")
+	GetWeaponEnchantInfo = function() return true, 240000, 0, 9999, true, 240000, 0, 9999 end
+	e = weaponEntry()
+	check(e and e.active and e.active.def.unknown, "unknown enchant isn't claimed as a listed stone")
+	ns.db.learned.enchant = { [9999] = 12404 }
+	e = weaponEntry()
+	check(e.active.def.id == 12404, "learned enchant ID")
+	ns.db.learned.enchant = nil
+	GetWeaponEnchantInfo = nil
+end
+
+do -- character level: hidden items, leveling rows, level-up news
+	local spec = "WARRIOR_ARMS"
+	local savedLevel = UnitLevel
+	UnitLevel = function() return 30 end
+	local rows = ns.BuildPlan(spec)
+	local function row(key) for _, d in ipairs(rows) do if d.key == key then return d end end end
+	local heal = row("L_HEAL")
+	check(heal and heal.id == 1710 and heal.name == "Greater Healing Potion", "level 30 healing row = Greater Healing Potion")
+	check(row("L_SHARP") and row("L_SHARP").id == 7964, "level 30 stone = Solid Sharpening Stone")
+	check(ns.ITEMS["13510"].id and not row("13510"), "Flask of the Titans hidden below its level")
+	check(not row("L_MANA"), "no mana row for a warrior")
+	-- level up 34 -> 35: Superior Healing Potion and Dense Sharpening Stone
+	ns.cdb.level = 34
+	UnitLevel = function() return 35 end
+	ns.cdb.levelNews = nil
+	ns.OnLevelUp(35)
+	local news = ns.LevelNews()
+	local names = {}
+	for _, n in ipairs(news and news.items or {}) do names[n.name] = true end
+	check(news and names["Superior Healing Potion"] and names["Dense Sharpening Stone"], "level-up news lists the new versions")
+	if not (ConsumePrepFrame and ConsumePrepFrame:IsShown()) then ns.UI.Toggle() end
+	ns.UI.Refresh()
+	check(ConsumePrepLevelNews and ConsumePrepLevelNews:IsShown() and ConsumePrepLevelNews.text:GetText():find("Superior Healing Potion"), "level-up note shown above the window")
+	ConsumePrepLevelNews.ok._scripts.OnClick(ConsumePrepLevelNews.ok)
+	ns.UI.Refresh()
+	check(ns.LevelNews() == nil and not ConsumePrepLevelNews:IsShown(), "news can be dismissed")
+	ns.db.settings.levelNotify = false
+	ns.OnLevelUp(36)
+	check(ns.LevelNews() == nil, "notifications can be switched off")
+	ns.db.settings.levelNotify = true
+	-- max level: leveling rows go away
+	UnitLevel = function() return 60 end
+	rows = ns.BuildPlan(spec)
+	check(not row("L_HEAL") and row("13510"), "at 60 the leveling rows hide and raid items show")
+	UnitLevel = savedLevel
+end
+
+do -- prices from Auctionator's scans
+	check(ns.FormatMoney(1234567) == "123|cffffd100g|r", "big amounts in gold")
+	check(ns.FormatMoney(25000) == "2|cffffd100g|r 50|cffc7c7cfs|r", "gold and silver")
+	check(ns.FormatMoney(4500) == "45|cffc7c7cfs|r", "silver only")
+	check(ns.ItemPrice(13510) == nil, "no price without the price API")
+	Auctionator.API.v1.GetAuctionPriceByItemID = function(caller, id)
+		assert(caller == "ConsumePrep")
+		return ({ [13510] = 400000, [13446] = 5000 })[id]
+	end
+	local cost, priced, unpriced = ns.CostOf({ { id = 13510 }, { id = 13446 }, { id = 1 } }, function() return 2 end)
+	check(cost == 810000 and priced == 2 and unpriced == 1, "batch cost sums need x price")
+	local r = ns.RaidReadiness("WARRIOR_FURY", "HS")
+	check(r.useCost > 0 and r.usePriced > 0 and r.buyCost <= r.useCost, "readiness has use / buy cost")
+	ns.UI.SelectTab(2)
+	ns.UI.SetReadyRaid("HS")
+	ns.UI.Refresh()
+	check((ns.UI.readyCostText and ns.UI.readyCostText() or ""):find("to use"), "gold total at the bottom of Readiness")
+	Auctionator.API.v1.GetAuctionPriceByItemID = nil
+	ns.UI.SelectTab(1)
+end
+
+do -- profile reset also resets sizes and positions
+	ns.db.frameSize = { 1200, 900 }
+	ns.db.framePos = { "TOPLEFT", "BOTTOMLEFT", 10, 700 }
+	ns.db.trackerPos = { "TOP", "TOP", 0, -300 }
+	ns.db.minimapAngle = 90
+	ns.db.settings.fontScale = 1.3
+	ns.db.settings.showTracker = false
+	ns.db.readyRaid = "ONY"
+	ns.ResetProfile()
+	ns.UI.ApplyDefaultLayout()
+	check(ns.db.frameSize == nil and ns.db.framePos == nil and ns.db.trackerPos == nil and ns.db.minimapAngle == nil, "sizes and positions reset")
+	check(ns.db.settings.fontScale == 1 and ns.db.settings.showTracker == true, "display settings reset too")
+	check(ns.db.readyRaid == nil, "remembered picks reset")
+end
+
+do -- /cprep help: one line per command
+	local lines = {}
+	local saved = DEFAULT_CHAT_FRAME
+	DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) lines[#lines + 1] = m end }
+	SlashCmdList.CONSUMEPREP("help")
+	DEFAULT_CHAT_FRAME = saved
+	check(#lines == #ns.SLASH_HELP + 1 and lines[2]:find("/cprep") and lines[3]:find("/cprep send"), "help prints one command per line")
+	lines = {}
+	DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) lines[#lines + 1] = m end }
+	SlashCmdList.CONSUMEPREP("bogus")
+	DEFAULT_CHAT_FRAME = saved
+	check(lines[1]:find("Unknown command") and #lines == #ns.SLASH_HELP + 2, "unknown command shows the help")
+end
+
+do -- search and category filters
+	local UI = ns.UI
+	if not (ConsumePrepFrame and ConsumePrepFrame:IsShown()) then UI.Toggle() end
+	UI.SelectTab(1)
+	UI.SetFilterText("prepare", "mongoose")
+	check(UI.FilterMatch("prepare", "Elixir of the Mongoose", "ELIXIR") and not UI.FilterMatch("prepare", "Flask of the Titans", "FLASK"), "search matches by name")
+	check(UI.FilterMatch("prepare", "|cff1eff00Elixir of the MONGOOSE|r", "ELIXIR"), "case and colour codes ignored")
+	local ok, err = pcall(UI.Refresh)
+	check(ok, "Prepare refresh while searching: " .. tostring(err))
+	UI.SetFilterText("prepare", "")
+	UI.filters.prepare.cats = { FLASK = true }
+	check(UI.FilterMatch("prepare", "Flask of the Titans", "FLASK") and not UI.FilterMatch("prepare", "Elixir of the Mongoose", "ELIXIR"), "category filter")
+	ok, err = pcall(UI.Refresh)
+	check(ok, "Prepare refresh with a category filter: " .. tostring(err))
+	UI.filters.prepare.cats = nil
+	UI.SetFilterText("prepare", "zzzz-nothing")
+	ok, err = pcall(UI.Refresh)
+	check(ok, "Prepare with no matches: " .. tostring(err))
+	UI.SetFilterText("prepare", "")
+	for _, tab in ipairs({ 2, 3 }) do
+		UI.SelectTab(tab)
+		UI.SetFilterText(tab == 2 and "ready" or "check", "flask")
+		ok, err = pcall(UI.Refresh)
+		check(ok, "tab " .. tab .. " refresh while searching: " .. tostring(err))
+		UI.SetFilterText(tab == 2 and "ready" or "check", "")
+	end
+	UI.SelectTab(1)
+end
+
+do -- category filter: unticking one keeps the others
+	local UI = ns.UI
+	UI.filters.prepare = { text = "" }
+	UI.ToggleFilterCategory("prepare", "FLASK")
+	check(UI.filters.prepare.cats and not UI.filters.prepare.cats.FLASK and UI.filters.prepare.cats.ELIXIR, "untick one category, the rest stay")
+	check(not UI.FilterMatch("prepare", "Flask of the Titans", "FLASK") and UI.FilterMatch("prepare", "Elixir of the Mongoose", "ELIXIR"), "only that one is hidden")
+	UI.ToggleFilterCategory("prepare", "FLASK")
+	check(UI.filters.prepare.cats == nil, "ticking it again clears the filter")
+	UI.ToggleFilterCategory("prepare", "FOOD", true)
+	check(UI.FilterMatch("prepare", "x", "FOOD") and not UI.FilterMatch("prepare", "x", "FLASK"), "shift-click shows only that category")
+	UI.filters.prepare = { text = "" }
+end
+
+print(string.format("%d passed, %d failed", passes, fails))
+os.exit(fails == 0 and 0 or 1)

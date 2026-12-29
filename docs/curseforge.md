@@ -1,0 +1,88 @@
+# ConsumePrep: Raid Consumable Planner for WoW Forever
+
+**Show up to raid with every flask, elixir and potion you need, without the spreadsheet.**
+
+It's raid night in 40 minutes. How many Mongoose do you need for a 3-hour Hyjal? Is that Juju
+going to stack with your Firewater? Did you leave the stones on your alt? **ConsumePrep answers
+all of that in one window**, then puts the missing items straight into an **Auctionator shopping
+list**, with quantities, ready to buy.
+
+Built for **WoW Forever**: Forever item IDs and stacking rules, and the raids **Barrow Deeps**,
+**Hyjal Summit** and **Onyxia's Lair**.
+
+---
+
+## Why raiders use it
+
+**1. A list made for your spec.** Open it and your class and spec are already detected, with the
+consumables that spec uses. Natural flasks are only counted for Hyjal and Barrow Deeps, fire
+protection only for Onyxia. Want something else? Tick the alternative you prefer, add your own
+items, or plan for an alt's spec.
+
+**2. Exact amounts, not guesses.** Set how long you'll raid and how many deaths you expect.
+ConsumePrep works out the rest from the game's real buff durations: flasks that survive death,
+elixirs and food you re-apply after a wipe, potions per pull, oil charges, stones for two weapons.
+
+**3. It knows what you already own.** Bags and bank are counted automatically (no bag addon
+needed), and your alts through Syndicator / Baganator. Each raid shows *Raid ready*, *62% ready*
+or *Nothing yet*, item by item.
+
+**4. Buy everything in one click.** *Send to Auctionator* turns what you're missing into a
+shopping list with quantities. Untick what you'll farm yourself, or buy extra for next week.
+With Auctionator's price scans you also see **what the night will cost**: *about 140g to use,
+35g to buy*.
+
+**5. Never pull without your buffs.** A small, draggable **buff tracker** shows *Flask 1/1,
+Elixirs 1/2, Food 0/1* at a glance. Click it for a quick check with **Use** buttons for whatever
+is missing from your bags. The **Check** tab does the same in full, and its Raid view checks
+flasks, elixirs and food for your whole group.
+
+**6. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
+a warning icon tells you which ones clash and why. Potions that share a cooldown are marked too,
+so you don't plan more than you can drink.
+
+---
+
+## Not just raids
+
+- **Leveling**: items above your level are hidden, and leveling rows always show the best
+  healing potion, mana potion, elixir and stone for your level. Level up, and a note tells you
+  what's new.
+- **Dungeons, open world and PvP** each get their own list, time and deaths.
+- **Camping**: campfire kits and every profession's camp objects, with Camp Benefits tracked on
+  the tracker.
+- **What do you play?** Pick *Leveling*, *PvP*, *Raiding* or *Custom* the first time you open it,
+  and only what you use is shown.
+
+## Make it yours
+
+- Create, rename and reorder categories; change any amount, duration or the raids an item is for.
+- Search and category filters on every tab.
+- Profiles, a resizable window, adjustable text size.
+- Import a plain-text list (`12x Major Mana Potion`, item links, `[Category]` headers) or export
+  yours to share with your guild.
+- A short **guided tutorial** walks you through it the first time.
+
+## Getting started
+
+1. Type **/cprep** or click the minimap button, pick what you play, and follow the short tour.
+2. On **Prepare**, untick what you don't want and tick the alternatives you prefer.
+3. On **Readiness**, pick your raid and set its length and expected deaths.
+4. Open your bank once so it's counted.
+5. At the auction house, click **Send to Auctionator** and open its *Shopping* tab.
+
+`/cprep help` lists every command.
+
+## Works with
+
+- **Auctionator** (optional): shopping lists with quantities, and gold costs from its price scans.
+- **Syndicator / Baganator** (optional): counts on your alts.
+
+ConsumePrep works fine without either: bags and bank are always counted, and the shopping list
+can be exported as text.
+
+---
+
+Default amounts and the Hyjal / Barrow Deeps resistance picks are starting points while the
+community learns the fights; every one can be changed. Feedback and bug reports are very
+welcome in the comments.

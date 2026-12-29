@@ -1,0 +1,35 @@
+# Builds the addon zip and uploads it to CurseForge and GitHub Releases
+# whenever a version tag (v1.2.3) is pushed.
+#
+# Setup (once):
+#   1. Repo Settings > Secrets and variables > Actions > New secret
+#      CF_API_KEY = token from https://legacy.curseforge.com/account/api-tokens
+#   2. Add "## X-Curse-Project-ID: <id>" to ConsumePrep.toc (id is on the CurseForge project page).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Run tests
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+          luajit tests/run.lua .
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

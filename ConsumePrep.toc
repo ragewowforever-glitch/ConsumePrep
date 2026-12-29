@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: ConsumePrep
+## Notes: Plan raid consumables per class/spec, check raid readiness and send a shopping list with quantities to Auctionator.
+## Author: ragewowforever-glitch
+## Version: @project-version@
+## X-Curse-Project-ID: 1896425
+## SavedVariables: ConsumePrepDB
+## SavedVariablesPerCharacter: ConsumePrepCharDB
+## OptionalDeps: Auctionator, Syndicator, SharedForeverUI2
+## IconTexture: Interface\AddOns\ConsumePrep\media\icon
+## AddonCompartmentFunc: ConsumePrep_OnAddonCompartmentClick
+## AllowLoadGameType: forever
+## ExcludeLoadGameType: standard, classic
+
+Data.lua
+Core.lua
+UI.lua
+Widgets.lua

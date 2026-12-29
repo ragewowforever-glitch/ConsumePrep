@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#2b2f5e"/>
+      <stop offset="0.6" stop-color="#151735"/>
+      <stop offset="1" stop-color="#07080f"/>
+    </radialGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6d77a"/>
+      <stop offset="0.5" stop-color="#b8862b"/>
+      <stop offset="1" stop-color="#f0c95a"/>
+    </linearGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dffb0"/>
+      <stop offset="0.55" stop-color="#22c46a"/>
+      <stop offset="1" stop-color="#0b6b3a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#5dffa0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#5dffa0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe38a"/>
+      <stop offset="1" stop-color="#c8901f"/>
+    </linearGradient>
+    <clipPath id="flaskClip">
+      <path d="M170 92 h60 v62 C286 172 316 214 316 262 C316 326 264 368 200 368 C136 368 84 326 84 262 C84 214 114 172 170 154 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- background with gold frame -->
+  <rect x="6" y="6" width="388" height="388" rx="52" fill="url(#bg)"/>
+  <rect x="6" y="6" width="388" height="388" rx="52" fill="none" stroke="url(#frame)" stroke-width="12"/>
+  <rect x="22" y="22" width="356" height="356" rx="40" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="3"/>
+
+  <!-- glow behind flask -->
+  <circle cx="200" cy="262" r="150" fill="url(#glow)"/>
+
+  <!-- liquid -->
+  <g clip-path="url(#flaskClip)">
+    <rect x="70" y="200" width="260" height="180" fill="url(#liquid)"/>
+    <path d="M70 204 C120 186 160 222 200 206 C240 190 280 222 330 204 V220 H70 Z" fill="#a8ffd0" opacity="0.55"/>
+    <circle cx="150" cy="292" r="9" fill="#d9fff0" opacity="0.55"/>
+    <circle cx="232" cy="318" r="6" fill="#d9fff0" opacity="0.45"/>
+    <circle cx="190" cy="250" r="5" fill="#d9fff0" opacity="0.5"/>
+    <circle cx="258" cy="262" r="11" fill="#d9fff0" opacity="0.35"/>
+    <circle cx="120" cy="250" r="4" fill="#d9fff0" opacity="0.5"/>
+  </g>
+
+  <!-- glass flask -->
+  <path d="M170 92 h60 v62 C286 172 316 214 316 262 C316 326 264 368 200 368 C136 368 84 326 84 262 C84 214 114 172 170 154 Z"
+        fill="url(#glass)" stroke="#e9f2ff" stroke-opacity="0.9" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M118 238 C112 262 116 298 140 322" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- neck ring and cork -->
+  <rect x="158" y="80" width="84" height="20" rx="8" fill="url(#frame)" stroke="#5a3d0c" stroke-width="3"/>
+  <path d="M174 34 h52 l-6 46 h-40 Z" fill="#a8743f" stroke="#4d2f12" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M182 46 h36 M184 60 h32" stroke="#4d2f12" stroke-opacity="0.45" stroke-width="3"/>
+
+  <!-- checklist badge -->
+  <circle cx="306" cy="306" r="62" fill="#0d0f1f" opacity="0.6"/>
+  <circle cx="302" cy="302" r="58" fill="url(#badge)" stroke="#5a3d0c" stroke-width="5"/>
+  <path d="M272 304 L294 326 L334 280" fill="none" stroke="#1a3d14" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M272 304 L294 326 L334 280" fill="none" stroke="#3fe07a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

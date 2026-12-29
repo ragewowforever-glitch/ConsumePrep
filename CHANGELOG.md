@@ -1,0 +1,111 @@
+# Changelog
+
+## v0.3.0
+
+### New
+- **Readiness tab** (was Raid Ready) with **World**, **Dungeons**, **Raid** and **PvP** sub-tabs.
+  Each activity has its own list changes, time and expected deaths, and is picked automatically
+  in dungeons, battlegrounds and arenas.
+- **First-time setup**: pick Leveling, PvP, Raiding or Custom. Also in Settings (*I play* /
+  *I prepare for*) and `/cprep setup`.
+- **Guided tutorial** after setup, highlighting each part of the window (the buff tracker too).
+  Replay it from Settings or `/cprep tutorial`.
+- **Leveling**: items above your level are hidden; leveling rows (healing / mana potion, elixirs,
+  stones) always show the best version for your level; a note after a level up lists what's new.
+- **Camp**: campfire kits and every profession's camp objects, with Camp Benefits tracked on the
+  Check tab and tracker. No extra addon needed.
+- **Gold cost** from Auctionator's price scans: per raid / activity (to use, to buy) at the bottom
+  of Readiness, per item, and the total in the Send window.
+- **Search and category filters** on Prepare, Readiness and Check (Raid view: search by player),
+  and a search box in the Send window. Untick a category to hide it; shift-click to show only one.
+- **Measured buff durations**: the first time a buff is on you, ConsumePrep remembers how long it
+  really lasts and plans with that.
+- `/cprep tooltip <item>` shows how an item's tooltip is read; `/cprep debug` also shows the
+  enchant on each weapon.
+
+### Changed
+- **Deaths instead of attempts**: each raid / activity has a *deaths* − / + (starting at 0), which
+  replaces the attempts count and the *Deaths per hour* setting. Each death adds a re-buff for
+  buffs lost on death and one more pull for per-attempt potions. Extra attempts you had set carry
+  over as deaths.
+- Prepare list menu: *General (everything)*, the activities, and a **Raids** submenu.
+- Resetting a profile also resets the window size and position, tracker and minimap button
+  positions, text size and display settings.
+- Use buttons show a short "Use <item>, N in your bags" hint; the item tooltip is on the icon and
+  name (now also in the quick check).
+- `/cprep help` lists one command per line; an unknown command shows the list.
+- Check tab: the selected view (Me / Raid) is highlighted instead of greyed out.
+- The shared-cooldown marker is a pocket watch; the quick check is wider.
+- Shorter status texts so they aren't cut off ("51% ready 3/10 short", "0 in bags").
+
+### Fixed
+- Flask and elixir durations: Forever's tooltips made them look like 4 hours, so too few were
+  planned. Built-in durations are no longer overridden by unclear tooltip text.
+- The weapon check named the first stone on your list whatever was on your weapon; it now reads
+  the enchant on each hand and learns unknown ones when you apply a stone or oil.
+- A buff like Camp Benefits that appeared right after drinking an elixir could be taken for that
+  elixir's buff (it's cleaned up automatically).
+- Resizing the window no longer jumps to a much bigger size.
+
+## v0.2.0
+
+- Raid Ready: a reset arrow puts a raid's time and attempts back to the defaults.
+- **Quick check**: clicking a tracker icon shows just that buff type, clicking the raid name shows
+  all buffs. It opens as a compact check panel next to the tracker (below, or
+  above when there is no room) with Use / Refresh buttons. Shift-click opens the full Check tab.
+- The boss count is now **attempts** (boss pulls, wipes included). It starts at the number of
+  bosses; per-boss items are now shown as "per attempt".
+- **Resizable window** (drag the bottom-right corner; size is remembered) and a **Text size**
+  setting (80-140 %) in Settings → Options.
+- Raid time and boss count moved from Prepare to each raid's header on **Raid Ready**. Prepare
+  now shows only *Plan* and *Have*; need and buy amounts are on Raid Ready and in the send window.
+- The **Edit** button is in the Prepare footer. Edit mode also shows the edit / remove buttons on
+  each item, and clicking an item opens its editor only in edit mode.
+- **Edit mode**: category buttons (add, rename, move, delete) and *Add item* / *New category*
+  are only available after clicking **Edit** above the Prepare list. "Hide unticked" is now
+  "Hide unchecked buffs".
+- **Per-boss planning**: potions, runes and explosives are now planned per boss (+ optional trash
+  per hour) instead of per hour. Bosses per raid: Barrow Deeps 8, Hyjal Summit 13, Onyxia 1
+  (editable). Buffs stay time-based. Saved per-hour amounts are converted.
+- **Profession items**: items that need a profession (explosives, bandages, anything whose tooltip
+  says "Requires *profession*") are hidden if your character doesn't have it. Can be turned off in Options.
+- **Partly ready**: Raid Ready shows a percentage, a progress bar and a yellow "partly ready" state
+  (also per item, in the minimap tooltip and in chat).
+- **Collapse all / Expand all** on the Prepare tab.
+- **Raid Ready** shows one raid at a time, picked from a dropdown (with each raid's readiness in the menu) instead of expandable sections.
+- Item tooltips only show when hovering an item's icon or name, not the whole row.
+- **Shared cooldowns**: potions (and Dark/Demonic Rune) are marked with what they share a cooldown
+  with, and you're warned if the planned amounts are more than the cooldown allows.
+- **Profiles**: named setups (lists, raid changes, categories, custom items, settings), chosen per
+  character. Create, copy, rename, delete.
+- **Reset menu** in Options: one raid's changes (this spec or all), one category, this spec's list,
+  categories, the current profile, or everything.
+- **Per-raid lists**: the Prepare tab has a General list plus a view per raid. Change ticks or
+  amounts for one raid; everything else follows General. Raid Ready, Check, the tracker and the
+  per-raid Auctionator lists use each raid's list.
+- **Check tab**: see which buffs are on you right now, with time left, and use missing ones from your
+  bags with one click. A **Raid** view shows flask, elixirs and food for everyone in your group, with
+  a report to chat.
+- **Buff tracker**: a small draggable bar (Flask 1/1, Elixirs 2/3, Food...). Hover to see what's
+  missing. You can turn it on or off and lock it in Settings.
+- **Minimap button** with the ConsumePrep logo.
+- **Conflict warnings**: a warning icon on items that don't stack, naming what they clash with and why.
+  Now also catches partial overlaps (e.g. Grizzly's Strength vs Elixir of Greater Strength) and ignores items
+  used in different raids.
+- **Send to Auctionator** now opens a window where you choose what to send and how many, including
+  extra of items you already have enough of.
+
+## v0.1.0
+
+First release for WoW Forever (1.60.x).
+
+- Consumable lists for every class and spec, with spec auto-detection from talents.
+- Categories you can add, rename, reorder and delete; custom items in any category.
+- Per-item on/off checkboxes for alternatives, with warnings for items that don't stack.
+- Raid-time slider (1-10 h) that computes how many of each item you need.
+- Bag and bank counts, plus alts through Syndicator (Baganator).
+- One-click shopping list with quantities in Auctionator.
+- Raid Ready tab for Barrow Deeps, Hyjal Summit and Onyxia's Lair.
+- Text import / export.
+- Collapsible Raid Ready sections (collapsed by default, state remembered), each with its own Send to Auctionator button.
+- Settings: reset the whole addon to default.
