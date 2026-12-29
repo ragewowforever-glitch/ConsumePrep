@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.4.0-beta
+## v0.4.0
 
 ### New
 - **As materials** in the Send to Auctionator window: send what an item is made from (herbs,
