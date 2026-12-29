@@ -1635,5 +1635,19 @@ do -- what's new
 	end
 end
 
+do -- feedback links
+	local url = ns.IssueURL("bug")
+	check(url:find("^https://github.com/ragewowforever%-glitch/ConsumePrep/issues/new%?template=bug_report.yml"), "bug link uses the form: " .. url)
+	check(url:find("version=") and url:find("character=") and url:find("addons=") and not url:find(" "), "bug link prefilled and encoded")
+	check(ns.IssueURL("idea"):find("template=feature_request.yml"), "idea link")
+	SlashCmdList.CONSUMEPREP("bug")
+	local lk = _G.ConsumePrepLink
+	check(lk and lk:IsShown() and lk.box:GetText() == url, "/cprep bug shows the link")
+	SlashCmdList.CONSUMEPREP("idea")
+	check(lk.box:GetText():find("feature_request"), "/cprep idea")
+	lk.box:GetScript("OnTextChanged")(lk.box, true)
+	check(lk.box:GetText() == lk.url, "link can't be edited by accident")
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)

@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in ConsumePrep doesn't work as it should
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Tip: in game, `/cprep bug` gives you a link that fills in your version and spec for you.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+      placeholder: "The tracker says I'm missing a flask, but I have Flask of the Titans on."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be reproduced?
+      placeholder: |
+        1. Open /cprep
+        2. Go to Readiness > Raid
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: ConsumePrep version
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: character
+    attributes:
+      label: Class, spec and level
+      placeholder: "Warrior - Fury, level 60"
+  - type: input
+    id: addons
+    attributes:
+      label: Related addons
+      description: Auctionator, Baganator / Syndicator, or others that might matter.
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug output or errors (optional)
+      description: "Paste `/cprep debug` output or a Lua error (BugSack / BugGrabber) here."
+      render: text
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots (optional)
+      description: Drag images in here.

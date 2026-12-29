@@ -1180,6 +1180,65 @@ function UI.ShowWhatsNew(versionKey)
 	WN:Show()
 end
 
+-- Copy-a-link window (WoW can't open a browser).
+local LK
+function UI.ShowLink(title, text, url)
+	if not LK then
+		LK = Panel(UIParent, "ConsumePrepLink")
+		LK:SetSize(520, 150)
+		LK:SetPoint("CENTER", 0, 120)
+		LK:SetFrameStrata("DIALOG")
+		LK:SetBackdropBorderColor(1, 0.82, 0, 1)
+		LK:EnableMouse(true)
+		LK:SetMovable(true)
+		LK:RegisterForDrag("LeftButton")
+		LK:SetScript("OnDragStart", LK.StartMoving)
+		LK:SetScript("OnDragStop", LK.StopMovingOrSizing)
+		tinsert(UISpecialFrames, "ConsumePrepLink")
+		LK.title = Text(LK, "GameFontNormalLarge", "")
+		LK.title:SetPoint("TOPLEFT", 14, -12)
+		LK.text = Text(LK, "GameFontHighlightSmall", "")
+		LK.text:SetPoint("TOPLEFT", LK.title, "BOTTOMLEFT", 0, -6)
+		LK.text:SetPoint("RIGHT", -14, 0)
+		LK.text:SetJustifyH("LEFT")
+		LK.box = EditBox(LK, 490)
+		LK.box:SetPoint("TOPLEFT", 16, -72)
+		LK.box:SetAutoFocus(false)
+		-- keep the link intact if someone types in it
+		LK.box:SetScript("OnTextChanged", function(self, user)
+			if user then
+				self:SetText(LK.url)
+				self:HighlightText()
+			end
+		end)
+		LK.box:SetScript("OnEscapePressed", function()
+			LK:Hide()
+		end)
+		LK.hint = Text(LK, "GameFontDisableSmall", "Press Ctrl+C (Cmd+C on Mac) to copy, then paste it into your browser.")
+		LK.hint:SetPoint("TOPLEFT", LK.box, "BOTTOMLEFT", -2, -6)
+		LK.close = Button(LK, "Close", 80, 22)
+		LK.close:SetPoint("BOTTOMRIGHT", -12, 10)
+		LK.close:SetScript("OnClick", function()
+			LK:Hide()
+		end)
+	end
+	LK.url = url
+	LK.title:SetText(title)
+	LK.text:SetText(text or "")
+	LK.box:SetText(url)
+	LK:Show()
+	LK.box:SetFocus()
+	LK.box:HighlightText()
+end
+
+function UI.OpenFeedback(kind)
+	if kind == "bug" then
+		UI.ShowLink("Report a bug", "Opens a GitHub bug report with your version, spec and addons filled in. A free GitHub account is needed. Please describe what happened and how to make it happen again.", ns.IssueURL("bug"))
+	else
+		UI.ShowLink("Suggest a feature", "Opens a GitHub feature request. Tell what you'd like and the situation behind it.", ns.IssueURL("idea"))
+	end
+end
+
 function UI.CheckWhatsNew()
 	local show, key = ns.ShouldShowWhatsNew()
 	if show then
@@ -3170,6 +3229,23 @@ function UI.BuildSettingsPage(page)
 		s3:SetPoint("LEFT", s2, "RIGHT", 6, 0)
 		s3:SetScript("OnClick", function()
 			UI.ShowWhatsNew()
+		end)
+	end
+
+	-- feedback
+	do
+		local cur = line(26)
+		local l = Text(page, "GameFontHighlightSmall", "Found a problem or have an idea?")
+		l:SetPoint("TOPLEFT", 8, cur - 5)
+		local bug = Button(page, "Report a bug", 110, 20)
+		bug:SetPoint("TOPLEFT", 400, cur - 2)
+		bug:SetScript("OnClick", function()
+			UI.OpenFeedback("bug")
+		end)
+		local idea = Button(page, "Suggest a feature", 130, 20)
+		idea:SetPoint("LEFT", bug, "RIGHT", 6, 0)
+		idea:SetScript("OnClick", function()
+			UI.OpenFeedback("idea")
 		end)
 	end
 

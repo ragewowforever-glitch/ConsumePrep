@@ -3633,6 +3633,10 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.StartTutorial()
 	elseif msg == "news" or msg == "whatsnew" then
 		ns.UI.ShowWhatsNew()
+	elseif msg == "bug" then
+		ns.UI.OpenFeedback("bug")
+	elseif msg == "idea" or msg == "feature" then
+		ns.UI.OpenFeedback("idea")
 	elseif msg == "tracker" then
 		ns.db.settings.showTracker = not ns.db.settings.showTracker
 		ns.UpdateWidgets()
@@ -3661,6 +3665,8 @@ ns.SLASH_HELP = {
 	{ "setup", "choose what you play (Leveling, PvP, Raiding, Custom)" },
 	{ "tutorial", "start the guided tutorial" },
 	{ "news", "what's new in this version" },
+	{ "bug", "report a bug (link to a GitHub form)" },
+	{ "idea", "suggest a feature" },
 	{ "reset", "reset the current spec's list" },
 	{ "tooltip <item>", "show how an item's tooltip is read (ID or shift-click)" },
 	{ "debug", "print buff and weapon-enchant detection details" },

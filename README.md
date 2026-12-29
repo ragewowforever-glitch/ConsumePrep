@@ -47,8 +47,9 @@ Game version: WoW Forever 1.60.x (Interface 16001).
 16. [Import / Export](#import--export)
 17. [Settings](#settings)
 18. [Slash commands](#slash-commands)
-19. [FAQ and troubleshooting](#faq-and-troubleshooting)
-20. [Development](#development)
+19. [Bugs and ideas](#bugs-and-ideas)
+20. [FAQ and troubleshooting](#faq-and-troubleshooting)
+21. [Development](#development)
 
 ---
 
@@ -669,11 +670,25 @@ The bottom of the page shows which optional addons were found and your professio
 | `/cprep setup` | Reopen the "what do you play?" setup |
 | `/cprep tutorial` | Start the guided tutorial |
 | `/cprep news` | Show what's new in this version |
+| `/cprep bug` | Report a bug (link to a GitHub form) |
+| `/cprep idea` | Suggest a feature |
 | `/cprep minimap` | Show / hide the minimap button |
 | `/cprep reset` | Reset the current spec's list to defaults |
 | `/cprep debug` | Print what the buff check sees (for bug reports) |
 | `/cprep tooltip <item>` | Print an item's tooltip and the durations ConsumePrep reads from it (ID or shift-click link) |
 | `/cprep help` | List the commands |
+
+---
+
+## Bugs and ideas
+
+Found a problem or have an idea? In game, use **Settings → Report a bug / Suggest a feature**, or
+type `/cprep bug` or `/cprep idea`. ConsumePrep shows a link to copy (WoW can't open a browser);
+it opens a short GitHub form with your version, spec and related addons already filled in. No
+character or realm names are included.
+
+Or go straight to [GitHub issues](https://github.com/ragewowforever-glitch/ConsumePrep/issues/new/choose).
+A free GitHub account is needed.
 
 ---
 

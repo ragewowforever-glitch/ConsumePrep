@@ -1,0 +1,26 @@
+name: Feature request
+description: An idea for ConsumePrep
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      placeholder: "Show how many flasks the whole raid is short on."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why? What are you trying to do?
+      description: The situation behind the idea helps more than the exact solution.
+      placeholder: "Before raid I want to see at a glance who still needs to buy flasks."
+  - type: input
+    id: version
+    attributes:
+      label: ConsumePrep version
+  - type: input
+    id: character
+    attributes:
+      label: Class, spec and level

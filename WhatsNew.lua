@@ -76,3 +76,47 @@ function ns.ShouldShowWhatsNew()
 	end
 	return true, key
 end
+
+-------------------------------------------------------------------------------------------
+-- Feedback: links to a GitHub issue form with version, spec and addons already filled in.
+-- WoW can't open a browser, so the link is shown to copy.
+-------------------------------------------------------------------------------------------
+ns.REPO_URL = "https://github.com/ragewowforever-glitch/ConsumePrep"
+
+local function urlEncode(s)
+	return (tostring(s or ""):gsub("[^%w%-%._~]", function(c)
+		return string.format("%%%02X", string.byte(c))
+	end))
+end
+
+local function loaded(name)
+	local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or _G.IsAddOnLoaded
+	local ok, v = pcall(f, name)
+	return ok and v
+end
+
+-- kind: "bug" or "idea". No character or realm names are included.
+function ns.IssueURL(kind)
+	local version = ns.AddonVersion()
+	if not ns.VersionKey(version) then
+		version = "dev"
+	end
+	local spec = ns.GetCurrentSpec and ns.GetCurrentSpec()
+	local level = ns.PlayerLevel and ns.PlayerLevel() or (UnitLevel and UnitLevel("player")) or "?"
+	local character = string.format("%s, level %s", spec and ns.SpecLabel(spec) or "?", tostring(level))
+	local addons = {}
+	for _, a in ipairs({ "Auctionator", "Baganator", "Syndicator", "Bagnon" }) do
+		if loaded(a) then
+			addons[#addons + 1] = a
+		end
+	end
+	local params = {
+		"template=" .. (kind == "bug" and "bug_report.yml" or "feature_request.yml"),
+		"version=" .. urlEncode(tostring(version):gsub("^v", "")),
+		"character=" .. urlEncode(character),
+	}
+	if kind == "bug" then
+		params[#params + 1] = "addons=" .. urlEncode(#addons > 0 and table.concat(addons, ", ") or "none")
+	end
+	return ns.REPO_URL .. "/issues/new?" .. table.concat(params, "&")
+end

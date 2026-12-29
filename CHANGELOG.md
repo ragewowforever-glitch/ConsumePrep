@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Report a bug / Suggest a feature** in Settings, or `/cprep bug` and `/cprep idea`: a link to a
+  short GitHub form with your version and spec filled in.
+
 ## v0.4.0
 
 ### New
