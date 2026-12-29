@@ -70,6 +70,10 @@ function ns.ShouldShowWhatsNew()
 	if seen == key then
 		return false
 	end
+	if ns.db.settings and ns.db.settings.whatsNewPopup == false then
+		ns.db.whatsNewSeen = key
+		return false
+	end
 	if not seen and not ns.db.setupDone then
 		ns.db.whatsNewSeen = key
 		return false
@@ -95,6 +99,7 @@ end
 -- WoW can't open a browser, so the link is shown to copy.
 -------------------------------------------------------------------------------------------
 ns.REPO_URL = "https://github.com/ragewowforever-glitch/ConsumePrep"
+ns.CURSEFORGE_URL = "https://www.curseforge.com/wow/addons/consumeprep-raid-consumable-planner"
 
 local function urlEncode(s)
 	return (tostring(s or ""):gsub("[^%w%-%._~]", function(c)

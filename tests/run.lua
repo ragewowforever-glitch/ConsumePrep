@@ -678,19 +678,34 @@ do
 	ns.ResetSpec(spec)
 end
 
--- Settings cogwheel with Options / Import-Export sub-tabs
+-- Settings: sidebar with sections
 do
 	local F = _G.ConsumePrepFrame
+	local UI = ns.UI
 	ns.db.lastSettingsTab = nil
 	F.cog._scripts.OnClick(F.cog)
-	check(ns.db.lastTab == 5 and F.pages[5]:IsShown() and F.subTabs[4]:IsShown(), "cog opens Options with sub-tabs")
-	F.subTabs[4]._scripts.OnClick(F.subTabs[4])
-	check(ns.db.lastTab == 4 and F.pages[4]:IsShown(), "Import / Export sub-tab")
-	ns.UI.SelectTab(1)
-	check(not F.subTabs[4]:IsShown(), "sub-tabs hidden outside settings")
+	check(ns.db.lastTab == 5 and F.pages[5]:IsShown() and UI.settingsSections.general:IsShown(), "cog opens Settings on General")
+	for _, sec in ipairs(UI.SETTINGS_SECTIONS) do
+		local ok, err = pcall(UI.SelectSettingsSection, sec.key)
+		local shown = 0
+		for _, f in pairs(UI.settingsSections) do if f:IsShown() then shown = shown + 1 end end
+		check(ok and UI.settingsSections[sec.key]:IsShown() and shown == 1, "section " .. sec.key .. ": " .. tostring(err))
+	end
+	UI.SelectTab(4)
+	check(ns.db.lastTab == 5 and ns.db.lastSettingsTab == "import" and UI.settingsSections.import:IsShown(), "old Import tab opens the Import / Export section")
+	UI.SelectTab(1)
 	F.cog._scripts.OnClick(F.cog)
-	check(ns.db.lastTab == 4, "cog remembers last settings sub-tab")
-	ns.UI.SelectTab(1)
+	check(ns.db.lastSettingsTab == "import" and UI.settingsSections.import:IsShown(), "cog remembers the last section")
+	ns.db.lastSettingsTab = 5
+	UI.SelectTab(5)
+	check(ns.db.lastSettingsTab == "general", "old saved page number maps to General")
+	-- what's new popup can be switched off
+	local real = ns.AddonVersion
+	ns.AddonVersion = function() return "v0.4.1" end
+	ns.db.whatsNewSeen, ns.db.settings.whatsNewPopup = "0.3.0", false
+	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.1", "what's new popup off")
+	ns.db.settings.whatsNewPopup, ns.AddonVersion = true, real
+	UI.SelectTab(1)
 end
 
 -------------------------------------------------------------------------------------------

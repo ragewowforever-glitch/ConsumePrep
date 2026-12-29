@@ -4,7 +4,10 @@
 
 - **Fixed:** larger text no longer overflows the window. **Text size** is now **Size**: the whole
   window scales (70 % to 200 %), text and layout together. Your old text size carries over.
-- **Settings scroll** when they don't fit the window (large sizes, small screens).
+- **Settings redesigned**: a sidebar with General, Planning, Look & feel, Notifications,
+  Import / Export, Help & feedback and About. Each section scrolls when it doesn't fit.
+- **Look & feel** has a live preview of the font and style.
+- New option: turn off the *What's new* window after updates (Notifications).
 - **Font** and **Style** (plain, outline, thick outline) choices in Settings, including
   LibSharedMedia fonts when available.
 

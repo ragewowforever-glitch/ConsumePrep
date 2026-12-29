@@ -36,6 +36,7 @@ local DEFAULT_SETTINGS = {
 	hideProfItems = true,
 	hideHighLevel = true,
 	levelNotify = true,
+	whatsNewPopup = true,
 	bosses = 8,
 	showTracker = true,
 	trackerLocked = false,

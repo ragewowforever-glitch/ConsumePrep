@@ -994,12 +994,12 @@ local function CreateMainFrame()
 	cog:SetPushedTexture(TEX.gear)
 	cog:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	cog:SetScript("OnClick", function()
-		UI.SelectTab(ns.db.lastSettingsTab or 5)
+		UI.SelectTab(5)
 	end)
 	cog:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
 		GameTooltip:SetText("Settings", 1, 1, 1)
-		GameTooltip:AddLine("Options and Import / Export", 0.7, 0.7, 0.7)
+		GameTooltip:AddLine("Options, Import / Export, help and feedback", 0.7, 0.7, 0.7)
 		GameTooltip:Show()
 	end)
 	cog:SetScript("OnLeave", GameTooltip_Hide)
@@ -1017,27 +1017,10 @@ local function CreateMainFrame()
 		prev = b
 	end
 
-	-- sub-tabs inside Settings
-	F.subTabs = {}
-	local subNames = { [5] = "Options", [4] = "Import / Export" }
-	local subPrev
-	for _, idx in ipairs({ 5, 4 }) do
-		local b = Button(F, subNames[idx], 120, 20)
-		if subPrev then
-			b:SetPoint("LEFT", subPrev, "RIGHT", 2, 0)
-		else
-			b:SetPoint("TOPLEFT", 12, -66)
-		end
-		b:SetScript("OnClick", function()
-			UI.SelectTab(idx)
-		end)
-		F.subTabs[idx] = b
-		subPrev = b
-	end
 
 	for i = 1, 5 do
 		local page = CreateFrame("Frame", nil, F)
-		page:SetPoint("TOPLEFT", 12, i >= 4 and -92 or -66)
+		page:SetPoint("TOPLEFT", 12, -66)
 		page:SetPoint("BOTTOMRIGHT", -12, 12)
 		page:Hide()
 		F.pages[i] = page
@@ -1046,8 +1029,7 @@ local function CreateMainFrame()
 	UI.BuildPreparePage(F.pages[1])
 	UI.BuildReadyPage(F.pages[2])
 	UI.BuildCheckPage(F.pages[3])
-	UI.BuildImportPage(F.pages[4])
-	UI.BuildSettingsPage(F.pages[5])
+	UI.BuildSettingsPage(F.pages[5]) -- Import / Export is one of its sections
 
 	if ns.db.framePos then
 		local p = ns.db.framePos
@@ -1069,27 +1051,25 @@ local function markButton(b, on)
 	end
 end
 
-function UI.SelectTab(i)
+function UI.SelectTab(i, section)
+	if i == 4 then
+		-- Import / Export lives in Settings now
+		i, section = 5, "import"
+	end
 	if not F.pages[i] then
 		i = 1
 	end
 	ns.db.lastTab = i
-	local inSettings = i >= 4
-	if inSettings then
-		ns.db.lastSettingsTab = i
-	end
+	local inSettings = i == 5
 	for j, page in ipairs(F.pages) do
 		page:SetShown(i == j)
 	end
 	for j, b in pairs(F.tabs) do
 		markButton(b, i == j)
 	end
-	for j, b in pairs(F.subTabs) do
-		b:SetShown(inSettings)
-		markButton(b, i == j)
-	end
 	if inSettings then
 		F.cog:LockHighlight()
+		UI.SelectSettingsSection(section or ns.db.lastSettingsTab)
 	else
 		F.cog:UnlockHighlight()
 	end
@@ -3091,8 +3071,8 @@ function UI.BuildImportPage(page)
 	help:SetSpacing(2)
 
 	local box = Panel(page)
-	box:SetPoint("TOPLEFT", 0, -44)
-	box:SetPoint("BOTTOMRIGHT", 0, 36)
+	box:SetPoint("TOPLEFT", help, "BOTTOMLEFT", -4, -6)
+	box:SetPoint("BOTTOMRIGHT", 0, 64)
 	local sf = CreateFrame("ScrollFrame", nil, box)
 	sf:SetPoint("TOPLEFT", 8, -8)
 	sf:SetPoint("BOTTOMRIGHT", -8, 8)
@@ -3163,21 +3143,21 @@ function UI.BuildImportPage(page)
 		eb:SetText("")
 	end)
 	local exportShop = Button(page, "Export shopping list", 150, 24)
-	exportShop:SetPoint("RIGHT", clear, "LEFT", -4, 0)
 	exportShop:SetScript("OnClick", function()
 		eb:SetText(ns.ExportText(UI.GetViewSpec(), true))
 		eb:HighlightText()
 		eb:SetFocus()
 	end)
 	local export = Button(page, "Export plan", 100, 24)
-	export:SetPoint("RIGHT", exportShop, "LEFT", -4, 0)
+	export:SetPoint("BOTTOMLEFT", 0, 34)
+	exportShop:SetPoint("LEFT", export, "RIGHT", 4, 0)
 	export:SetScript("OnClick", function()
 		eb:SetText(ns.ExportText(UI.GetViewSpec(), false))
 		eb:HighlightText()
 		eb:SetFocus()
 	end)
 	local exportCSV = Button(page, "Export setup (CSV)", 140, 24)
-	exportCSV:SetPoint("RIGHT", export, "LEFT", -4, 0)
+	exportCSV:SetPoint("LEFT", exportShop, "RIGHT", 4, 0)
 	exportCSV:SetScript("OnClick", function()
 		eb:SetText(ns.ExportCSV(UI.GetViewSpec()))
 		eb:HighlightText()
@@ -3197,15 +3177,33 @@ end
 -------------------------------------------------------------------------------------------
 local S = {}
 
-function UI.BuildSettingsPage(outer)
-	-- the options are taller than the window at large sizes: they scroll
-	local sf = CreateFrame("ScrollFrame", nil, outer)
+-- Settings: a sidebar of sections on the left, the chosen section on the right.
+UI.SETTINGS_SECTIONS = {
+	{ key = "general", name = "General", icon = "Interface\\Icons\\INV_Misc_Book_09",
+		desc = "What you play, what you prepare for, and which profile you use." },
+	{ key = "planning", name = "Planning", icon = "Interface\\Icons\\INV_Potion_54",
+		desc = "How amounts are worked out, what counts as yours, and what's listed." },
+	{ key = "look", name = "Look & feel", icon = "Interface\\Icons\\INV_Misc_Gear_01",
+		desc = "Size, font and style of the window, the buff tracker and the minimap button." },
+	{ key = "alerts", name = "Notifications", icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight",
+		desc = "What ConsumePrep tells you, and when." },
+	{ key = "import", name = "Import / Export", icon = "Interface\\Icons\\INV_Letter_15",
+		desc = "Paste items in, or copy your list, shopping list or whole setup out to share." },
+	{ key = "help", name = "Help & feedback", icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+		desc = "Tutorial, guide, chat commands, and how to report a bug or suggest an idea." },
+	{ key = "about", name = "About", icon = "Interface\\AddOns\\ConsumePrep\\media\\icon",
+		desc = "Version, links and which helper addons were found." },
+}
+
+-- A scrolling body for one section, with a simple top-to-bottom layout.
+local function SettingsBody(area)
+	local sf = CreateFrame("ScrollFrame", nil, area)
 	sf:SetPoint("TOPLEFT")
 	sf:SetPoint("BOTTOMRIGHT", -18, 0)
-	local page = CreateFrame("Frame", nil, sf)
-	page:SetSize(700, 800)
-	sf:SetScrollChild(page)
-	local bar = Slider(outer, 100, 0, 0, 1, function(v)
+	local body = CreateFrame("Frame", nil, sf)
+	body:SetSize(500, 400)
+	sf:SetScrollChild(body)
+	local bar = Slider(area, 100, 0, 0, 1, function(v)
 		sf:SetVerticalScroll(v)
 	end, true)
 	bar:SetPoint("TOPRIGHT", 0, -2)
@@ -3214,10 +3212,15 @@ function UI.BuildSettingsPage(outer)
 	sf:SetScript("OnMouseWheel", function(_, delta)
 		bar:SetValue(bar:GetValue() - delta * 40)
 	end)
-	S.scroll, S.child, S.bar = sf, page, bar
-	function S.UpdateScroll()
-		local h = S.contentHeight + (S.status and (S.status:GetStringHeight() or 0) or 0) + 24
-		page:SetHeight(h)
+	local L = { body = body, y = -2, extra = 0 }
+	function L.line(h)
+		local cur = L.y
+		L.y = L.y - (h or 28)
+		return cur
+	end
+	function L.update()
+		local h = -L.y + (L.extra or 0) + 16
+		body:SetHeight(h)
 		local max = math.max(0, h - (sf:GetHeight() or 0))
 		bar:SetMinMaxValues(0, max)
 		bar:SetShown(max > 0)
@@ -3226,108 +3229,166 @@ function UI.BuildSettingsPage(outer)
 		end
 	end
 	sf:SetScript("OnSizeChanged", function(_, w)
-		page:SetWidth(w)
-		S.UpdateScroll()
+		body:SetWidth(w)
+		L.update()
 	end)
-	local y = -6
-	local function line(h)
-		local cur = y
-		y = y - (h or 30)
-		return cur
-	end
-
-	local function sliderRow(label, minV, maxV, step, getter, setter, fmt, tip)
-		local cur = line(40)
-		local l = Text(page, "GameFontNormal", label)
-		l:SetPoint("TOPLEFT", 6, cur)
-		local val = Text(page, "GameFontHighlight", "")
-		val:SetPoint("LEFT", l, "RIGHT", 8, 0)
-		local s = Slider(page, 260, minV, maxV, step, function(v)
-			setter(v)
-			val:SetText(string.format(fmt, v))
-			ns.RequestRefresh()
-		end)
-		s:SetPoint("TOPLEFT", 260, cur)
-		local t = Text(page, "GameFontDisableSmall", tip)
-		t:SetPoint("TOPLEFT", 6, cur - 16)
-		t:SetWidth(240)
-		return function()
-			s:SetValueSilent(getter())
-			val:SetText(string.format(fmt, getter()))
+	-- a gold heading with a thin line running to the right edge
+	function L.heading(text)
+		if L.y < -10 then
+			L.line(12)
 		end
+		local cur = L.line(26)
+		local t = Text(body, "GameFontNormal", text)
+		t:SetPoint("TOPLEFT", 2, cur - 4)
+		local rule = body:CreateTexture(nil, "ARTWORK")
+		rule:SetColorTexture(1, 0.82, 0, 0.18)
+		rule:SetHeight(1)
+		rule:SetPoint("LEFT", t, "RIGHT", 8, 0)
+		rule:SetPoint("RIGHT", body, "RIGHT", -4, 0)
+		return t
 	end
-
-	local st = function()
-		return ns.db.settings
+	function L.note(text, h)
+		local cur = L.line(h or 18)
+		local t = Text(body, "GameFontDisableSmall", text)
+		t:SetPoint("TOPLEFT", 6, cur - 1)
+		t:SetPoint("RIGHT", body, "RIGHT", -6, 0)
+		t:SetJustifyH("LEFT")
+		return t
 	end
-	S.updaters = {}
-	S.updaters[#S.updaters + 1] = sliderRow("Safety buffer", 0, 100, 5, function()
-		return st().buffer
-	end, function(v)
-		st().buffer = v
-	end, "%d%%", "Extra percentage on top of every computed amount.")
-
-	local function checkRow(label, field, tip)
-		local cur = line(24)
-		local c = Check(page, label, function(on)
-			st()[field] = on
-			ns.RequestRefresh()
+	function L.check(label, getter, setter, tip, indent)
+		local cur = L.line(26)
+		local c = Check(body, label, function(on)
+			setter(on)
 		end, tip)
-		c:SetPoint("TOPLEFT", 4, cur)
+		c:SetPoint("TOPLEFT", 4 + (indent or 0), cur)
 		S.updaters[#S.updaters + 1] = function()
-			c:SetChecked(st()[field] and true or false)
-		end
-	end
-	checkRow("Subtract what I already own from the shopping list", "subtractOwned", "Buy column = Need - Have.")
-	checkRow("Count my bank", "countBank", "Bank contents are remembered after you open your bank once.")
-	checkRow("Count items on my alts (Syndicator / Baganator)", "countAlts", "Uses Syndicator's data for your other characters (bags, bank, mail).")
-	checkRow("Print raid readiness when I enter Barrow Deeps, Hyjal Summit or Onyxia", "readyAlert")
-	checkRow("Read buff duration and charges from item tooltips", "learnTooltips", "Keeps durations correct even if Forever changes them. Your own overrides still win.")
-	checkRow("Hide items that need a profession I don't have", "hideProfItems", "e.g. grenades and sapper charges need Engineering, Heavy Runecloth Bandage needs First Aid.")
-	checkRow("Hide items above my level", "hideHighLevel", "While leveling, items you can't use yet are hidden, and the leveling rows (healing potion, elixirs, stones) show the best version for your level. At max level the leveling rows hide.")
-	checkRow("Tell me when I level into new consumables", "levelNotify", "After a level up, a note lists what's new for you (e.g. Greater Healing Potion at 21). Dismiss it once seen.")
-	local function widgetRow(label, field, tip)
-		local cur = line(24)
-		local c = Check(page, label, function(on)
-			st()[field] = on
-			ns.UpdateWidgets()
-		end, tip)
-		c:SetPoint("TOPLEFT", 4, cur)
-		S.updaters[#S.updaters + 1] = function()
-			c:SetChecked(st()[field] and true or false)
+			c:SetChecked(getter() and true or false)
 		end
 		return c, cur
 	end
-	local _, trackerY = widgetRow("Show buff tracker on screen", "showTracker", "A small bar showing Flask 1/1, Elixirs 2/2, Food... Hover for what's missing, click to open Check, drag to move.")
-	local lock = Check(page, "Lock", function(on)
-		st().trackerLocked = on
-	end, "Stop the tracker from being dragged.")
-	lock:SetPoint("TOPLEFT", 260, trackerY)
-	S.updaters[#S.updaters + 1] = function()
-		lock:SetChecked(st().trackerLocked and true or false)
-	end
-	local resetPos = Button(page, "Reset position", 110, 20)
-	resetPos:SetPoint("TOPLEFT", 340, trackerY - 2)
-	resetPos:SetScript("OnClick", function()
-		ns.Tracker.ResetPosition()
-	end)
-	widgetRow("Show minimap button", "showMinimap", "Left-click opens ConsumePrep, right-click opens Check. Drag it around the minimap.")
+	S.layouts[#S.layouts + 1] = L
+	return L
+end
 
-	-- quick presets for what you play (same as the first-time setup)
+local function nameOf(list, key)
+	for _, f in ipairs(list) do
+		if f.key == key then
+			return f.name
+		end
+	end
+	return list[1].name
+end
+
+function UI.BuildSettingsPage(outer)
+	S.updaters, S.layouts, S.sections, S.nav = {}, {}, {}, {}
+	UI.settingsSections = S.sections
+	local st = function()
+		return ns.db.settings
+	end
+	local function setting(field, after)
+		return function()
+			return st()[field]
+		end, function(on)
+			st()[field] = on
+			if after then
+				after(on)
+			else
+				ns.RequestRefresh()
+			end
+		end
+	end
+
+	-- sidebar
+	local nav = Panel(outer)
+	nav:SetPoint("TOPLEFT", 0, 0)
+	nav:SetPoint("BOTTOMLEFT", 0, 0)
+	nav:SetWidth(156)
+	nav:SetBackdropColor(0.03, 0.03, 0.04, 0.85)
+	nav:SetBackdropBorderColor(0.3, 0.3, 0.33, 1)
+	for i, sec in ipairs(UI.SETTINGS_SECTIONS) do
+		local b = CreateFrame("Button", nil, nav)
+		b:SetHeight(30)
+		b:SetPoint("TOPLEFT", 4, -6 - (i - 1) * 32)
+		b:SetPoint("RIGHT", nav, "RIGHT", -4, 0)
+		b.bg = b:CreateTexture(nil, "BACKGROUND")
+		b.bg:SetAllPoints()
+		b.bg:SetColorTexture(1, 0.82, 0, 0.12)
+		b.bg:Hide()
+		b.bar = b:CreateTexture(nil, "ARTWORK")
+		b.bar:SetColorTexture(1, 0.82, 0, 1)
+		b.bar:SetWidth(3)
+		b.bar:SetPoint("TOPLEFT")
+		b.bar:SetPoint("BOTTOMLEFT")
+		b.bar:Hide()
+		local hl = b:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.06)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetSize(20, 20)
+		b.icon:SetPoint("LEFT", 10, 0)
+		b.icon:SetTexture(sec.icon)
+		if sec.icon:find("Icons") then
+			b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		end
+		b.label = Text(b, "GameFontHighlight", sec.name)
+		b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+		b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+		b.label:SetWordWrap(false)
+		b:SetScript("OnClick", function()
+			UI.SelectSettingsSection(sec.key)
+		end)
+		S.nav[sec.key] = b
+	end
+	local navVersion = Text(nav, "GameFontDisableSmall", "")
+	navVersion:SetPoint("BOTTOMLEFT", 12, 10)
+	S.updaters[#S.updaters + 1] = function()
+		local v = ns.AddonVersion()
+		navVersion:SetText("ConsumePrep " .. (ns.VersionKey(v) and ("v" .. ns.VersionKey(v)) or "(development copy)"))
+	end
+
+	-- one frame per section: title, description, a gold rule, then the body
+	local function section(key)
+		local sec
+		for _, s2 in ipairs(UI.SETTINGS_SECTIONS) do
+			if s2.key == key then
+				sec = s2
+			end
+		end
+		local f = CreateFrame("Frame", nil, outer)
+		f:SetPoint("TOPLEFT", nav, "TOPRIGHT", 14, 0)
+		f:SetPoint("BOTTOMRIGHT", outer, "BOTTOMRIGHT", 0, 0)
+		f:Hide()
+		local title = Text(f, "GameFontNormalLarge", sec.name)
+		title:SetPoint("TOPLEFT", 0, -2)
+		local desc = Text(f, "GameFontDisableSmall", sec.desc)
+		desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+		desc:SetPoint("RIGHT", f, "RIGHT", -4, 0)
+		desc:SetJustifyH("LEFT")
+		local rule = f:CreateTexture(nil, "ARTWORK")
+		rule:SetColorTexture(1, 0.82, 0, 0.35)
+		rule:SetHeight(1)
+		rule:SetPoint("TOPLEFT", 0, -44)
+		rule:SetPoint("TOPRIGHT", 0, -44)
+		f.area = CreateFrame("Frame", nil, f)
+		f.area:SetPoint("TOPLEFT", 0, -52)
+		f.area:SetPoint("BOTTOMRIGHT")
+		S.sections[key] = f
+		return f
+	end
+
+	---------------------------------------------------------------- General
 	do
-		local cur = line(26)
-		local l = Text(page, "GameFontHighlightSmall", "I play:")
-		l:SetPoint("TOPLEFT", 8, cur - 6)
-		local x = 110
+		local L = SettingsBody(section("general").area)
+		L.heading("What I play")
+		local cur = L.line(30)
 		local presets = {}
 		for _, p in ipairs(ns.ACTIVITY_PRESETS) do
 			presets[#presets + 1] = p
 		end
 		presets[#presets + 1] = { key = "CUSTOM", label = "Custom", desc = "Tick what you do below" }
-		for _, p in ipairs(presets) do
-			local b = Button(page, p.label, 92, 22)
-			b:SetPoint("TOPLEFT", x, cur)
-			x = x + 96
+		for i, p in ipairs(presets) do
+			local b = Button(L.body, p.label, 100, 22)
+			b:SetPoint("TOPLEFT", 4 + (i - 1) * 104, cur)
 			b:SetScript("OnClick", function()
 				if p.key ~= "CUSTOM" then
 					ns.ApplyPreset(p.key)
@@ -3351,62 +3412,14 @@ function UI.BuildSettingsPage(outer)
 				end
 			end
 		end
-	end
+		L.note("A quick way to set the activities below, the same as the first-time setup.")
 
-	-- tutorial
-	do
-		local cur = line(26)
-		local c = Check(page, "Show the tutorial next time I open ConsumePrep", function(on)
-			ns.db.tutorialDone = not on
-		end, "A short guided tour of the window. Untick to stop it from showing.")
-		c:SetPoint("TOPLEFT", 4, cur)
-		S.updaters[#S.updaters + 1] = function()
-			c:SetChecked(not ns.db.tutorialDone)
-		end
-		local b = Button(page, "Start tutorial", 110, 20)
-		b:SetPoint("TOPLEFT", 400, cur - 2)
-		b:SetScript("OnClick", function()
-			UI.StartTutorial()
-		end)
-		UI.tutorialButton = b
-		local s2 = Button(page, "Setup...", 80, 20)
-		s2:SetPoint("LEFT", b, "RIGHT", 6, 0)
-		s2:SetScript("OnClick", function()
-			UI.OpenSetup()
-		end)
-		local s3 = Button(page, "What's new", 90, 20)
-		s3:SetPoint("LEFT", s2, "RIGHT", 6, 0)
-		s3:SetScript("OnClick", function()
-			UI.ShowWhatsNew()
-		end)
-	end
-
-	-- feedback
-	do
-		local cur = line(26)
-		local l = Text(page, "GameFontHighlightSmall", "Found a problem or have an idea?")
-		l:SetPoint("TOPLEFT", 8, cur - 5)
-		local bug = Button(page, "Report a bug", 110, 20)
-		bug:SetPoint("TOPLEFT", 400, cur - 2)
-		bug:SetScript("OnClick", function()
-			UI.OpenFeedback("bug")
-		end)
-		local idea = Button(page, "Suggest a feature", 130, 20)
-		idea:SetPoint("LEFT", bug, "RIGHT", 6, 0)
-		idea:SetScript("OnClick", function()
-			UI.OpenFeedback("idea")
-		end)
-	end
-
-	-- what you prepare for; switched-off activities disappear from menus, Readiness and Check
-	do
-		local cur = line(24)
-		local l = Text(page, "GameFontHighlightSmall", "I prepare for:")
-		l:SetPoint("TOPLEFT", 8, cur - 5)
-		local prev
+		L.heading("I prepare for")
 		for _, g in ipairs(ns.ACTIVITY_GROUPS) do
 			local c
-			c = Check(page, g.label, function(on)
+			c = L.check(g.label, function()
+				return ns.GroupEnabled(g.key)
+			end, function(on)
 				if not ns.SetGroupEnabled(g.key, on) then
 					c:SetChecked(true)
 					ns.Print("Keep at least one activity switched on.")
@@ -3415,147 +3428,323 @@ function UI.BuildSettingsPage(outer)
 				UI.RefreshSettings()
 				ns.Tracker.Update()
 			end, "Switch off what you never do. It's hidden from the list menu, the Readiness tab, Check and the tracker; your lists for it are kept.")
-			if prev then
-				c:SetPoint("LEFT", prev.label, "RIGHT", 14, -1)
-			else
-				c:SetPoint("TOPLEFT", 110, cur)
+		end
+
+		L.heading("Profile")
+		cur = L.line(30)
+		local prof = Button(L.body, "", 190, 22)
+		prof:SetPoint("TOPLEFT", 4, cur)
+		prof:SetScript("OnClick", function(self)
+			UI.OpenProfileMenu(self)
+		end)
+		S.updaters[#S.updaters + 1] = function()
+			prof:SetText(ns.CurrentProfile() .. "  v")
+		end
+		local reset = Button(L.body, "Reset...", 100, 22)
+		reset:SetPoint("LEFT", prof, "RIGHT", 8, 0)
+		reset:SetScript("OnClick", function(self)
+			UI.OpenResetMenu(self)
+		end)
+		L.note("A profile holds your lists for every spec, raid changes, categories, custom items and planning settings.", 16)
+		L.note("Each character remembers its profile. Bag, bank and alt counts are shared by all profiles.", 16)
+	end
+
+	---------------------------------------------------------------- Planning
+	do
+		local L = SettingsBody(section("planning").area)
+		L.heading("Amounts")
+		local cur = L.line(26)
+		local l = Text(L.body, "GameFontHighlight", "Safety buffer")
+		l:SetPoint("TOPLEFT", 6, cur - 4)
+		local val = Text(L.body, "GameFontNormal", "")
+		val:SetPoint("LEFT", l, "RIGHT", 8, 0)
+		local s = Slider(L.body, 220, 0, 100, 5, function(v)
+			st().buffer = v
+			val:SetText(string.format("%d%%", v))
+			ns.RequestRefresh()
+		end)
+		s:SetPoint("TOPLEFT", 190, cur - 2)
+		S.updaters[#S.updaters + 1] = function()
+			s:SetValueSilent(st().buffer)
+			val:SetText(string.format("%d%%", st().buffer))
+		end
+		L.note("Extra on top of every computed amount, in case a fight runs long.")
+
+		L.heading("What counts as mine")
+		L.check("Subtract what I already own from the shopping list", setting("subtractOwned"))
+		L.check("Count my bank", setting("countBank"), "Bank contents are remembered after you open your bank once.")
+		L.check("Count items on my alts (Syndicator / Baganator)", setting("countAlts"), "Uses Syndicator's data for your other characters (bags, bank, mail).")
+
+		L.heading("What's listed")
+		L.check("Hide items that need a profession I don't have", setting("hideProfItems"), "e.g. grenades and sapper charges need Engineering, Heavy Runecloth Bandage needs First Aid.")
+		L.check("Hide items above my level", setting("hideHighLevel"), "While leveling, items you can't use yet are hidden, and the leveling rows show the best version for your level.")
+
+		L.heading("Item data")
+		L.check("Read buff duration and charges from item tooltips", setting("learnTooltips"), "Keeps durations correct even if Forever changes them. Your own overrides still win.")
+		cur = L.line(28)
+		local relearn = Button(L.body, "Re-read tooltips", 130, 22)
+		relearn:SetPoint("TOPLEFT", 30, cur)
+		relearn:SetScript("OnClick", function()
+			wipe(ns.db.learned.dur)
+			wipe(ns.db.learned.auraDur)
+			wipe(ns.db.learned.charges)
+			ReloadUI()
+		end)
+		local rh = Text(L.body, "GameFontDisableSmall", "Forget what was read and start over (reloads the UI).")
+		rh:SetPoint("LEFT", relearn, "RIGHT", 8, 0)
+		rh:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		rh:SetJustifyH("LEFT")
+
+		L.heading("Auctionator")
+		cur = L.line(30)
+		local nl = Text(L.body, "GameFontHighlight", "List name")
+		nl:SetPoint("TOPLEFT", 6, cur - 5)
+		local eb = EditBox(L.body, 220)
+		eb:SetPoint("TOPLEFT", 110, cur)
+		eb:SetScript("OnTextChanged", function(self, user)
+			if user then
+				st().listName = self:GetText()
 			end
+		end)
+		S.updaters[#S.updaters + 1] = function()
+			if not eb:HasFocus() then
+				eb:SetText(st().listName or "")
+			end
+		end
+		L.note("Put %s in the name for one list per spec, e.g. \"Prep %s\" gives \"Prep Warrior - Fury\".")
+	end
+
+	---------------------------------------------------------------- Look & feel
+	do
+		local L = SettingsBody(section("look").area)
+		L.heading("Window")
+		local cur = L.line(30)
+		local fl = Text(L.body, "GameFontHighlight", "Size")
+		fl:SetPoint("TOPLEFT", 6, cur - 5)
+		local fMinus = IconButton(L.body, TEX.minus, 16, "Smaller")
+		fMinus:SetPoint("TOPLEFT", 110, cur - 3)
+		local fVal = Text(L.body, "GameFontNormal", "")
+		fVal:SetPoint("LEFT", fMinus, "RIGHT", 4, 0)
+		fVal:SetWidth(48)
+		fVal:SetJustifyH("CENTER")
+		local fPlus = IconButton(L.body, TEX.plus, 16, "Larger")
+		fPlus:SetPoint("LEFT", fVal, "RIGHT", 4, 0)
+		local sh = Text(L.body, "GameFontDisableSmall", "Text and layout grow together, so nothing spills over.")
+		sh:SetPoint("LEFT", fPlus, "RIGHT", 10, 0)
+		sh:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		sh:SetJustifyH("LEFT")
+		local function showScale()
+			fVal:SetText(string.format("%d%%", UI.Scale() * 100 + 0.5))
+		end
+		fMinus:SetScript("OnClick", function()
+			UI.SetScale(UI.Scale() - 0.1)
+			showScale()
+		end)
+		fPlus:SetScript("OnClick", function()
+			UI.SetScale(UI.Scale() + 0.1)
+			showScale()
+		end)
+
+		local function menuRow(label, list, field, apply)
+			local c2 = L.line(30)
+			local t = Text(L.body, "GameFontHighlight", label)
+			t:SetPoint("TOPLEFT", 6, c2 - 5)
+			local b = Button(L.body, "", 210, 22)
+			b:SetPoint("TOPLEFT", 110, c2)
+			b:SetScript("OnClick", function(self)
+				OpenMenu(self, function(_, root)
+					for _, f in ipairs(list()) do
+						root:CreateRadio(f.name, function()
+							return (st()[field] or "default") == f.key
+						end, function()
+							apply(f.key)
+							UI.RefreshSettings()
+						end)
+					end
+				end)
+			end)
 			S.updaters[#S.updaters + 1] = function()
-				c:SetChecked(ns.GroupEnabled(g.key))
+				b:SetText(nameOf(list(), st()[field] or "default") .. "  v")
 			end
-			prev = c
+			return b
 		end
-	end
+		menuRow("Font", UI.FontList, "fontFace", UI.SetFontFace)
+		menuRow("Style", function()
+			return UI.FONT_STYLES
+		end, "fontStyle", UI.SetFontStyle)
+		L.note("Fonts from LibSharedMedia appear here too when another addon provides them.")
 
-	local cur = line(34)
-	local l = Text(page, "GameFontNormal", "Auctionator list name")
-	l:SetPoint("TOPLEFT", 6, cur - 4)
-	local eb = EditBox(page, 220)
-	eb:SetPoint("TOPLEFT", 200, cur)
-	eb:SetScript("OnTextChanged", function(self, user)
-		if user then
-			st().listName = self:GetText()
+		L.heading("Preview")
+		cur = L.line(78)
+		local pv = Panel(L.body)
+		pv:SetPoint("TOPLEFT", 4, cur)
+		pv:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		pv:SetHeight(72)
+		pv:SetBackdropColor(0, 0, 0, 0.35)
+		local function sample(font, icon, text, y)
+			local ic = pv:CreateTexture(nil, "ARTWORK")
+			ic:SetSize(18, 18)
+			ic:SetPoint("TOPLEFT", 10, y)
+			ic:SetTexture(icon)
+			local t = Text(pv, font, text)
+			t:SetPoint("LEFT", ic, "RIGHT", 8, 0)
 		end
-	end)
-	local hint = Text(page, "GameFontDisableSmall", "%s = class & spec (one list per spec)")
-	hint:SetPoint("LEFT", eb, "RIGHT", 8, 0)
-	S.updaters[#S.updaters + 1] = function()
-		if not eb:HasFocus() then
-			eb:SetText(st().listName or "")
-		end
-	end
+		sample("GameFontNormal", "Interface\\Icons\\INV_Potion_62", "Flask of the Titans   |cff55ff552 / 2|r", -8)
+		sample("GameFontHighlight", "Interface\\Icons\\INV_Potion_32", "Elixir of the Mongoose   |cffffaa331 / 6|r", -30)
+		local small = Text(pv, "GameFontHighlightSmall", "|cffaaaaaaSmall text: 4 in bags, 2 in the bank, 30 min left|r")
+		small:SetPoint("TOPLEFT", 36, -54)
 
-	cur = line(36)
-	-- profiles
-	local pl = Text(page, "GameFontNormal", "Profile")
-	pl:SetPoint("TOPLEFT", 6, cur - 4)
-	local prof = Button(page, "", 170, 22)
-	prof:SetPoint("TOPLEFT", 64, cur)
-	prof:SetScript("OnClick", function(self)
-		UI.OpenProfileMenu(self)
-	end)
-	prof:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Profile", 1, 1, 1)
-		GameTooltip:AddLine("A profile holds your lists for every spec, raid changes, categories, custom items and planning settings. Each character remembers its profile.", nil, nil, nil, true)
-		GameTooltip:AddLine("Bag, bank and alt counts are shared by all profiles.", 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
-	end)
-	prof:SetScript("OnLeave", GameTooltip_Hide)
-	S.updaters[#S.updaters + 1] = function()
-		prof:SetText(ns.CurrentProfile() .. "  v")
-	end
-
-	local reset = Button(page, "Reset...", 100, 22)
-	reset:SetPoint("LEFT", prof, "RIGHT", 16, 0)
-	reset:SetScript("OnClick", function(self)
-		UI.OpenResetMenu(self)
-	end)
-	local relearn = Button(page, "Re-read tooltips", 130, 22)
-	relearn:SetPoint("LEFT", reset, "RIGHT", 6, 0)
-	relearn:SetScript("OnClick", function()
-		wipe(ns.db.learned.dur)
-		wipe(ns.db.learned.auraDur)
-		wipe(ns.db.learned.charges)
-		ReloadUI()
-	end)
-
-	-- size of the whole window (text and layout together), font and font style
-	cur = line(30)
-	local fl = Text(page, "GameFontNormal", "Size")
-	fl:SetPoint("TOPLEFT", 6, cur - 6)
-	local fMinus = IconButton(page, TEX.minus, 16, "Smaller")
-	fMinus:SetPoint("LEFT", fl, "RIGHT", 8, 0)
-	local fVal = Text(page, "GameFontHighlight", "")
-	fVal:SetPoint("LEFT", fMinus, "RIGHT", 4, 0)
-	fVal:SetWidth(44)
-	fVal:SetJustifyH("CENTER")
-	local fPlus = IconButton(page, TEX.plus, 16, "Larger: the whole window grows, so text never overflows")
-	fPlus:SetPoint("LEFT", fVal, "RIGHT", 4, 0)
-	local function showScale()
-		fVal:SetText(string.format("%d%%", UI.Scale() * 100 + 0.5))
-	end
-	fMinus:SetScript("OnClick", function()
-		UI.SetScale(UI.Scale() - 0.1)
-		showScale()
-	end)
-	fPlus:SetScript("OnClick", function()
-		UI.SetScale(UI.Scale() + 0.1)
-		showScale()
-	end)
-	local function nameOf(list, key)
-		for _, f in ipairs(list) do
-			if f.key == key then
-				return f.name
-			end
-		end
-		return list[1].name
-	end
-	local ffl = Text(page, "GameFontNormal", "Font")
-	ffl:SetPoint("LEFT", fPlus, "RIGHT", 24, 0)
-	local face = Button(page, "", 170, 22)
-	face:SetPoint("LEFT", ffl, "RIGHT", 8, 0)
-	face:SetScript("OnClick", function(self)
-		OpenMenu(self, function(_, root)
-			for _, f in ipairs(UI.FontList()) do
-				root:CreateRadio(f.name, function()
-					return (ns.db.settings.fontFace or "default") == f.key
-				end, function()
-					UI.SetFontFace(f.key)
-					UI.RefreshSettings()
-				end)
-			end
+		L.heading("On screen")
+		local _, ty = L.check("Show buff tracker on screen", setting("showTracker", ns.UpdateWidgets), "A small bar showing Flask 1/1, Elixirs 2/2, Food... Hover for what's missing, click to open the quick check, drag to move.")
+		L.check("Lock it in place", setting("trackerLocked", ns.UpdateWidgets), "Stop the tracker from being dragged.", 24)
+		local resetPos = Button(L.body, "Reset position", 110, 20)
+		resetPos:SetPoint("TOPLEFT", 300, ty - 2)
+		resetPos:SetScript("OnClick", function()
+			ns.Tracker.ResetPosition()
 		end)
-	end)
-	local fsl = Text(page, "GameFontNormal", "Style")
-	fsl:SetPoint("LEFT", face, "RIGHT", 16, 0)
-	local style = Button(page, "", 170, 22)
-	style:SetPoint("LEFT", fsl, "RIGHT", 8, 0)
-	style:SetScript("OnClick", function(self)
-		OpenMenu(self, function(_, root)
-			for _, f in ipairs(UI.FONT_STYLES) do
-				root:CreateRadio(f.name, function()
-					return (ns.db.settings.fontStyle or "default") == f.key
-				end, function()
-					UI.SetFontStyle(f.key)
-					UI.RefreshSettings()
-				end)
-			end
-		end)
-	end)
-	S.updaters[#S.updaters + 1] = function()
-		showScale()
-		face:SetText(nameOf(UI.FontList(), ns.db.settings.fontFace or "default") .. "  v")
-		style:SetText(nameOf(UI.FONT_STYLES, ns.db.settings.fontStyle or "default") .. "  v")
+		L.check("Show minimap button", setting("showMinimap", ns.UpdateWidgets), "Left-click opens ConsumePrep, right-click opens Check. Drag it around the minimap.")
 	end
 
-	cur = line(24)
-	S.contentHeight = -cur + 10
-	S.status = Text(page, "GameFontHighlightSmall", "")
-	S.status:SetPoint("TOPLEFT", 6, cur - 10)
-	S.status:SetPoint("RIGHT", page, "RIGHT", -6, 0)
-	S.status:SetJustifyH("LEFT")
-	S.status:SetSpacing(3)
+	---------------------------------------------------------------- Notifications
+	do
+		local L = SettingsBody(section("alerts").area)
+		L.heading("In chat")
+		L.check("Print readiness when I enter a raid", setting("readyAlert"), "When you enter a raid, a short summary of what you're missing is printed in chat.")
+		L.heading("Pop-ups")
+		L.check("Tell me when I level into new consumables", setting("levelNotify"), "After a level up, a note lists what's new for you (e.g. Greater Healing Potion at 21). Dismiss it once seen.")
+		L.check("Show what's new after an update", function()
+			return st().whatsNewPopup ~= false
+		end, function(on)
+			st().whatsNewPopup = on
+		end, "A short list of new features the first time you log in after ConsumePrep updates.")
+		L.check("Show the tutorial next time I open ConsumePrep", function()
+			return not ns.db.tutorialDone
+		end, function(on)
+			ns.db.tutorialDone = not on
+		end, "A short guided tour of the window.")
+	end
+
+	---------------------------------------------------------------- Import / Export
+	UI.BuildImportPage(section("import").area)
+
+	---------------------------------------------------------------- Help & feedback
+	do
+		local L = SettingsBody(section("help").area)
+		local function buttons(list)
+			local cur = L.line(30)
+			local prev
+			for _, b in ipairs(list) do
+				local btn = Button(L.body, b[1], b[2], 22)
+				if prev then
+					btn:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+				else
+					btn:SetPoint("TOPLEFT", 4, cur)
+				end
+				btn:SetScript("OnClick", b[3])
+				prev = btn
+				if b[4] then
+					UI[b[4]] = btn
+				end
+			end
+		end
+		L.heading("Getting started")
+		buttons({
+			{ "Start tutorial", 120, function() UI.StartTutorial() end, "tutorialButton" },
+			{ "Setup...", 90, function() UI.OpenSetup() end },
+			{ "What's new", 100, function() UI.ShowWhatsNew() end },
+		})
+		L.note("The tutorial walks through the window; Setup asks what you play.")
+		L.heading("Found a problem or have an idea?")
+		buttons({
+			{ "Report a bug", 120, function() UI.OpenFeedback("bug") end },
+			{ "Suggest a feature", 140, function() UI.OpenFeedback("idea") end },
+		})
+		L.note("Gives you a link to a short GitHub form with your version and spec filled in.")
+		L.heading("Guide")
+		buttons({
+			{ "Open the guide", 130, function()
+				UI.ShowLink("ConsumePrep guide", "The full guide with screenshots: every tab, setting and command.", ns.REPO_URL .. "#readme")
+			end },
+		})
+		L.heading("Chat commands")
+		local lines = {}
+		for _, c in ipairs(ns.SLASH_HELP) do
+			lines[#lines + 1] = string.format("|cff66bbff%s|r  |cffaaaaaa%s|r", c[1] == "" and "/cprep" or ("/cprep " .. c[1]), c[2])
+		end
+		local cur = L.line(#lines * 16 + 6)
+		local t = Text(L.body, "GameFontHighlightSmall", table.concat(lines, "\n"))
+		t:SetPoint("TOPLEFT", 6, cur - 2)
+		t:SetSpacing(3)
+	end
+
+	---------------------------------------------------------------- About
+	do
+		local L = SettingsBody(section("about").area)
+		local cur = L.line(70)
+		local logo = L.body:CreateTexture(nil, "ARTWORK")
+		logo:SetSize(56, 56)
+		logo:SetPoint("TOPLEFT", 4, cur - 4)
+		logo:SetTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
+		local name = Text(L.body, "GameFontNormalLarge", "ConsumePrep")
+		name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -4)
+		local ver = Text(L.body, "GameFontHighlight", "")
+		ver:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
+		local tag = Text(L.body, "GameFontDisableSmall", "Plan, buy and check your consumables for raids, dungeons, PvP and leveling.")
+		tag:SetPoint("TOPLEFT", ver, "BOTTOMLEFT", 0, -4)
+		S.updaters[#S.updaters + 1] = function()
+			local v = ns.VersionKey(ns.AddonVersion())
+			ver:SetText(v and ("Version " .. v) or "Development copy")
+		end
+		L.heading("Links")
+		cur = L.line(30)
+		local gh = Button(L.body, "GitHub", 100, 22)
+		gh:SetPoint("TOPLEFT", 4, cur)
+		gh:SetScript("OnClick", function()
+			UI.ShowLink("ConsumePrep on GitHub", "Source code, the guide, bug reports and ideas.", ns.REPO_URL)
+		end)
+		local cf = Button(L.body, "CurseForge", 110, 22)
+		cf:SetPoint("LEFT", gh, "RIGHT", 6, 0)
+		cf:SetScript("OnClick", function()
+			UI.ShowLink("ConsumePrep on CurseForge", "Download, updates and comments.", ns.CURSEFORGE_URL)
+		end)
+		L.note("Made by ragewowforever-glitch. Free and open source (MIT license).")
+		L.heading("Integrations")
+		cur = L.line(4)
+		S.status = Text(L.body, "GameFontHighlightSmall", "")
+		S.status:SetPoint("TOPLEFT", 6, cur)
+		S.status:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		S.status:SetJustifyH("LEFT")
+		S.status:SetSpacing(3)
+		S.statusLayout = L
+	end
+end
+
+-- Old saved values were page numbers (4 = Import / Export, 5 = Options).
+local function settingsKey(v)
+	if v == 4 then
+		return "import"
+	elseif type(v) ~= "string" then
+		return "general"
+	end
+	return v
+end
+
+function UI.SelectSettingsSection(key)
+	key = settingsKey(key)
+	if not (S.sections and S.sections[key]) then
+		key = "general"
+	end
+	ns.db.lastSettingsTab = key
+	for k, f in pairs(S.sections or {}) do
+		f:SetShown(k == key)
+	end
+	for k, b in pairs(S.nav or {}) do
+		local on = k == key
+		b.bg:SetShown(on)
+		b.bar:SetShown(on)
+		b.label:SetTextColor(on and 1 or 0.85, on and 0.82 or 0.85, on and 0 or 0.85)
+	end
+	UI.RefreshSettings()
 end
 
 local function afterReset(msg, ...)
@@ -3718,9 +3907,12 @@ function UI.RefreshSettings()
 		"  Syndicator: " .. yes(syn) .. "  - counts on alts (installed with Baganator)\n" ..
 		"  SharedForeverUI2 item catalog: " .. yes(_G.SharedForeverUI2_ItemCatalogNames) .. "  - resolves typed names to item IDs on import\n" ..
 		"Your professions: |cffffffff" .. UI.ProfessionList() .. "|r\n\n" ..
-		"|cffaaaaaaBag and bank counts work without any bag addon. Type /cprep help for all commands.|r")
-	if S.UpdateScroll then
-		S.UpdateScroll()
+		"|cffaaaaaaBag and bank counts work without any bag addon.|r")
+	if S.statusLayout then
+		S.statusLayout.extra = (S.status:GetStringHeight() or 0)
+	end
+	for _, L in ipairs(S.layouts or {}) do
+		L.update()
 	end
 end
 

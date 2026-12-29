@@ -101,7 +101,7 @@ the shopping list as text.
   opens **Settings** (Options and Import / Export).
 - Drag the title area to move the window. Drag the **bottom-right corner** to resize it. Position
   and size are remembered.
-- **Settings → Options → Size** makes the whole window larger or smaller (70 % to 200 %), text and
+- **Settings → Look & feel → Size** makes the whole window larger or smaller (70 % to 200 %), text and
   layout together, so bigger text always fits. **Font** and **Style** (plain, outline, thick
   outline) are next to it; fonts from LibSharedMedia appear there too if another addon provides them.
 - The window remembers the tab you were on.
@@ -551,7 +551,7 @@ raid. Turn it off in Settings or with `/cprep minimap`.
 
 ## Import / Export
 
-Open it with the **cogwheel** at the top right, then **Import / Export**.
+Open it with the **cogwheel** at the top right, then **Import / Export** in the sidebar.
 
 Paste one item per line and click **Import into spec**.
 
@@ -604,31 +604,20 @@ Onyxia's Lair,Flasks,13510,Flask of the Titans,0,,,,,,,,,
 
 ## Settings
 
-Click the **cogwheel** at the top right. Settings has two sub-tabs: **Options** (below) and
-**Import / Export**.
+Click the **cogwheel** at the top right. Settings has a sidebar with seven sections; it opens on
+the one you used last.
 
-<p align="center"><img src="docs/screenshots/settings.png" alt="Settings, Options" width="760"></p>
+<p align="center"><img src="docs/screenshots/settings.png" alt="Settings" width="760"></p>
 
-| Setting | Default | Meaning |
-|---|---|---|
-| Safety buffer | 0% | Extra percentage on every amount |
-| Subtract what I already own | on | Buy = Need − Have |
-| Count my bank | on | Uses your last bank visit |
-| Count items on my alts | off | Needs Syndicator (Baganator) |
-| Raid readiness message | on | Chat message when entering BD, Hyjal or Onyxia |
-| Read durations from tooltips | on | Uses the game's real durations and charges |
-| Hide items that need a profession I don't have | on | Explosives (Engineering), Heavy Runecloth Bandage (First Aid), and any item whose tooltip says "Requires *profession*" |
-| Show buff tracker | on | The small buff bar, with **Lock** and **Reset position** |
-| Show minimap button | on | The ConsumePrep logo on the minimap |
-| Auctionator list name | ConsumePrep | `%s` = class and spec |
-| Hide items above my level | Hides items you can't use yet; leveling rows pick the best version for your level. |
-| Tell me when I level into new consumables | Shows a note after a level up, until you dismiss it. |
-| I play | Presets: Leveling, PvP, Raiding, or Custom (tick below). Same as the first-time setup. |
-| Tutorial | *Show the tutorial next time I open ConsumePrep*, **Start tutorial** to replay it now, **Setup...** to reopen the first-time question. |
-| I prepare for | Open world / Dungeons / Raids / PvP. Untick what you never do: it disappears from the list menu, Readiness, Check and the tracker (your lists for it are kept). At least one stays on. |
-| Size | 100% | Size of the ConsumePrep windows, text and layout together, 70 % to 200 % |
-| Font | Game default | Friz Quadrata, Arial Narrow (thin), Skurri, Morpheus, or LibSharedMedia fonts |
-| Style | Game default | Plain, Outline (bolder) or Thick outline (boldest) |
+| Section | What's in it |
+|---|---|
+| **General** | **What I play** presets (Leveling, PvP, Raiding, Custom; same as the first-time setup). **I prepare for** Open world / Dungeons / Raids / PvP: untick what you never do and it disappears from the list menu, Readiness, Check and the tracker (your lists are kept; at least one stays on). **Profile** and **Reset...** |
+| **Planning** | **Safety buffer** (extra % on every amount, default 0 %). **Subtract what I already own** (on), **Count my bank** (on, uses your last bank visit), **Count items on my alts** (off, needs Syndicator / Baganator). **Hide items that need a profession I don't have** (on) and **Hide items above my level** (on). **Read buff duration and charges from tooltips** (on) with **Re-read tooltips**. **Auctionator list name** (`%s` = class and spec). |
+| **Look & feel** | **Size** of the windows, 70 % to 200 %, text and layout together. **Font** and **Style** (plain, outline, thick outline), with a live **preview**. **Show buff tracker**, **Lock** it, **Reset position**, and **Show minimap button**. |
+| **Notifications** | Readiness in chat when you enter a raid; a note when you level into new consumables; *What's new* after an update; the tutorial on next open. |
+| **Import / Export** | See [Import / Export](#import--export). |
+| **Help & feedback** | **Start tutorial**, **Setup...**, **What's new**, **Report a bug**, **Suggest a feature**, a link to this guide, and every chat command. |
+| **About** | Version, GitHub and CurseForge links, and which helper addons (Auctionator, Syndicator, the Forever item catalog) were found, plus your professions. |
 
 ### Profiles
 
