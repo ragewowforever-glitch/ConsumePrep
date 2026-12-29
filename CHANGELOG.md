@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.1
+
+- The source code moved to https://github.com/ragewowforever-glitch/ConsumePrep (bug reports and
+  suggestions welcome as issues). No changes in the addon itself.
+
 ## v0.3.0
 
 ### New
