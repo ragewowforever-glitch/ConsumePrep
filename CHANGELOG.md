@@ -4,6 +4,7 @@
 
 - **Fixed:** larger text no longer overflows the window. **Text size** is now **Size**: the whole
   window scales (70 % to 200 %), text and layout together. Your old text size carries over.
+- **Settings scroll** when they don't fit the window (large sizes, small screens).
 - **Font** and **Style** (plain, outline, thick outline) choices in Settings, including
   LibSharedMedia fonts when available.
 

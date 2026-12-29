@@ -3197,7 +3197,38 @@ end
 -------------------------------------------------------------------------------------------
 local S = {}
 
-function UI.BuildSettingsPage(page)
+function UI.BuildSettingsPage(outer)
+	-- the options are taller than the window at large sizes: they scroll
+	local sf = CreateFrame("ScrollFrame", nil, outer)
+	sf:SetPoint("TOPLEFT")
+	sf:SetPoint("BOTTOMRIGHT", -18, 0)
+	local page = CreateFrame("Frame", nil, sf)
+	page:SetSize(700, 800)
+	sf:SetScrollChild(page)
+	local bar = Slider(outer, 100, 0, 0, 1, function(v)
+		sf:SetVerticalScroll(v)
+	end, true)
+	bar:SetPoint("TOPRIGHT", 0, -2)
+	bar:SetPoint("BOTTOMRIGHT", 0, 2)
+	sf:EnableMouseWheel(true)
+	sf:SetScript("OnMouseWheel", function(_, delta)
+		bar:SetValue(bar:GetValue() - delta * 40)
+	end)
+	S.scroll, S.child, S.bar = sf, page, bar
+	function S.UpdateScroll()
+		local h = S.contentHeight + (S.status and (S.status:GetStringHeight() or 0) or 0) + 24
+		page:SetHeight(h)
+		local max = math.max(0, h - (sf:GetHeight() or 0))
+		bar:SetMinMaxValues(0, max)
+		bar:SetShown(max > 0)
+		if bar:GetValue() > max then
+			bar:SetValue(max)
+		end
+	end
+	sf:SetScript("OnSizeChanged", function(_, w)
+		page:SetWidth(w)
+		S.UpdateScroll()
+	end)
 	local y = -6
 	local function line(h)
 		local cur = y
@@ -3519,6 +3550,7 @@ function UI.BuildSettingsPage(page)
 	end
 
 	cur = line(24)
+	S.contentHeight = -cur + 10
 	S.status = Text(page, "GameFontHighlightSmall", "")
 	S.status:SetPoint("TOPLEFT", 6, cur - 10)
 	S.status:SetPoint("RIGHT", page, "RIGHT", -6, 0)
@@ -3686,7 +3718,10 @@ function UI.RefreshSettings()
 		"  Syndicator: " .. yes(syn) .. "  - counts on alts (installed with Baganator)\n" ..
 		"  SharedForeverUI2 item catalog: " .. yes(_G.SharedForeverUI2_ItemCatalogNames) .. "  - resolves typed names to item IDs on import\n" ..
 		"Your professions: |cffffffff" .. UI.ProfessionList() .. "|r\n\n" ..
-		"|cffaaaaaaBag and bank counts work without any bag addon. Slash: /cprep, /cprep send, /cprep ready, /cprep check, /cprep tracker, /cprep setup, /cprep tutorial|r")
+		"|cffaaaaaaBag and bank counts work without any bag addon. Type /cprep help for all commands.|r")
+	if S.UpdateScroll then
+		S.UpdateScroll()
+	end
 end
 
 function UI.ProfessionList()
