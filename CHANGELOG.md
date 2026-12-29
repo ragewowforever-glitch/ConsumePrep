@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.0-beta
+
+### New
+- **As materials** in the Send to Auctionator window: send what an item is made from (herbs,
+  oils, vials) instead of the item. Built-in recipes for common raid consumables; recipes from
+  your own profession window are read too.
+- **Soulbound items** (Juju, Blasted Lands buffs, ...) are never sent to Auctionator but still
+  count in plans and checks. Blasted Lands buffs send their quest hand-in items instead.
+- **All consumables I can use** view on Prepare: every built-in item for your level and
+  professions; tick one to add it.
+- **Drag and drop** items between categories, or to reorder them (Edit mode).
+- **Setup CSV export / import** to share a spec's whole setup, including per-raid changes.
+- **What's new** window once after each update; also in Settings and `/cprep news`.
+
+### Changed
+- Group buff report: one line per missing buff type (flask, elixir, food) with counts, wrapped
+  to fit chat; says how many players were out of range.
+- Export shopping list matches what Send would send.
+
 ## v0.3.1
 
 - The source code moved to https://github.com/ragewowforever-glitch/ConsumePrep (bug reports and

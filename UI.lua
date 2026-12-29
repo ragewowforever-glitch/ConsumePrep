@@ -740,6 +740,11 @@ function UI.GetViewSpec()
 end
 
 -- Prepare tab list: nil = General, or a raid key (that raid's overrides).
+-- "All consumables": every built-in item you can use; ticking one adds it to the General list.
+function UI.PrepAll()
+	return ns.db.prepView == "ALL"
+end
+
 function UI.PrepRaid()
 	local r = ns.db.prepView
 	return r and ns.ContextEnabled(r) and r or nil
@@ -1099,6 +1104,90 @@ function UI.Toggle()
 end
 
 -------------------------------------------------------------------------------------------
+-- What's new: shown once after an update, reopened from Settings or /cprep news
+-------------------------------------------------------------------------------------------
+local WN
+function UI.ShowWhatsNew(versionKey)
+	versionKey = versionKey or ns.VersionKey(ns.AddonVersion()) or ns.WHATS_NEW[1].version
+	local entry = ns.WhatsNewFor(versionKey) or ns.WHATS_NEW[1]
+	if not WN then
+		WN = Panel(UIParent, "ConsumePrepWhatsNew")
+		WN:SetSize(480, 440)
+		WN:SetPoint("CENTER", 0, 60)
+		WN:SetFrameStrata("DIALOG")
+		WN:SetBackdropBorderColor(1, 0.82, 0, 1)
+		WN:EnableMouse(true)
+		WN:SetMovable(true)
+		WN:RegisterForDrag("LeftButton")
+		WN:SetScript("OnDragStart", WN.StartMoving)
+		WN:SetScript("OnDragStop", WN.StopMovingOrSizing)
+		WN:SetClampedToScreen(true)
+		tinsert(UISpecialFrames, "ConsumePrepWhatsNew")
+		WN.logo = WN:CreateTexture(nil, "ARTWORK")
+		WN.logo:SetSize(32, 32)
+		WN.logo:SetPoint("TOPLEFT", 14, -12)
+		WN.logo:SetTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
+		WN.title = Text(WN, "GameFontNormalLarge", "")
+		WN.title:SetPoint("TOPLEFT", WN.logo, "TOPRIGHT", 10, -2)
+		WN.sub = Text(WN, "GameFontDisableSmall", "Here's what you can do now.")
+		WN.sub:SetPoint("TOPLEFT", WN.title, "BOTTOMLEFT", 0, -3)
+		local sf = CreateFrame("ScrollFrame", nil, WN)
+		sf:SetPoint("TOPLEFT", 16, -56)
+		sf:SetPoint("BOTTOMRIGHT", -16, 46)
+		local child = CreateFrame("Frame", nil, sf)
+		child:SetSize(448, 10)
+		sf:SetScrollChild(child)
+		sf:EnableMouseWheel(true)
+		sf:SetScript("OnMouseWheel", function(self, delta)
+			local max = math.max(0, child:GetHeight() - self:GetHeight())
+			self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * 30)))
+		end)
+		WN.body = Text(child, "GameFontHighlight", "")
+		WN.body:SetPoint("TOPLEFT")
+		WN.body:SetWidth(440)
+		WN.body:SetJustifyH("LEFT")
+		WN.body:SetSpacing(3)
+		WN.child, WN.scroll = child, sf
+		WN.ok = Button(WN, "Got it", 90, 24)
+		WN.ok:SetPoint("BOTTOMRIGHT", -14, 12)
+		WN.ok:SetScript("OnClick", function()
+			WN:Hide()
+		end)
+		WN.open = Button(WN, "Open ConsumePrep", 140, 24)
+		WN.open:SetPoint("RIGHT", WN.ok, "LEFT", -6, 0)
+		WN.open:SetScript("OnClick", function()
+			WN:Hide()
+			if not (F and F:IsShown()) then
+				UI.Toggle()
+			end
+		end)
+		WN:SetScript("OnHide", function(self)
+			-- seen: don't show this version again
+			if self.versionKey then
+				ns.db.whatsNewSeen = self.versionKey
+			end
+		end)
+	end
+	WN.versionKey = ns.VersionKey(ns.AddonVersion()) or nil
+	WN.title:SetText("What's new in ConsumePrep " .. entry.version)
+	local parts = {}
+	for _, it in ipairs(entry.items) do
+		parts[#parts + 1] = "|cffffd100" .. it[1] .. "|r\n" .. it[2]
+	end
+	WN.body:SetText(table.concat(parts, "\n\n"))
+	WN.child:SetHeight((WN.body:GetStringHeight() or 300) + 10)
+	WN.scroll:SetVerticalScroll(0)
+	WN:Show()
+end
+
+function UI.CheckWhatsNew()
+	local show, key = ns.ShouldShowWhatsNew()
+	if show then
+		UI.ShowWhatsNew(key)
+	end
+end
+
+-------------------------------------------------------------------------------------------
 -- Guided tutorial: a callout that walks through the window, step by step
 -------------------------------------------------------------------------------------------
 local TU
@@ -1398,9 +1487,107 @@ end
 -- Prepare columns, measured from the row's right edge (the edit buttons sit right of Have).
 local COLS = { plan = 230, have = 110 }
 
+-------------------------------------------------------------------------------------------
+-- Drag and drop (edit mode): drag an item onto a category header to move it there, or onto
+-- another item to put it just above that one.
+-------------------------------------------------------------------------------------------
+local Drag
+local function dropTarget()
+	local list = P and P.list
+	if not (list and list.scroll and list.scroll:IsMouseOver()) then
+		return nil
+	end
+	for _, r in ipairs(list.used) do
+		if r:IsShown() and r:IsMouseOver() then
+			if r.catKey then
+				return r.catKey, nil, r
+			elseif r.def and not r.def.notListed then
+				return r.def.cat, r.def, r
+			end
+		end
+	end
+end
+
+function UI.StartItemDrag(row)
+	local def = row and row.def
+	if not UI.editMode or not def or def.notListed then
+		return
+	end
+	if not Drag then
+		Drag = CreateFrame("Frame", "ConsumePrepDrag", UIParent, "BackdropTemplate")
+		Drag:SetFrameStrata("TOOLTIP")
+		Drag:SetSize(220, 24)
+		if Drag.SetBackdrop then
+			Drag:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+			Drag:SetBackdropColor(0.08, 0.08, 0.1, 0.92)
+			Drag:SetBackdropBorderColor(1, 0.82, 0, 0.8)
+		end
+		Drag.icon = Drag:CreateTexture(nil, "ARTWORK")
+		Drag.icon:SetSize(18, 18)
+		Drag.icon:SetPoint("LEFT", 4, 0)
+		Drag.text = Text(Drag, "GameFontHighlightSmall", "")
+		Drag.text:SetPoint("LEFT", Drag.icon, "RIGHT", 6, 0)
+		Drag.text:SetPoint("RIGHT", -6, 0)
+		Drag.text:SetWordWrap(false)
+		Drag.mark = UIParent:CreateTexture(nil, "OVERLAY")
+		Drag.mark:SetColorTexture(1, 0.82, 0, 0.9)
+		Drag:SetScript("OnUpdate", function(self)
+			local x, y = GetCursorPosition()
+			local scale = UIParent:GetEffectiveScale()
+			self:ClearAllPoints()
+			self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / scale + 12, y / scale)
+			local cat, target, r = dropTarget()
+			self.mark:ClearAllPoints()
+			if r then
+				self.mark:SetParent(r)
+				self.mark:SetDrawLayer("OVERLAY")
+				if target then
+					-- line above the item it will land before
+					self.mark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 1)
+					self.mark:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 1)
+					self.mark:SetHeight(2)
+				else
+					self.mark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+					self.mark:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+					self.mark:SetHeight(2)
+				end
+				self.mark:Show()
+				local c = ns.GetCategory(cat)
+				self.text:SetText((self.name or "") .. "  |cff888888→ " .. (c and c.name or "?") .. "|r")
+			else
+				self.mark:Hide()
+				self.text:SetText(self.name or "")
+			end
+		end)
+	end
+	Drag.def = def
+	Drag.name = def.displayName or ns.ItemName(def)
+	Drag.icon:SetTexture(ns.ItemIcon(def))
+	Drag.text:SetText(Drag.name)
+	GameTooltip:Hide()
+	Drag:Show()
+end
+
+function UI.StopItemDrag()
+	if not Drag or not Drag:IsShown() then
+		return
+	end
+	Drag:Hide()
+	Drag.mark:Hide()
+	local cat, target = dropTarget()
+	if cat then
+		ns.MoveItemTo(UI.GetViewSpec(), Drag.def.key, cat, target and target.key)
+		ns.db.collapsed[cat] = nil
+		UI.Refresh()
+	end
+end
+
 local function CreateItemRow(parent)
 	local row = CreateFrame("Button", nil, parent)
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:RegisterForDrag("LeftButton")
+	row:SetScript("OnDragStart", UI.StartItemDrag)
+	row:SetScript("OnDragStop", UI.StopItemDrag)
 	local hl = row:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 1, 1, 0.06)
@@ -1554,9 +1741,15 @@ function UI.BuildPreparePage(page)
 	view:SetScript("OnClick", function(self)
 		OpenMenu(self, function(_, root)
 			root:CreateRadio("General (everything)", function()
-				return UI.PrepRaid() == nil
+				return UI.PrepRaid() == nil and not UI.PrepAll()
 			end, function()
 				ns.db.prepView = nil
+				UI.Refresh()
+			end)
+			root:CreateRadio("All consumables I can use", function()
+				return UI.PrepAll()
+			end, function()
+				ns.db.prepView = "ALL"
 				UI.Refresh()
 			end)
 			root:CreateDivider()
@@ -1677,6 +1870,7 @@ function UI.BuildPreparePage(page)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(UI.editMode and "Done editing" or "Edit mode", 1, 1, 1)
 		GameTooltip:AddLine("Shows the add, rename, move and delete buttons on category headers and the edit and remove buttons on items, and enables Add item and New category. Clicking an item opens its editor only in edit mode.", nil, nil, nil, true)
+		GameTooltip:AddLine("In edit mode, drag an item onto a category to move it there, or onto another item to put it above that one.", 0.4, 0.8, 1, true)
 		GameTooltip:Show()
 	end)
 	editBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -1760,7 +1954,8 @@ function UI.RefreshPrepare()
 	local specKey = UI.GetViewSpec()
 	local raid = UI.PrepRaid()
 	local raidInfo = raid and ns.RaidByKey(raid)
-	P.view:SetText(raid and ("|cff66bbff" .. raidInfo.name .. "|r  v") or "General  v")
+	local all = UI.PrepAll()
+	P.view:SetText(raid and ("|cff66bbff" .. raidInfo.name .. "|r  v") or (all and "|cffffd100All consumables|r  v") or "General  v")
 	P.raidLabel:SetShown(not raid)
 	for key, c in pairs(P.raidChecks) do
 		c:SetShown(not raid)
@@ -1789,7 +1984,7 @@ function UI.RefreshPrepare()
 	P.fold:SetText(anyOpen and "Collapse all" or "Expand all")
 	P.send:SetEnabled(ns.AuctionatorAvailable() and true or false)
 
-	local rows = ns.BuildPlan(specKey, raid and { raid = raid } or nil)
+	local rows = ns.BuildPlan(specKey, raid and { raid = raid } or (all and { all = true }) or nil)
 	P.rows = rows
 	local byCat = {}
 	for _, def in ipairs(rows) do
@@ -1840,7 +2035,7 @@ function UI.RefreshPrepare()
 		end
 		if not collapsed then
 			for _, def in ipairs(items) do
-				if not (s.hideDisabled and not def.on) then
+				if all or not (s.hideDisabled and not def.on) then
 					local row = list:Acquire("item", CreateItemRow, ROW_H)
 					row.def = def
 					row.check:SetChecked(def.on)
@@ -1857,6 +2052,9 @@ function UI.RefreshPrepare()
 					end
 					if not def.id then
 						name = name .. " |cffff5555?|r"
+					end
+					if def.notListed then
+						name = name .. " |cff888888(not on your list)|r"
 					end
 					if def.overridden then
 						name = "|cff66bbff*|r " .. name
@@ -2772,8 +2970,9 @@ function UI.BuildImportPage(page)
 	import:SetScript("OnClick", function()
 		local specKey = UI.GetViewSpec()
 		local stats = ns.ImportText(specKey, eb:GetText(), I.replace:GetChecked())
-		ns.Print("Imported into %s: %d added, %d updated, %d new categories%s.", ns.SpecLabel(specKey),
+		ns.Print("Imported into %s: %d added, %d updated, %d new categories%s%s.", ns.SpecLabel(specKey),
 			stats.added, stats.updated, stats.categories,
+			(stats.overrides or 0) > 0 and string.format(", %d raid/activity changes", stats.overrides) or "",
 			stats.unresolved > 0 and string.format(", |cffff9900%d without item ID|r (shown with ?)", stats.unresolved) or "")
 		UI.SelectTab(1)
 	end)
@@ -2800,6 +2999,20 @@ function UI.BuildImportPage(page)
 		eb:HighlightText()
 		eb:SetFocus()
 	end)
+	local exportCSV = Button(page, "Export setup (CSV)", 140, 24)
+	exportCSV:SetPoint("RIGHT", export, "LEFT", -4, 0)
+	exportCSV:SetScript("OnClick", function()
+		eb:SetText(ns.ExportCSV(UI.GetViewSpec()))
+		eb:HighlightText()
+		eb:SetFocus()
+	end)
+	exportCSV:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Export setup (CSV)", 1, 1, 1)
+		GameTooltip:AddLine("Your whole list for this spec: categories, order, ticks, amounts and per-raid changes. Copy it (Ctrl+C) and share it; pasting it back here and clicking Import restores it.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	exportCSV:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 -------------------------------------------------------------------------------------------
@@ -2952,6 +3165,11 @@ function UI.BuildSettingsPage(page)
 		s2:SetPoint("LEFT", b, "RIGHT", 6, 0)
 		s2:SetScript("OnClick", function()
 			UI.OpenSetup()
+		end)
+		local s3 = Button(page, "What's new", 90, 20)
+		s3:SetPoint("LEFT", s2, "RIGHT", 6, 0)
+		s3:SetScript("OnClick", function()
+			UI.ShowWhatsNew()
 		end)
 	end
 
@@ -3364,6 +3582,39 @@ local function CreateSendRow(parent)
 	row.qty:SetScript("OnTabPressed", function(self)
 		self:ClearFocus()
 	end)
+	-- send the crafting / quest materials instead of the item
+	row.mats = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.mats:SetSize(20, 20)
+	row.mats:SetPoint("LEFT", 474, 0)
+	row.mats:SetScript("OnClick", function(self)
+		local c = row.cand
+		c.asMats = self:GetChecked() and true or false
+		ns.SetSendAsMats(SD.specKey, c.key, c.asMats)
+		c.sendable = not c.soulbound or c.asMats
+		if not c.sendable then
+			c.checked = false
+		elseif c.soulbound and c.asMats and not c.checked then
+			c.checked = true
+		end
+		UI.RefreshSendDialog()
+	end)
+	row.mats:SetScript("OnEnter", function(self)
+		local c = row.cand
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("As materials", 1, 1, 1)
+		if c and c.recipe then
+			GameTooltip:AddLine(c.recipe.quest and ("Send the items for the " .. c.recipe.quest .. ":") or "Send what it's crafted from instead:", 0.8, 0.8, 0.8, true)
+			local crafts = math.ceil((c.qty or 0) / math.max(1, c.recipe.makes or 1))
+			for _, m in ipairs(c.recipe.mats) do
+				GameTooltip:AddDoubleLine(m[3], tostring(m[2] * math.max(crafts, 1)), 1, 1, 1, 1, 1, 1)
+			end
+			if c.recipe.learned then
+				GameTooltip:AddLine("Recipe read from your profession window.", 0.5, 0.5, 0.5)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	row.mats:SetScript("OnLeave", GameTooltip_Hide)
 	AddItemHover(row, function(r)
 		return r.cand and r.cand.def
 	end)
@@ -3375,7 +3626,7 @@ end
 
 local function CreateSendDialog()
 	SD = Panel(UIParent, "ConsumePrepSendDialog")
-	SD:SetSize(500, 470)
+	SD:SetSize(580, 470)
 	SD:SetPoint("CENTER", 0, 20)
 	SD:SetFrameStrata("DIALOG")
 	SD:EnableMouse(true)
@@ -3406,6 +3657,7 @@ local function CreateSendDialog()
 	col("Have", 300)
 	col("Need", 350)
 	col("Send", 410)
+	col("As mats", 462)
 
 	SD.filter = FilterBar(SD, "send", false)
 	SD.filter:SetPoint("TOPRIGHT", -30, -8)
@@ -3454,19 +3706,14 @@ local function CreateSendDialog()
 	SD.total:SetPoint("BOTTOMRIGHT", -14, 50)
 	SD.total:SetJustifyH("RIGHT")
 
-	local hint = Text(SD, "GameFontDisableSmall", "Ticks are remembered per spec. Amounts start at what you're missing, or a full raid's worth if you already have enough.")
+	local hint = Text(SD, "GameFontDisableSmall", "Ticks are remembered per spec. Soulbound items can't be bought: they're left out, or sent as their quest materials. Tick As mats to buy what an item is made from.")
 	hint:SetPoint("BOTTOMLEFT", 14, 16)
 	hint:SetPoint("RIGHT", SD, "RIGHT", -200, 0)
 
 	SD.send = Button(SD, "Send", 90, 22)
 	SD.send:SetPoint("BOTTOMRIGHT", -12, 12)
 	SD.send:SetScript("OnClick", function()
-		local entries = {}
-		for _, c in ipairs(SD.cands) do
-			if c.checked and c.qty > 0 then
-				entries[#entries + 1] = { name = c.name, qty = c.qty }
-			end
-		end
+		local entries = ns.ExpandEntries(SD.cands)
 		if ns.SendEntries(ns.ListNameFor(SD.specKey, SD.raidKey), entries) then
 			SD:Hide()
 		end
@@ -3505,22 +3752,15 @@ function UI.RefreshSendDialog(keepRows)
 	if not SD or not SD:IsShown() then
 		return
 	end
-	local count, units = 0, 0
-	for _, c in ipairs(SD.cands) do
-		if c.checked and c.qty > 0 then
-			count = count + 1
-			units = units + c.qty
-		end
+	-- what will actually be sent (materials added up, soulbound items left out)
+	local entries = ns.ExpandEntries(SD.cands)
+	local count, units = #entries, 0
+	for _, e in ipairs(entries) do
+		units = units + e.qty
 	end
 	local text = string.format("Sending |cffffffff%d|r items, |cffffffff%d|r units", count, units)
 	if ns.PricesAvailable() then
-		local defs = {}
-		for _, c in ipairs(SD.cands) do
-			if c.checked and c.qty > 0 then
-				defs[#defs + 1] = { id = c.def.id, n = c.qty }
-			end
-		end
-		local cost, _, unpriced = ns.CostOf(defs, function(d) return d.n end)
+		local cost, _, unpriced = ns.CostOf(ns.ExpandEntries(SD.cands), function(d) return d.qty end)
 		if cost > 0 then
 			text = text .. string.format(", about %s%s", ns.FormatMoney(cost),
 				unpriced > 0 and string.format(" |cff888888(%d not priced)|r", unpriced) or "")
@@ -3553,8 +3793,11 @@ function UI.RefreshSendDialog(keepRows)
 		row.cand = c
 		row.check:SetChecked(c.checked)
 		row.icon:SetTexture(ns.ItemIcon(c.def))
-		row.name:SetText(ns.ItemQualityColor(c.def) .. c.name .. "|r")
+		row.name:SetText(ns.ItemQualityColor(c.def) .. c.name .. "|r" .. (c.soulbound and " |cffff8800(soulbound)|r" or ""))
 		SetConflictIcon(row, c.def, row.name)
+		row.mats:SetShown(c.recipe ~= nil)
+		row.mats:SetChecked(c.asMats and true or false)
+		row.check:SetEnabled(c.sendable ~= false)
 		FitItemHover(row)
 		row.have:SetText((c.short == 0 and "|cff55ff55" or "|cffffcc44") .. c.have .. "|r")
 		row.need:SetText(c.need)

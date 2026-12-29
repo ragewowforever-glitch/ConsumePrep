@@ -165,6 +165,8 @@ function ns.InitDB()
 		ns.CleanLearnedAuras(db.learned)
 	end
 	db.learned.prof = db.learned.prof or {}
+	db.learned.bop = db.learned.bop or {}
+	db.learned.recipes = db.learned.recipes or {}
 	db.chars = db.chars or {}
 
 	ConsumePrepCharDB = ConsumePrepCharDB or {}
@@ -802,6 +804,44 @@ function ns.AddItemToSpec(specKey, key, on)
 	return state.items[key]
 end
 
+-- Drag and drop: moves an item into a category, optionally just before another item.
+-- The category is shared by every spec; the order is this spec's.
+function ns.MoveItemTo(specKey, key, catKey, beforeKey)
+	local def = ns.GetDef(key)
+	if not def then
+		return false
+	end
+	if catKey and catKey ~= def.cat and ns.GetCategory(catKey) then
+		ns.SetDefFields(key, { cat = catKey })
+	end
+	local state = ns.GetSpecState(specKey)
+	local entry = ns.AddItemToSpec(specKey, key)
+	local before = beforeKey and beforeKey ~= key and state.items[beforeKey]
+	if before then
+		entry.pos = (before.pos or 0) - 0.5
+	else
+		entry.pos = state.nextPos
+		state.nextPos = state.nextPos + 1
+	end
+	-- renumber so positions stay whole numbers
+	local keys = {}
+	for k in pairs(state.items) do
+		keys[#keys + 1] = k
+	end
+	table.sort(keys, function(a, b)
+		local pa, pb = state.items[a].pos or 0, state.items[b].pos or 0
+		if pa ~= pb then
+			return pa < pb
+		end
+		return a < b
+	end)
+	for i, k in ipairs(keys) do
+		state.items[k].pos = i
+	end
+	state.nextPos = #keys + 1
+	return true
+end
+
 function ns.RemoveItemFromSpec(specKey, key)
 	local state = ns.GetSpecState(specKey)
 	state.items[key] = nil
@@ -1184,6 +1224,98 @@ function ns.LearnFromTooltip(id)
 	end
 	local prof, rank = ns.ParseProfessionRequirement(lines)
 	ns.db.learned.prof[id] = prof and { prof, rank } or nil
+	ns.db.learned.bop[id] = ns.ParseSoulbound(lines) or nil
+end
+
+-------------------------------------------------------------------------------------------
+-- Soulbound (Bind on Pickup) items can't be bought: they stay in plans and checks but are
+-- never sent to Auctionator. Quest rewards can be sent as the quest's materials instead.
+-------------------------------------------------------------------------------------------
+local BOP_TEXT = { "binds when picked up", "soulbound", "quest item" }
+function ns.ParseSoulbound(lines)
+	local want = {}
+	for _, g in ipairs({ "ITEM_BIND_ON_PICKUP", "ITEM_SOULBOUND", "ITEM_BIND_QUEST" }) do
+		if type(_G[g]) == "string" then
+			want[#want + 1] = strlower(_G[g])
+		end
+	end
+	if #want == 0 then
+		want = BOP_TEXT
+	end
+	for _, line in ipairs(lines) do
+		local l = strlower(line or "")
+		for _, w in ipairs(want) do
+			if l == w then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function ns.IsSoulbound(id)
+	if not id then
+		return false
+	end
+	local custom = ns.db.overrides[tostring(id)]
+	if custom and custom.bop ~= nil then
+		return custom.bop
+	end
+	if C_Item and C_Item.GetItemInfo then
+		local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(C_Item.GetItemInfo, id)
+		if ok and type(bindType) == "number" and not issecretvalue(bindType) then
+			return bindType == 1 or bindType == 4
+		end
+	end
+	return ns.db.learned.bop[id] == true
+end
+
+-- What an item is made from: learned from your profession window, else built-in.
+function ns.GetRecipe(id)
+	return id and (ns.db.learned.recipes[id] or ns.RECIPES[id]) or nil
+end
+
+-- Reads the open profession window's recipes for items ConsumePrep tracks.
+function ns.LearnRecipes()
+	local T = C_TradeSkillUI
+	if not (T and T.GetAllRecipeIDs and T.GetRecipeSchematic) then
+		return 0
+	end
+	local ok, ids = pcall(T.GetAllRecipeIDs)
+	if not ok or type(ids) ~= "table" then
+		return 0
+	end
+	local tracked = {}
+	for _, def in pairs(ns.ITEMS) do
+		if def.id then
+			tracked[def.id] = true
+		end
+	end
+	for _, def in pairs(ns.db.custom) do
+		if def.id then
+			tracked[def.id] = true
+		end
+	end
+	local n = 0
+	for _, rid in ipairs(ids) do
+		local okS, sc = pcall(T.GetRecipeSchematic, rid, false)
+		local out = okS and sc and sc.outputItemID
+		if out and tracked[out] and type(sc.reagentSlotSchematics) == "table" then
+			local mats = {}
+			for _, slot in ipairs(sc.reagentSlotSchematics) do
+				local r = slot.reagents and slot.reagents[1]
+				if r and r.itemID and (slot.quantityRequired or 0) > 0 and (slot.reagentType == nil or slot.reagentType == 1) then
+					local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(r.itemID)
+					mats[#mats + 1] = { r.itemID, slot.quantityRequired, name or ("item:" .. r.itemID) }
+				end
+			end
+			if #mats > 0 then
+				ns.db.learned.recipes[out] = { mats = mats, makes = math.max(1, sc.quantityMin or 1), learned = true }
+				n = n + 1
+			end
+		end
+	end
+	return n
 end
 
 -------------------------------------------------------------------------------------------
@@ -1642,11 +1774,24 @@ function ns.BuildPlan(specKey, opts)
 	local raidSet = raid and { [raid] = true } or (opts and opts.raidSet) or s.raidFilter
 	local wipes = opts and opts.deaths or (raid and ns.RaidDeaths(raid)) or 0
 	local rows = {}
+	-- opts.all: every built-in consumable you can use, listed or not ("All consumables" view)
+	local keys = {}
 	for key in pairs(state.items) do
+		keys[key] = true
+	end
+	if opts and opts.all then
+		for key in pairs(ns.ITEMS) do
+			keys[key] = true
+		end
+	end
+	for key in pairs(keys) do
 		local def = ns.GetEffective(specKey, key, raid)
 		if def and def.id then
 			ns.LearnFromTooltip(def.id)
 			def = ns.GetEffective(specKey, key, raid)
+		end
+		if def and not state.items[key] then
+			def.on, def.notListed, def.pos = false, true, 100000
 		end
 		if def and ns.ItemHidden(def) then
 			def = nil
@@ -2398,29 +2543,60 @@ function ns.BuildGroupCheck()
 	return list
 end
 
-function ns.GroupReportText(list)
-	local noFlask, noFood = {}, {}
+-- Group report: one short line per missing buff type, so each chat line makes sense on its
+-- own ("No flask (4): Ann, Bob, ..."). Long name lists wrap onto "(cont.)" lines.
+local REPORT_TYPES = { { "flask", "No flask" }, { "elixir", "No elixir" }, { "food", "No food buff" } }
+
+function ns.GroupReportLines(list, max)
+	max = max or 250
+	local checked, away = 0, 0
+	local missing = {}
+	for _, t in ipairs(REPORT_TYPES) do
+		missing[t[1]] = {}
+	end
 	for _, e in ipairs(list) do
-		if not e.offline and not e.far then
-			if #e.flask == 0 then
-				noFlask[#noFlask + 1] = e.name
-			end
-			if #e.food == 0 then
-				noFood[#noFood + 1] = e.name
+		if e.offline or e.far then
+			away = away + 1
+		else
+			checked = checked + 1
+			for _, t in ipairs(REPORT_TYPES) do
+				if #e[t[1]] == 0 then
+					table.insert(missing[t[1]], e.name)
+				end
 			end
 		end
 	end
-	if #noFlask == 0 and #noFood == 0 then
-		return "ConsumePrep: everyone in range has a flask and food buff."
+	local awayText = away > 0 and string.format(" (%d out of range or offline, not checked)", away) or ""
+	local any = false
+	for _, t in ipairs(REPORT_TYPES) do
+		any = any or #missing[t[1]] > 0
 	end
-	local parts = {}
-	if #noFlask > 0 then
-		parts[#parts + 1] = "no flask: " .. table.concat(noFlask, ", ")
+	if not any then
+		return { string.format("ConsumePrep: all %d players in range have flask, elixir and food.%s", checked, awayText) }
 	end
-	if #noFood > 0 then
-		parts[#parts + 1] = "no food buff: " .. table.concat(noFood, ", ")
+	local lines = { string.format("ConsumePrep buff check, %d players%s:", checked, awayText) }
+	for _, t in ipairs(REPORT_TYPES) do
+		local names = missing[t[1]]
+		if #names > 0 then
+			local prefix = string.format("%s (%d): ", t[2], #names)
+			local line = prefix
+			for i, name in ipairs(names) do
+				local piece = name .. (i < #names and ", " or "")
+				if #line + #piece > max and line ~= prefix then
+					lines[#lines + 1] = strtrim(line):gsub(",$", "")
+					prefix = t[2] .. " (cont.): "
+					line = prefix
+				end
+				line = line .. piece
+			end
+			lines[#lines + 1] = line
+		end
 	end
-	return "ConsumePrep check - " .. table.concat(parts, " | ")
+	return lines
+end
+
+function ns.GroupReportText(list)
+	return table.concat(ns.GroupReportLines(list), "\n")
 end
 
 -- Splits text into chat-sized lines (the game rejects messages over 255 characters),
@@ -2428,6 +2604,14 @@ end
 function ns.SplitChat(text, max)
 	max = max or 250
 	local lines = {}
+	if text:find("\n") then
+		for part in text:gmatch("[^\n]+") do
+			for _, l in ipairs(ns.SplitChat(part, max)) do
+				lines[#lines + 1] = l
+			end
+		end
+		return lines
+	end
 	while #text > max do
 		local window = text:sub(1, max)
 		local cut = window:match(".*()[,|] ")
@@ -2704,7 +2888,15 @@ function ns.SetSendChoice(specKey, key, checked)
 end
 
 function ns.ClearSendChoices(specKey)
-	ns.GetSpecState(specKey).sendChoice = nil
+	local state = ns.GetSpecState(specKey)
+	state.sendChoice = nil
+end
+
+-- "As materials": send what the item is made from instead of the item.
+function ns.SetSendAsMats(specKey, key, on)
+	local state = ns.GetSpecState(specKey)
+	state.sendMats = state.sendMats or {}
+	state.sendMats[key] = on and true or false
 end
 
 -- Items offered in the send dialog: everything the plan (or one raid) needs.
@@ -2723,16 +2915,27 @@ function ns.SendCandidates(specKey, raidKey)
 		end
 	end
 	local choices = sendChoices(specKey)
+	local matsChoice = ns.GetSpecState(specKey).sendMats or {}
 	local list = {}
 	for _, def in ipairs(source) do
 		local short = math.max(0, def.need - def.have)
 		local choice = choices[def.key]
+		local soulbound = ns.IsSoulbound(def.id)
+		local recipe = ns.GetRecipe(def.id)
+		local asMats = matsChoice[def.key]
+		if asMats == nil then
+			-- soulbound quest rewards: the hand-in items are what you can buy
+			asMats = soulbound and recipe ~= nil
+		end
+		asMats = asMats and recipe ~= nil
 		local checked
 		if choice == nil then
 			checked = short > 0
 		else
 			checked = choice
 		end
+		-- a soulbound item can only be sent as its materials
+		local sendable = not soulbound or asMats
 		list[#list + 1] = {
 			key = def.key,
 			def = def,
@@ -2740,11 +2943,59 @@ function ns.SendCandidates(specKey, raidKey)
 			have = def.have,
 			need = def.need,
 			short = short,
-			checked = checked,
+			checked = checked and sendable,
 			qty = short > 0 and short or def.need,
+			soulbound = soulbound,
+			recipe = recipe,
+			asMats = asMats,
+			sendable = sendable,
 		}
 	end
 	return list
+end
+
+-- Turns ticked candidates into shopping entries: items, or their materials (added up across
+-- items, minus materials you already own when "subtract what I have" is on).
+function ns.ExpandEntries(cands)
+	local entries, byName, mats, matOrder = {}, {}, {}, {}
+	local function add(name, id, qty)
+		if qty <= 0 then
+			return
+		end
+		local e = byName[name]
+		if e then
+			e.qty = e.qty + qty
+		else
+			e = { name = name, id = id, qty = qty }
+			byName[name] = e
+			entries[#entries + 1] = e
+		end
+	end
+	for _, c in ipairs(cands) do
+		if c.checked and (c.qty or 0) > 0 and c.sendable ~= false then
+			if c.asMats and c.recipe then
+				local crafts = math.ceil(c.qty / math.max(1, c.recipe.makes or 1))
+				for _, m in ipairs(c.recipe.mats) do
+					if not mats[m[1]] then
+						mats[m[1]] = { id = m[1], name = m[3], qty = 0 }
+						matOrder[#matOrder + 1] = m[1]
+					end
+					mats[m[1]].qty = mats[m[1]].qty + crafts * m[2]
+				end
+			else
+				add(c.name, c.def and c.def.id, c.qty)
+			end
+		end
+	end
+	for _, id in ipairs(matOrder) do
+		local m = mats[id]
+		local qty = m.qty
+		if ns.db.settings.subtractOwned then
+			qty = qty - (ns.GetHave({ id = id, name = m.name }) or 0)
+		end
+		add(m.name, id, qty)
+	end
+	return entries
 end
 
 -- entries: { {name=, qty=}, ... }
@@ -2782,12 +3033,7 @@ end
 
 -- Sends the ticked candidates with their default quantities (no dialog).
 function ns.SendToAuctionator(specKey, raidKey)
-	local entries = {}
-	for _, c in ipairs(ns.SendCandidates(specKey, raidKey)) do
-		if c.checked then
-			entries[#entries + 1] = { name = c.name, qty = c.qty }
-		end
-	end
+	local entries = ns.ExpandEntries(ns.SendCandidates(specKey, raidKey))
 	if #entries == 0 then
 		ns.Print("Nothing to buy - you are fully stocked.")
 		return true
@@ -2800,6 +3046,13 @@ end
 -------------------------------------------------------------------------------------------
 function ns.ExportText(specKey, shoppingOnly)
 	local lines = { "# ConsumePrep - " .. ns.SpecLabel(specKey) }
+	if shoppingOnly then
+		-- what you'd send to Auctionator: no soulbound items, materials where you chose them
+		for _, e in ipairs(ns.ExpandEntries(ns.SendCandidates(specKey))) do
+			lines[#lines + 1] = string.format("%dx %s", e.qty, e.name)
+		end
+		return table.concat(lines, "\n")
+	end
 	local currentCat
 	for _, def in ipairs(ns.BuildPlan(specKey)) do
 		if (not shoppingOnly and def.on) or (shoppingOnly and def.on and def.applies and def.buy > 0) then
@@ -2813,6 +3066,238 @@ function ns.ExportText(specKey, shoppingOnly)
 		end
 	end
 	return table.concat(lines, "\n")
+end
+
+-------------------------------------------------------------------------------------------
+-- Setup CSV: a spec's whole setup as comma-separated text people can paste to each other.
+-- One row per item. "General" rows are the main list (in order); rows for a raid or activity
+-- hold only what that one changes (empty cells = same as General).
+-------------------------------------------------------------------------------------------
+local CSV_MAGIC = "ConsumePrep setup"
+local CSV_FIELDS = { "mode", "dur", "fixed", "perBoss", "trash", "rate", "mult", "charges", "persist" }
+local CSV_HEADER = { "list", "category", "item_id", "item", "use" }
+for _, f in ipairs(CSV_FIELDS) do
+	CSV_HEADER[#CSV_HEADER + 1] = f
+end
+
+local function csvCell(v)
+	if v == nil then
+		return ""
+	end
+	if type(v) == "boolean" then
+		return v and "1" or "0"
+	end
+	v = tostring(v)
+	if v:find('[,"\n]') then
+		v = '"' .. v:gsub('"', '""') .. '"'
+	end
+	return v
+end
+
+function ns.ParseCSVLine(line)
+	local cells, i, n = {}, 1, #line
+	while i <= n + 1 do
+		local c = line:sub(i, i)
+		if c == '"' then
+			local buf, j = {}, i + 1
+			while j <= n do
+				local ch = line:sub(j, j)
+				if ch == '"' then
+					if line:sub(j + 1, j + 1) == '"' then
+						buf[#buf + 1] = '"'
+						j = j + 2
+					else
+						j = j + 1
+						break
+					end
+				else
+					buf[#buf + 1] = ch
+					j = j + 1
+				end
+			end
+			cells[#cells + 1] = table.concat(buf)
+			local comma = line:find(",", j, true)
+			i = comma and comma + 1 or n + 2
+		else
+			local comma = line:find(",", i, true)
+			cells[#cells + 1] = strtrim(line:sub(i, (comma or n + 1) - 1))
+			i = comma and comma + 1 or n + 2
+		end
+	end
+	return cells
+end
+
+local function itemRef(key, def)
+	-- leveling ladders and built-ins without a fixed ID travel by their key
+	if not tonumber(key) and ns.ITEMS[key] then
+		return key
+	end
+	return def.id or ""
+end
+
+function ns.ExportCSV(specKey)
+	local state = ns.GetSpecState(specKey)
+	local lines = {
+		CSV_MAGIC .. "," .. csvCell(ns.SpecLabel(specKey)),
+		"# Paste into ConsumePrep > Settings > Import / Export. Empty cells use the default.",
+		table.concat(CSV_HEADER, ","),
+	}
+	local keys = {}
+	for key in pairs(state.items) do
+		if ns.GetDef(key) then
+			keys[#keys + 1] = key
+		end
+	end
+	local catIndex = {}
+	for i, c in ipairs(ns.db.categories) do
+		catIndex[c.key] = i
+	end
+	table.sort(keys, function(a, b)
+		local ca, cb = catIndex[ns.GetDef(a).cat] or 999, catIndex[ns.GetDef(b).cat] or 999
+		if ca ~= cb then
+			return ca < cb
+		end
+		return (state.items[a].pos or 0) < (state.items[b].pos or 0)
+	end)
+	local function row(listName, key, values)
+		local def = ns.GetDef(key)
+		local cat = ns.GetCategory(def.cat)
+		local cells = { csvCell(listName), csvCell(cat and cat.name or def.cat), csvCell(itemRef(key, def)),
+			csvCell(ns.ItemName(def) or def.name), csvCell(values.on) }
+		for _, f in ipairs(CSV_FIELDS) do
+			cells[#cells + 1] = csvCell(values[f])
+		end
+		lines[#lines + 1] = table.concat(cells, ",")
+	end
+	for _, key in ipairs(keys) do
+		local e = state.items[key]
+		local values = { on = e.on ~= false }
+		for _, f in ipairs(CSV_FIELDS) do
+			values[f] = e[f]
+		end
+		row("General", key, values)
+	end
+	for _, ctx in ipairs(ns.CONTEXTS) do
+		local ov = state.raidOverrides and state.raidOverrides[ctx.key]
+		if ov then
+			for _, key in ipairs(keys) do
+				if ov[key] and next(ov[key]) then
+					row(ctx.name, key, ov[key])
+				end
+			end
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
+function ns.IsSetupCSV(text)
+	local first = strtrim(((text or ""):match("^%s*([^\n]*)")) or "")
+	return first:find("^" .. CSV_MAGIC) ~= nil or first:lower():find("^list,category,item_id") ~= nil
+end
+
+local function contextByName(name)
+	local lname = strlower(strtrim(name or ""))
+	if lname == "" or lname == "general" then
+		return nil
+	end
+	for _, ctx in ipairs(ns.CONTEXTS) do
+		if strlower(ctx.name) == lname or strlower(ctx.key) == lname or (ctx.short and strlower(ctx.short) == lname) then
+			return ctx.key
+		end
+	end
+	return false
+end
+
+local function csvValue(f, v)
+	if v == "" or v == nil then
+		return nil
+	end
+	if f == "mode" then
+		return (v == "duration" or v == "fixed" or v == "perBoss") and v or nil
+	elseif f == "persist" or f == "on" then
+		return v == "1" or strlower(v) == "true" or strlower(v) == "yes"
+	end
+	return tonumber(v)
+end
+
+-- Returns stats {added=, updated=, overrides=, categories=, unresolved=, skipped=}
+function ns.ImportCSV(specKey, text, replace)
+	local stats = { added = 0, updated = 0, overrides = 0, categories = 0, unresolved = 0, skipped = 0, lines = 0 }
+	local state = ns.GetSpecState(specKey)
+	if replace then
+		wipe(state.items)
+		state.raidOverrides = nil
+	end
+	local cols
+	for raw in (text or ""):gmatch("[^\n]+") do
+		local line = strtrim(raw:gsub("\r", ""))
+		if line ~= "" and not line:find("^#") and not line:find("^" .. CSV_MAGIC) then
+			local cells = ns.ParseCSVLine(line)
+			if not cols and strlower(cells[1] or "") == "list" then
+				cols = {}
+				for i, name in ipairs(cells) do
+					cols[strlower(name)] = i
+				end
+			elseif cols then
+				local function get(name)
+					local i = cols[strlower(name)]
+					return i and cells[i] or ""
+				end
+				stats.lines = stats.lines + 1
+				local ref, name = get("item_id"), get("item")
+				local key
+				if ref ~= "" and ns.ITEMS[ref] then
+					key = ref
+				else
+					local id = tonumber(ref) or (name ~= "" and ns.LookupItemID(name)) or nil
+					key = ns.FindItemKey(id, name ~= "" and name or nil)
+					if not key and (id or name ~= "") then
+						key = ns.CreateCustomItem({ name = name ~= "" and name or ("item:" .. id), id = id })
+						if not id then
+							stats.unresolved = stats.unresolved + 1
+						end
+					end
+				end
+				local ctx = contextByName(get("list"))
+				if not key or ctx == false then
+					stats.skipped = stats.skipped + 1
+				else
+					local fields = { on = csvValue("on", get("use")) }
+					for _, f in ipairs(CSV_FIELDS) do
+						fields[f] = csvValue(f, get(f))
+					end
+					if ctx then
+						ns.AddItemToSpec(specKey, key, false)
+						ns.SetRaidFields(specKey, ctx, key, fields)
+						stats.overrides = stats.overrides + 1
+					else
+						local catName = get("category")
+						local cat
+						if catName ~= "" then
+							cat = ns.FindCategoryByName(catName)
+							if not cat then
+								cat = ns.AddCategory(catName)
+								stats.categories = stats.categories + 1
+							end
+						end
+						local existed = state.items[key] ~= nil
+						ns.MoveItemTo(specKey, key, cat and cat.key)
+						local entry = state.items[key]
+						entry.on = fields.on ~= false
+						for _, f in ipairs(CSV_FIELDS) do
+							entry[f] = fields[f]
+						end
+						if existed then
+							stats.updated = stats.updated + 1
+						else
+							stats.added = stats.added + 1
+						end
+					end
+				end
+			end
+		end
+	end
+	return stats
 end
 
 -- Parses one import line. Returns nil for blank/comment lines, or
@@ -2891,6 +3376,9 @@ end
 
 -- Imports text into a spec. Returns stats {added=, updated=, unresolved=, categories=}
 function ns.ImportText(specKey, text, replace)
+	if ns.IsSetupCSV(text) then
+		return ns.ImportCSV(specKey, text, replace)
+	end
 	local stats = { added = 0, updated = 0, unresolved = 0, categories = 0, lines = 0 }
 	if replace then
 		local state = ns.GetSpecState(specKey)
@@ -3011,6 +3499,11 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 			ns.UI.OnLoad()
 		end
 		ns.UpdateWidgets()
+		if C_Timer and ns.UI and ns.UI.CheckWhatsNew then
+			C_Timer.After(5, function()
+				pcall(ns.UI.CheckWhatsNew)
+			end)
+		end
 	elseif event == "PLAYER_LEVEL_UP" then
 		ns.OnLevelUp(tonumber(arg1) or ns.PlayerLevel())
 	elseif event == "PLAYER_ENTERING_WORLD" then
@@ -3061,6 +3554,9 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 			ns.OnPlayerSpellcast(select(2, ...))
 		end
 	elseif event == "SKILL_LINES_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "TRADE_SKILL_LIST_UPDATE" then
+		if event == "TRADE_SKILL_LIST_UPDATE" then
+			pcall(ns.LearnRecipes)
+		end
 		ns.InvalidateProfessions()
 		ns.RequestRefresh()
 	elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
@@ -3135,6 +3631,8 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.OpenSetup()
 	elseif msg == "tutorial" then
 		ns.UI.StartTutorial()
+	elseif msg == "news" or msg == "whatsnew" then
+		ns.UI.ShowWhatsNew()
 	elseif msg == "tracker" then
 		ns.db.settings.showTracker = not ns.db.settings.showTracker
 		ns.UpdateWidgets()
@@ -3162,6 +3660,7 @@ ns.SLASH_HELP = {
 	{ "minimap", "show / hide the minimap button" },
 	{ "setup", "choose what you play (Leveling, PvP, Raiding, Custom)" },
 	{ "tutorial", "start the guided tutorial" },
+	{ "news", "what's new in this version" },
 	{ "reset", "reset the current spec's list" },
 	{ "tooltip <item>", "show how an item's tooltip is read (ID or shift-click)" },
 	{ "debug", "print buff and weapon-enchant detection details" },

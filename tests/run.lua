@@ -96,6 +96,7 @@ local tooltipLines = {
 	[13510] = { "Flask of the Titans", "Use: Increases the player's maximum health by 1200 for 2 hrs." },
 }
 itemMinLevels = { [13510] = 50 }
+itemBind = {}
 C_Item = {
 	GetItemNameByID = function(id) return itemNames[id] end,
 	GetItemIconByID = function(id) return 1 end,
@@ -103,7 +104,7 @@ C_Item = {
 	RequestLoadItemDataByID = function() end,
 	IsItemDataCachedByID = function() return true end,
 	GetItemInfoInstant = function(name) if name == "Elixir of Giants Test" then return 9206 end end,
-	GetItemInfo = function(id) return itemNames[id], "|Hitem:" .. tostring(id) .. "|h[x]|h", 1, 1, itemMinLevels[id] end,
+	GetItemInfo = function(id) return itemNames[id], "|Hitem:" .. tostring(id) .. "|h[x]|h", 1, 1, itemMinLevels[id], nil, nil, nil, nil, nil, nil, nil, nil, itemBind[id] end,
 	GetItemCount = function(id, bank) if id == 13444 then return bank and 25 or 5 end return 0 end,
 }
 C_TooltipInfo = { GetItemByID = function(id)
@@ -166,7 +167,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Core.lua", "UI.lua", "Widgets.lua" }) do
+for _, file in ipairs({ "Data.lua", "Recipes.lua", "WhatsNew.lua", "Core.lua", "UI.lua", "Widgets.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -597,7 +598,7 @@ do
 	for _, e in ipairs(group) do if e.unit == "party1" then p1 = e end end
 	check(p1 and #p1.elixir == 1 and #p1.flask == 0, "party1 elixir detected, no flask")
 	local text = ns.GroupReportText(group)
-	check(text:find("no flask"), "report lists missing flask")
+	check(text:find("No flask"), "report lists missing flask")
 	ns.SendGroupReport(text)
 	check(chatSent[#chatSent] and chatSent[#chatSent][2] == "PARTY", "report sent to party")
 
@@ -1450,6 +1451,188 @@ do -- category filter: unticking one keeps the others
 	UI.ToggleFilterCategory("prepare", "FOOD", true)
 	check(UI.FilterMatch("prepare", "x", "FOOD") and not UI.FilterMatch("prepare", "x", "FLASK"), "shift-click shows only that category")
 	UI.filters.prepare = { text = "" }
+end
+
+do -- soulbound items and "As materials"
+	local spec = "WARRIOR_FURY"
+	itemBind[12460] = 1 -- Juju Might: bind on pickup
+	itemBind[8410] = 1 -- R.O.I.D.S.
+	ns.SetSpecFields(spec, "12460", { on = true })
+	ns.SetSpecFields(spec, "8410", { on = true })
+	ns.ClearSendChoices(spec)
+	local cands = ns.SendCandidates(spec)
+	local function cand(key) for _, c in ipairs(cands) do if c.key == key then return c end end end
+	local juju, roids, flask = cand("12460"), cand("8410"), cand("13510")
+	check(juju and juju.soulbound and not juju.sendable and not juju.checked, "soulbound Juju is never sent")
+	check(roids and roids.soulbound and roids.asMats and roids.sendable, "soulbound quest reward sent as its materials")
+	local entries = ns.ExpandEntries(cands)
+	local names = {}
+	for _, e in ipairs(entries) do names[e.name] = e.qty end
+	check(not names["Juju Might"] and not names["R.O.I.D.S."], "soulbound items not in the shopping list")
+	check(names["Snickerfang Jowl"] and names["Snickerfang Jowl"] % 3 == 0, "quest materials added: Snickerfang Jowl x" .. tostring(names["Snickerfang Jowl"]))
+	-- a flask as materials
+	if flask then
+		flask.checked, flask.qty, flask.asMats = true, 2, true
+		local e2 = {}
+		for _, e in ipairs(ns.ExpandEntries({ flask })) do e2[e.name] = e.qty end
+		check(e2["Gromsblood"] == 60 and e2["Black Lotus"] == 2 and not e2["Flask of the Titans"], "2 Flasks of the Titans = 60 Gromsblood, 20 Stonescale Oil, 2 Black Lotus")
+	end
+	-- materials shared by two items add up
+	local a = { checked = true, qty = 1, asMats = true, recipe = ns.RECIPES[13452], sendable = true }
+	local b = { checked = true, qty = 1, asMats = true, recipe = ns.RECIPES[13453], sendable = true }
+	local sum = {}
+	for _, e in ipairs(ns.ExpandEntries({ a, b })) do sum[e.name] = e.qty end
+	check(sum["Plaguebloom"] == 4 and sum["Crystal Vial"] == 2, "shared materials add up")
+	-- tooltip detection
+	check(ns.ParseSoulbound({ "Juju Might", "Binds when picked up" }) and not ns.ParseSoulbound({ "Flask", "Use: blah" }), "soulbound read from tooltip")
+	-- shopping export leaves soulbound items out
+	local text = ns.ExportText(spec, true)
+	check(not text:find("Juju Might") and not text:find("R.O.I.D.S."), "shopping export without soulbound items")
+	itemBind[12460], itemBind[8410] = nil, nil
+	ns.ClearSendChoices(spec)
+end
+
+do -- group report: one line per buff type, every line under 255
+	local list = {}
+	for i = 1, 40 do
+		list[i] = { name = "Playername" .. i, flask = {}, elixir = (i % 2 == 0) and { 1 } or {}, food = { 1 } }
+	end
+	list[41] = { name = "Faraway", far = true, flask = {}, elixir = {}, food = {} }
+	local lines = ns.GroupReportLines(list)
+	local ok, flaskLines = true, 0
+	for _, l in ipairs(lines) do
+		ok = ok and #l <= 255
+		if l:find("^No flask") then flaskLines = flaskLines + 1 end
+	end
+	check(ok and #lines >= 4, "40-player report fits chat (" .. #lines .. " lines)")
+	check(lines[1]:find("40 players") and lines[1]:find("1 out of range"), "header counts players and who wasn't checked")
+	check(flaskLines >= 2 and lines[3]:find("^No flask %(cont%.%)") or lines[2]:find("^No flask %(40%)"), "long lists wrap with the type repeated")
+	check(not ns.GroupReportText(list):find("No food"), "types nobody is missing are left out")
+	local all = ns.GroupReportLines({ { name = "A", flask = { 1 }, elixir = { 1 }, food = { 1 } } })
+	check(#all == 1 and all[1]:find("all 1 players"), "all set: one line")
+end
+
+do -- "All consumables" view
+	local spec = "MAGE_FIRE"
+	local state = ns.GetSpecState(spec)
+	local listed = 0
+	for _ in pairs(state.items) do listed = listed + 1 end
+	local all = ns.BuildPlan(spec, { all = true })
+	local extra
+	for _, d in ipairs(all) do if d.notListed then extra = d break end end
+	check(#all > listed and extra and extra.on == false, "all view adds unlisted items, unticked")
+	check(#ns.BuildPlan(spec) <= listed, "normal plan unchanged")
+	ns.db.prepView = "ALL"
+	local ok, err = pcall(ns.UI.Refresh)
+	check(ok and ns.UI.PrepAll(), "Prepare in all view: " .. tostring(err))
+	ns.SetSpecFields(spec, extra.key, { on = true })
+	check(state.items[extra.key] and state.items[extra.key].on, "ticking adds it to the list")
+	ns.RemoveItemFromSpec(spec, extra.key)
+	ns.db.prepView = nil
+end
+
+do -- drag and drop
+	local spec = "WARRIOR_FURY"
+	local state = ns.GetSpecState(spec)
+	local keys = {}
+	for k in pairs(state.items) do keys[#keys + 1] = k end
+	table.sort(keys, function(a, b) return state.items[a].pos < state.items[b].pos end)
+	local moving, target = keys[#keys], keys[1]
+	local oldCat = ns.GetDef(moving).cat
+	local targetCat = ns.GetDef(target).cat
+	check(ns.MoveItemTo(spec, moving, targetCat, target), "move item")
+	check(ns.GetDef(moving).cat == targetCat, "category changed to the drop target's")
+	check(state.items[moving].pos < state.items[target].pos, "placed above the target item")
+	local whole = true
+	for _, e in pairs(state.items) do whole = whole and e.pos == math.floor(e.pos) end
+	check(whole, "positions renumbered")
+	check(not ns.MoveItemTo(spec, "nope", "OTHER"), "unknown item refused")
+	-- drag UI: only in edit mode
+	local UI = ns.UI
+	local row = { def = ns.GetEffective(spec, moving) }
+	UI.editMode = nil
+	UI.StartItemDrag(row)
+	check(not (_G.ConsumePrepDrag and _G.ConsumePrepDrag:IsShown()), "no drag outside edit mode")
+	UI.editMode = true
+	UI.StartItemDrag(row)
+	check(_G.ConsumePrepDrag and _G.ConsumePrepDrag:IsShown(), "drag ghost shown in edit mode")
+	local ok, err = pcall(UI.StopItemDrag)
+	check(ok and not _G.ConsumePrepDrag:IsShown(), "drop ends the drag: " .. tostring(err))
+	UI.editMode = nil
+	ns.SetDefFields(moving, { cat = oldCat })
+end
+
+do -- setup CSV export / import round trip
+	check(table.concat(ns.ParseCSVLine('a,"b, c","say ""hi""",,5'), "|") == 'a|b, c|say "hi"||5', "CSV line parsing with quotes")
+	local spec = "WARRIOR_FURY"
+	ns.SetSpecFields(spec, "13510", { on = true, fixed = 3, mode = "fixed" })
+	local raid
+	for _, r in ipairs(ns.RAIDS) do if ns.GetEffective(spec, "13510", r.key, true).on then raid = r.key break end end
+	check(raid ~= nil, "a raid uses the flask")
+	ns.SetRaidFields(spec, raid, "13510", { on = false })
+	local cat = ns.AddCategory("My, \"special\" stuff")
+	local before = ns.GetSpecState(spec)
+	local someKey
+	for k in pairs(before.items) do if k ~= "13510" then someKey = k break end end
+	ns.MoveItemTo(spec, someKey, cat.key)
+	local csv = ns.ExportCSV(spec)
+	check(ns.IsSetupCSV(csv) and csv:find('"My, ""special"" stuff"', 1, true), "export quotes awkward names")
+	local count = 0
+	for _ in pairs(before.items) do count = count + 1 end
+	-- import into another spec with replace
+	local other = "MAGE_FIRE"
+	local stats = ns.ImportText(other, csv, true)
+	local st = ns.GetSpecState(other)
+	local n = 0
+	for _ in pairs(st.items) do n = n + 1 end
+	check(n == count and stats.added == count, "all items imported (" .. n .. "/" .. count .. ")")
+	check(st.items["13510"].fixed == 3 and st.items["13510"].mode == "fixed", "amounts imported")
+	check(ns.GetRaidOverrides(other, raid)["13510"] and ns.GetRaidOverrides(other, raid)["13510"].on == false, "raid change imported")
+	check(ns.GetDef(someKey).cat == cat.key and stats.overrides >= 1, "category kept")
+	-- order kept
+	local function order(specKey)
+		local s2 = ns.GetSpecState(specKey)
+		local ks = {}
+		for k in pairs(s2.items) do ks[#ks + 1] = k end
+		table.sort(ks, function(a, b) return s2.items[a].pos < s2.items[b].pos end)
+		return ks
+	end
+	local reexport = ns.ExportCSV(other):gsub("^[^\n]*", "")
+	check(reexport == csv:gsub("^[^\n]*", ""), "export of the import matches the original")
+	-- foreign file: custom item by name
+	local s3 = ns.ImportText(other, "list,category,item_id,item,use\nGeneral,Brand New Cat,,Totally Made Up Thing,1\nNowhere,Flasks,13510,,0", false)
+	check(s3.added == 1 and s3.unresolved == 1 and s3.categories == 1 and s3.skipped == 1, "custom rows, new category, unknown list skipped")
+	ns.ResetSpec(other)
+	ns.SetRaidFields(spec, raid, "13510", { on = true })
+end
+
+do -- what's new
+	check(ns.VersionKey("v0.4.0-beta") == "0.4.0" and ns.VersionKey("0.4.0") == "0.4.0" and ns.VersionKey("@project-version@") == nil, "version keys")
+	local real = ns.AddonVersion
+	ns.AddonVersion = function() return "@project-version@" end
+	check(not ns.ShouldShowWhatsNew(), "dev copy: no popup")
+	ns.AddonVersion = function() return "v0.4.0" end
+	local setup = ns.db.setupDone
+	ns.db.whatsNewSeen, ns.db.setupDone = nil, nil
+	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.0", "new player: no popup, marked seen")
+	ns.db.whatsNewSeen, ns.db.setupDone = "0.3.1", true
+	local show, key = ns.ShouldShowWhatsNew()
+	check(show and key == "0.4.0", "updated player: popup")
+	ns.UI.CheckWhatsNew()
+	local wn = _G.ConsumePrepWhatsNew
+	check(wn and wn:IsShown() and wn.title:GetText():find("0.4.0"), "popup shown with the version")
+	check(wn.body:GetText():find("As mats"), "notes listed")
+	wn.ok:Click()
+	local onHide = wn:GetScript("OnHide"); onHide(wn)
+	check(ns.db.whatsNewSeen == "0.4.0" and not ns.ShouldShowWhatsNew(), "seen once")
+	ns.AddonVersion = function() return "v9.9.9" end
+	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "9.9.9", "version without notes: silent")
+	SlashCmdList.CONSUMEPREP("news")
+	check(wn:IsShown(), "/cprep news opens it")
+	ns.AddonVersion, ns.db.setupDone = real, setup
+	for _, e in ipairs(ns.WHATS_NEW) do
+		for _, it in ipairs(e.items) do check(type(it[1]) == "string" and #it[2] > 20, "note " .. it[1]) end
+	end
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

@@ -169,10 +169,19 @@ The button at the top left picks **which list you're editing**: *General (everyt
 The Readiness tab, the Check tab, the buff tracker and each raid's Send to Auctionator all use the
 raid's own list.
 
+### All consumables I can use
+
+The list menu (top left of Prepare) has **All consumables I can use**: every built-in consumable that
+fits your level and professions, including the ones that aren't on your list yet (marked *not on
+your list*). Tick one to add it to your General list.
+
 ### The list
 
 Items are grouped by category. Click a category header to fold it; **Collapse all / Expand all**
 next to the column titles folds them all.
+
+**Drag and drop:** with **Edit** on, drag an item onto a category header to move it into that
+category, or onto another item to place it just above that one.
 
 | Column | Meaning |
 |---|---|
@@ -381,6 +390,19 @@ After sending, Auctionator's *Shopping* tab has the list ready to search, with t
 - **Send** creates the Auctionator list with an exact-name search and quantity for each ticked item,
   replacing any earlier list with the same name.
 
+**As materials.** Tick **As mats** to shop for what an item is made from instead of the item
+itself. For example, 2 Flasks of the Titans become 60 Gromsblood, 20 Stonescale Oil and 2 Black
+Lotus. Hover the box to see the materials. Materials used by several items are added up, and what
+you already own is subtracted. Recipes are built in for the common raid consumables. When you open
+your own profession window, ConsumePrep reads its recipes too, so items you craft get the exact
+materials.
+
+**Soulbound items** (Bind on Pickup, such as Juju or the Blasted Lands buffs) can't be bought, so
+they're never sent; they show *(soulbound)* and can't be ticked. They still count everywhere else:
+plans, Readiness, Check and the tracker. For quest rewards, **As mats** is ticked by default and
+sends the quest's hand-in items instead (e.g. R.O.I.D.S. → Snickerfang Jowl, Blasted Boar Lung,
+Scorpok Pincer).
+
 The list is named after the raid, e.g. *ConsumePrep - Onyxia's Lair*. Change the base name in
 Settings; put `%s` in it (e.g. `Prep %s`) to get one list per spec, such as *Prep Warrior - Fury*.
 In Auctionator, open the **Shopping** tab and select the list. Quantities appear next to each
@@ -463,8 +485,9 @@ buffs).
 
 **Raid**: everyone in your group or raid: whether they have a **flask**, how many **elixirs**,
 whether they're **Well Fed**, and other buffs. Hover a player for each buff and its time left.
-**Report to group** posts who has no flask or food to raid or party chat, split over several lines
-if it's long. Inside instances the game may not let addons post to chat; then the report is put in
+**Report to group** posts a short report to raid or party chat: one line per missing buff type,
+e.g. *No flask (4): Ann, Bob, …*, plus *No elixir* and *No food buff*. Long name lists continue on
+another line, so nothing is cut off by chat's 255-character limit. Nobody is whispered. Inside instances the game may not let addons post to chat; then the report is put in
 your chat box and you just press **Enter**. Players who are offline or too far away can't be checked.
 
 The game hides buffs during combat, so the Check tab and the tracker only update out of combat,
@@ -550,8 +573,29 @@ Gift of Arthas
 - **Replace current list** clears the spec's list first; otherwise imported items are merged in.
 
 **Export plan** writes your ticked items with their amounts. **Export shopping list** writes only
-what you still have to buy. Both use the same format, so you can paste them back in or share them
-with your guild.
+what you'd send to Auctionator (no soulbound items; materials where you ticked *As mats*). Both use
+the same format, so you can paste them back in.
+
+### Sharing a setup (CSV)
+
+**Export setup (CSV)** writes the spec's **whole setup**: categories, order, ticks, amounts and the
+changes for each raid or activity. Send it to a guildmate; they paste it into the same box and
+click **Import into spec**. The format is detected automatically. Tick *Replace current list* to
+get an exact copy, or leave it unticked to merge.
+
+```
+ConsumePrep setup,Warrior - Fury
+list,category,item_id,item,use,mode,dur,fixed,perBoss,trash,rate,mult,charges,persist
+General,Flasks,13510,Flask of the Titans,1,,,,,,,,,
+General,Elixirs,9206,Elixir of Giants,0,,,,,,,,,
+General,My stuff,12451,Juju Power,1,fixed,,5,,,,,,
+Onyxia's Lair,Flasks,13510,Flask of the Titans,0,,,,,,,,,
+```
+
+- One row per item. `General` rows are your main list, in order. Rows named after a raid or activity
+  only hold what's different there; empty cells mean "same as General".
+- `use` is 1 (ticked) or 0. Empty cells elsewhere use the item's default.
+- It opens in any spreadsheet app, so you can edit a setup there and paste it back.
 
 ---
 
@@ -624,6 +668,7 @@ The bottom of the page shows which optional addons were found and your professio
 | `/cprep tracker` | Show / hide the buff tracker |
 | `/cprep setup` | Reopen the "what do you play?" setup |
 | `/cprep tutorial` | Start the guided tutorial |
+| `/cprep news` | Show what's new in this version |
 | `/cprep minimap` | Show / hide the minimap button |
 | `/cprep reset` | Reset the current spec's list to defaults |
 | `/cprep debug` | Print what the buff check sees (for bug reports) |
