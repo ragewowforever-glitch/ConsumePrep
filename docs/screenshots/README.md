@@ -21,8 +21,7 @@ players' names or guild tags are left out.
 To retake: `settings.png` and `editor.png` (from before the setup / tutorial / leveling options),
 `prepare.png` with the search box (the current one predates it).
 
-CurseForge: the repo is private, so the description can't link these images. Upload them in the
-project's **Images** section instead (`prepare.png`, `raid-ready.png`, `quick-check.png`,
-`auctionator-list.png` make a good set).
+CurseForge: `docs/curseforge.md` shows four of these straight from GitHub (raw URLs). Uploading
+them to the project's **Images** gallery as well makes them appear in the gallery tab.
 
 Still open: an overview video.

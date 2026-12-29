@@ -10,6 +10,8 @@ list**, with quantities, ready to buy.
 Built for **WoW Forever**: Forever item IDs and stacking rules, and the raids **Barrow Deeps**,
 **Hyjal Summit** and **Onyxia's Lair**.
 
+![The Prepare tab](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/prepare.png)
+
 ---
 
 ## Why raiders use it
@@ -27,15 +29,21 @@ elixirs and food you re-apply after a wipe, potions per pull, oil charges, stone
 needed), and your alts through Syndicator / Baganator. Each raid shows *Raid ready*, *62% ready*
 or *Nothing yet*, item by item.
 
+![Readiness for Barrow Deeps](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/raid-ready.png)
+
 **4. Buy everything in one click.** *Send to Auctionator* turns what you're missing into a
 shopping list with quantities. Untick what you'll farm yourself, or buy extra for next week.
 With Auctionator's price scans you also see **what the night will cost**: *about 140g to use,
 35g to buy*.
 
+![The shopping list in Auctionator](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/auctionator-list.png)
+
 **5. Never pull without your buffs.** A small, draggable **buff tracker** shows *Flask 1/1,
 Elixirs 1/2, Food 0/1* at a glance. Click it for a quick check with **Use** buttons for whatever
 is missing from your bags. The **Check** tab does the same in full, and its Raid view checks
 flasks, elixirs and food for your whole group.
+
+![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/quick-check.png)
 
 **6. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
 a warning icon tells you which ones clash and why. Potions that share a cooldown are marked too,
@@ -85,4 +93,5 @@ can be exported as text.
 
 Default amounts and the Hyjal / Barrow Deeps resistance picks are starting points while the
 community learns the fights; every one can be changed. Feedback and bug reports are very
-welcome in the comments.
+welcome in the comments, or as issues on
+[GitHub](https://github.com/ragewowforever-glitch/ConsumePrep).
