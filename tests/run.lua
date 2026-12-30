@@ -1928,5 +1928,29 @@ do -- class reagents
 	check(state.items["5140"] and state.items["5140"].on and state.items["5530"], "migration adds rogue reagents")
 end
 
+do -- what's new: grouped by version, version picker
+	local UI = ns.UI
+	ns.db.whatsNewSeen = "0.4.2"
+	UI.ShowWhatsNew("0.6.0")
+	local wn = _G.ConsumePrepWhatsNew
+	local body = wn.body:GetText()
+	check(body:find("Version 0.6.0") and body:find("Version 0.5.0") and not body:find("Version 0.4.2") and body:find("Class reagents"), "two unseen versions, each with a header")
+	check(body:find("Version 0.6.0") < body:find("Version 0.5.0"), "newest first")
+	check(wn.sub:GetText():find("2 versions"), "says how many versions")
+	ns.db.whatsNewSeen = "0.5.0"
+	UI.ShowWhatsNew("0.6.0")
+	body = wn.body:GetText()
+	check(not body:find("Version 0.") and body:find("Class reagents") and not body:find("Shop from the Auction House"), "one unseen version: just its notes")
+	UI.ShowWhatsNew("0.6.0", "0.4.1")
+	check(wn.body:GetText():find("Report a bug") and not wn.body:GetText():find("Class reagents"), "pick one version")
+	UI.ShowWhatsNew("0.6.0", "all")
+	body = wn.body:GetText()
+	check(body:find("Version 0.3.0") and body:find("Version 0.6.0"), "every version")
+	ns.db.whatsNewSeen = "0.6.0"
+	UI.ShowWhatsNew("0.6.0")
+	check(wn.view == "all", "nothing unseen: shows the history")
+	wn:Hide()
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)

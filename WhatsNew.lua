@@ -5,15 +5,19 @@ local _, ns = ...
 ns.WHATS_NEW = {
 	{
 		version = "0.6.0",
+		date = "30 Dec 2026",
 		items = {
 			{ "Class reagents",
 				"A new |cffffd100Class Reagents|r category: Ankh and totems, candles, Arcane Powder, Light Feathers, Symbol of Kings, Rebirth seeds, Flash Powder and more, for your class and level." },
 			{ "Plan at the Auction House",
 				"The ConsumePrep tab at the Auction House now has the raid's |cffffd100length|r and |cffffd100deaths|r, and |cffffd100- / +|r to buy more or less of each item." },
+			{ "Release notes by version",
+				"This window shows only what you haven't seen yet, one version at a time. Use |cffffd100Versions|r at the top right to read any version or the whole history." },
 		},
 	},
 	{
 		version = "0.5.0",
+		date = "30 Dec 2026",
 		items = {
 			{ "Shop from the Auction House",
 				"The Auction House has a |cffffd100ConsumePrep|r tab: what you're missing for your raid, with prices and a Buy button that fills in the amount." },
@@ -29,6 +33,7 @@ ns.WHATS_NEW = {
 	},
 	{
 		version = "0.4.2",
+		date = "30 Dec 2026",
 		items = {
 			{ "Bigger text that fits",
 				"Settings > Look & feel > |cffffd100Size|r now scales the whole window, 70 % to 200 %. Text, rows and buttons grow together, so nothing spills over any more." },
@@ -40,6 +45,7 @@ ns.WHATS_NEW = {
 	},
 	{
 		version = "0.4.1",
+		date = "29 Dec 2026",
 		items = {
 			{ "Report a bug or suggest a feature",
 				"Settings > Help & feedback, or |cff66bbff/cprep bug|r and |cff66bbff/cprep idea|r, gives you a link to a short form with your version and spec already filled in." },
@@ -47,6 +53,7 @@ ns.WHATS_NEW = {
 	},
 	{
 		version = "0.4.0",
+		date = "29 Dec 2026",
 		items = {
 			{ "Buy the herbs, not the flask",
 				"In the Send to Auctionator window, tick |cffffd100As mats|r next to an item to shop for what it's made from instead: 2 Flasks of the Titans become 60 Gromsblood, 20 Stonescale Oil and 2 Black Lotus. Materials shared by several items are added up, minus what you already have." },
@@ -66,6 +73,7 @@ ns.WHATS_NEW = {
 	},
 	{
 		version = "0.3.0",
+		date = "29 Dec 2026",
 		items = {
 			{ "Readiness for more than raids", "Open world, Dungeons and PvP next to the raids, and you choose which ones you prepare for." },
 			{ "Leveling", "Potions, elixirs and stones that always match your level, with a note when you level into better ones." },
@@ -109,17 +117,19 @@ end
 
 -- All notes newer than `seen` up to `current`, newest first, as one entry.
 function ns.WhatsNewSince(seen, current)
-	local items = {}
+	-- groups: one per version (newest first); items: all of them in that order
+	local items, groups = {}, {}
 	for _, e in ipairs(ns.WHATS_NEW) do
 		local newer = not seen or ns.VersionLess(seen, e.version)
 		local notAhead = not current or not ns.VersionLess(current, e.version)
 		if newer and notAhead then
+			groups[#groups + 1] = e
 			for _, it in ipairs(e.items) do
 				items[#items + 1] = it
 			end
 		end
 	end
-	return { version = current or (ns.WHATS_NEW[1] and ns.WHATS_NEW[1].version), items = items }
+	return { version = current or (ns.WHATS_NEW[1] and ns.WHATS_NEW[1].version), items = items, groups = groups }
 end
 
 function ns.WhatsNewFor(versionKey)

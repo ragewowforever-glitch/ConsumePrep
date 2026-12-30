@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.6.0
 
 ### New
 - **Class reagents**: Ankh, totems, candles, Arcane Powder, feathers, Symbol of Kings, Rebirth
   seeds, Flash Powder and more in a new *Class Reagents* category, for your class and level.
 - **Auction House tab**: set the raid's length and expected deaths right there, and change how
   many to buy with − / +.
+- **What's new, by version**: after an update you see only the versions you haven't seen, each
+  under its own heading. The *Versions* menu shows any single version or the whole history.
 
 ## v0.5.0
 

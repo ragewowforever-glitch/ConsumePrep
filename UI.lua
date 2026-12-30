@@ -1195,12 +1195,37 @@ end
 -- What's new: shown once after an update, reopened from Settings or /cprep news
 -------------------------------------------------------------------------------------------
 local WN
-function UI.ShowWhatsNew(versionKey)
+-- view: "new" (what you haven't seen, the default), a version key, or "all".
+local function whatsNewGroups(view, versionKey)
+	if view == "all" then
+		local list = {}
+		for _, e in ipairs(ns.WHATS_NEW) do
+			if not ns.VersionLess(versionKey, e.version) then
+				list[#list + 1] = e
+			end
+		end
+		return list, "Every version"
+	elseif view ~= "new" then
+		local e = ns.WhatsNewFor(view)
+		return { e }, "Version " .. view
+	end
+	local since = ns.WhatsNewSince(ns.db.whatsNewSeen or "0.3.1", versionKey)
+	if #since.groups == 1 then
+		return since.groups, "New since your last update"
+	elseif #since.groups > 1 then
+		return since.groups, string.format("New since your last update (%d versions)", #since.groups)
+	end
+	return nil
+end
+
+function UI.ShowWhatsNew(versionKey, view)
 	versionKey = versionKey or ns.VersionKey(ns.AddonVersion()) or ns.WHATS_NEW[1].version
-	-- everything new since the version you last saw, newest first
-	local entry = ns.WhatsNewSince(ns.db.whatsNewSeen or "0.3.1", versionKey)
-	if not entry or #entry.items == 0 then
-		entry = ns.WhatsNewFor(versionKey) or ns.WHATS_NEW[1]
+	view = view or "new"
+	local groups, label = whatsNewGroups(view, versionKey)
+	if not groups or #groups == 0 then
+		-- nothing unseen (e.g. opened by hand): show the whole history
+		view = "all"
+		groups, label = whatsNewGroups(view, versionKey)
 	end
 	if not WN then
 		WN = Panel(UIParent, "ConsumePrepWhatsNew")
@@ -1221,8 +1246,33 @@ function UI.ShowWhatsNew(versionKey)
 		WN.logo:SetTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
 		WN.title = Text(WN, "GameFontNormalLarge", "")
 		WN.title:SetPoint("TOPLEFT", WN.logo, "TOPRIGHT", 10, -2)
-		WN.sub = Text(WN, "GameFontDisableSmall", "Here's what you can do now.")
+		WN.sub = Text(WN, "GameFontDisableSmall", "")
 		WN.sub:SetPoint("TOPLEFT", WN.title, "BOTTOMLEFT", 0, -3)
+		WN.pick = Button(WN, "Versions", 120, 20)
+		WN.pick:SetPoint("TOPRIGHT", -14, -16)
+		WN.pick:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				local key = WN.shownFor
+				if whatsNewGroups("new", key) then
+					root:CreateRadio("New for you", function() return WN.view == "new" end, function()
+						UI.ShowWhatsNew(key, "new")
+					end)
+				end
+				root:CreateRadio("Every version", function() return WN.view == "all" end, function()
+					UI.ShowWhatsNew(key, "all")
+				end)
+				root:CreateDivider()
+				for _, e in ipairs(ns.WHATS_NEW) do
+					if not ns.VersionLess(key, e.version) then
+						root:CreateRadio("Version " .. e.version .. (e.date and ("  |cff888888" .. e.date .. "|r") or ""), function()
+							return WN.view == e.version
+						end, function()
+							UI.ShowWhatsNew(key, e.version)
+						end)
+					end
+				end
+			end)
+		end)
 		local sf = CreateFrame("ScrollFrame", nil, WN)
 		sf:SetPoint("TOPLEFT", 16, -56)
 		sf:SetPoint("BOTTOMRIGHT", -16, 46)
@@ -1261,10 +1311,18 @@ function UI.ShowWhatsNew(versionKey)
 		end)
 	end
 	WN.versionKey = ns.VersionKey(ns.AddonVersion()) or nil
-	WN.title:SetText("What's new in ConsumePrep " .. entry.version)
+	WN.shownFor, WN.view = versionKey, view
+	WN.title:SetText("What's new in ConsumePrep " .. versionKey)
+	WN.sub:SetText(label)
 	local parts = {}
-	for _, it in ipairs(entry.items) do
-		parts[#parts + 1] = "|cffffd100" .. it[1] .. "|r\n" .. it[2]
+	for _, e in ipairs(groups) do
+		-- a version header when there's more than one
+		if #groups > 1 then
+			parts[#parts + 1] = "|cff66bbffVersion " .. e.version .. "|r" .. (e.date and ("  |cff888888" .. e.date .. "|r") or "")
+		end
+		for _, it in ipairs(e.items) do
+			parts[#parts + 1] = "|cffffd100" .. it[1] .. "|r\n" .. it[2]
+		end
 	end
 	WN.body:SetText(table.concat(parts, "\n\n"))
 	WN.child:SetHeight((WN.body:GetStringHeight() or 300) + 10)

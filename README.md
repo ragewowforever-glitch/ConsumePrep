@@ -725,7 +725,7 @@ The bottom of the page shows which optional addons were found and your professio
 | `/cprep tracker` | Show / hide the buff tracker |
 | `/cprep setup` | Reopen the "what do you play?" setup |
 | `/cprep tutorial` | Start the guided tutorial |
-| `/cprep news` | Show what's new in this version |
+| `/cprep news` | Show what's new: what you haven't seen yet, or the whole history (*Versions* menu) |
 | `/cprep bug` | Report a bug (link to a GitHub form) |
 | `/cprep idea` | Suggest a feature |
 | `/cprep minimap` | Show / hide the minimap button |
