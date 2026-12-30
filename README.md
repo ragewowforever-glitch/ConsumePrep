@@ -740,8 +740,8 @@ The bottom of the page shows which optional addons were found and your professio
 
 ## Bugs and ideas
 
-Found a problem or have an idea? In game, use **Settings → Report a bug / Suggest a feature**, or
-type `/cprep bug` or `/cprep idea`. ConsumePrep shows a link to copy (WoW can't open a browser);
+Found a problem or have an idea? In game, click the **bug icon** next to the cogwheel (top right),
+use **Settings → Help & feedback**, or type `/cprep bug` or `/cprep idea`. ConsumePrep shows a link to copy (WoW can't open a browser);
 it opens a short GitHub form with your version, spec and related addons already filled in. No
 character or realm names are included.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.2
+
+### New
+- **Bug icon** next to the cogwheel: report a bug or suggest a feature in two clicks
+  (still in Settings > Help & feedback and `/cprep bug`).
+
 ## v0.6.1
 
 ### Fixed

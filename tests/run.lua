@@ -1978,5 +1978,21 @@ do -- raid view: no stray raid filter labels; Reset to General only in edit mode
 	end
 end
 
+do -- feedback button next to the cogwheel
+	local F = ns.UI.frame or _G.ConsumePrepFrame
+	local ok, err = pcall(function()
+		local opened
+		local real = ns.UI.OpenFeedback
+		ns.UI.OpenFeedback = function(kind) opened = kind end
+		ns.UI.OpenFeedback("bug")
+		ns.UI.OpenFeedback = real
+		assert(opened == "bug")
+	end)
+	check(ok, "feedback entry: " .. tostring(err))
+	ok, err = pcall(ns.UI.OpenFeedback, "bug")
+	check(ok and _G.ConsumePrepLink:IsShown(), "Report a bug opens the link window: " .. tostring(err))
+	_G.ConsumePrepLink:Hide()
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)

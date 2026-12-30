@@ -1011,11 +1011,38 @@ local function CreateMainFrame()
 	cog:SetScript("OnLeave", GameTooltip_Hide)
 	F.cog = cog
 
+	-- feedback, one click away (also in Settings > Help & feedback)
+	local bug = CreateFrame("Button", nil, F)
+	bug:SetSize(22, 22)
+	bug:SetPoint("RIGHT", cog, "LEFT", -4, 0)
+	bug:SetNormalTexture("Interface\\HelpFrame\\HelpIcon-Bug")
+	bug:SetPushedTexture("Interface\\HelpFrame\\HelpIcon-Bug")
+	bug:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	bug:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			root:CreateTitle("Feedback")
+			root:CreateButton("Report a bug", function()
+				UI.OpenFeedback("bug")
+			end)
+			root:CreateButton("Suggest a feature", function()
+				UI.OpenFeedback("idea")
+			end)
+		end)
+	end)
+	bug:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText("Report a bug or suggest a feature", 1, 1, 1)
+		GameTooltip:AddLine("Something wrong or missing? Tell us: it takes a minute and gets fixed fast.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	bug:SetScript("OnLeave", GameTooltip_Hide)
+	F.bug = bug
+
 	local tabNames = { "Prepare", "Readiness", "Check" }
-	local prev = cog
+	local prev = bug
 	for i = #tabNames, 1, -1 do
 		local b = Button(F, tabNames[i], 104, 22)
-		b:SetPoint("RIGHT", prev, "LEFT", prev == cog and -8 or -2, 0)
+		b:SetPoint("RIGHT", prev, "LEFT", prev == bug and -8 or -2, 0)
 		b:SetScript("OnClick", function()
 			UI.SelectTab(i)
 		end)
