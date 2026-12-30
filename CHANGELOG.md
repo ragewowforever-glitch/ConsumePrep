@@ -29,7 +29,7 @@
   (Great instead of Mighty Rage Potion), and the fold-out under an item marks the cheapest.
 
 ### Changed
-- **The item database ships with ConsumePrep**: 745 WoW Forever consumables from a full scan,
+- **The item database ships with ConsumePrep**: 781 WoW Forever consumables from a full scan (leveling buff food included),
   so Add item finds them without scanning first. Plain food and drink with no buff, permanent
   enchants, armor kits, scopes, fishing gear, writs, marks of honor, crates, keys, engraving
   runes, pets, toys and leveling potions are left out, also from what the addon learns as you
