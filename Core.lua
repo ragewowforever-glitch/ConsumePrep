@@ -107,6 +107,19 @@ local function initProfile(p)
 			table.insert(p.categories, at, { key = "CAMP", name = "Camp" })
 		end
 	end
+	if not p.reagentCategory then
+		p.reagentCategory = true
+		local has, at = false, #p.categories + 1
+		for i, c in ipairs(p.categories) do
+			has = has or c.key == "REAGENT"
+			if c.key == "AMMO" or (c.key == "CAMP" and at > i) or (c.key == "OTHER" and at > i) then
+				at = math.min(at, i)
+			end
+		end
+		if not has then
+			table.insert(p.categories, at, { key = "REAGENT", name = "Class Reagents" })
+		end
+	end
 	local hasOther = false
 	for _, c in ipairs(p.categories) do
 		hasOther = hasOther or c.key == "OTHER"
@@ -237,6 +250,17 @@ local MIGRATIONS = {
 		end
 	end,
 	greaterStrengthTanks = addNewDefault("9206"),
+	-- class reagents arrive on existing lists the way a new list gets them
+	classReagents = function(state, specKey)
+		local spec = specKey and ns.SPECS[specKey]
+		for _, e in ipairs(spec and ns.CLASS_REAGENT_DEFAULTS[spec.class] or {}) do
+			if ns.ITEMS[e.key] and not state.items[e.key] then
+				state.nextPos = state.nextPos or 1
+				state.items[e.key] = { on = e.on, pos = state.nextPos }
+				state.nextPos = state.nextPos + 1
+			end
+		end
+	end,
 	perBoss = function(state)
 		for key, entry in pairs(state.items) do
 			rateToPerBoss(entry, key)
@@ -645,13 +669,15 @@ function ns.GetDef(key)
 		local rung = ns.LadderRung(base.ladder)
 		def.ladderName = base.name
 		if rung then
-			def.id, def.name, def.minLevel = rung[1], rung[3], ns.ItemMinLevel(rung[1], rung[2])
+			def.id, def.name = rung[1], rung[3]
+			def.minLevel = base.ladder.spellLevels and rung[2] or ns.ItemMinLevel(rung[1], rung[2])
 			local same = ns.ITEMS[tostring(rung[1])]
 			if same and same.stack then
 				def.stack, def.alsoStack = same.stack, same.alsoStack
 			end
 		else
-			def.minLevel = ns.ItemMinLevel(base.ladder.rungs[1][1], base.ladder.rungs[1][2])
+			local first = base.ladder.rungs[1]
+			def.minLevel = base.ladder.spellLevels and first[2] or ns.ItemMinLevel(first[1], first[2])
 		end
 	end
 	if not def.id then
@@ -1491,7 +1517,8 @@ function ns.LadderRung(ladder, level)
 	level = level or ns.PlayerLevel()
 	local best
 	for _, r in ipairs(ladder.rungs) do
-		if (ns.ItemMinLevel(r[1], r[2]) or 1) <= level then
+		local need = ladder.spellLevels and r[2] or ns.ItemMinLevel(r[1], r[2])
+		if (need or 1) <= level then
 			best = r
 		end
 	end
@@ -1505,7 +1532,7 @@ function ns.LevelHidden(def, level)
 	level = level or ns.PlayerLevel()
 	if def.ladder then
 		-- leveling rows: gone at max level, and until the first version is usable
-		return level >= ns.MAX_LEVEL or ns.LadderRung(def.ladder, level) == nil
+		return (level >= ns.MAX_LEVEL and not def.ladder.keepAtMax) or ns.LadderRung(def.ladder, level) == nil
 	end
 	local min = def.minLevel or (def.id and ns.ItemMinLevel(def.id, nil))
 	return min ~= nil and min > level
@@ -1525,7 +1552,7 @@ function ns.NewAtLevel(specKey, from, to)
 		if base and entry.on ~= false then
 			if base.ladder then
 				local a, b = ns.LadderRung(base.ladder, from), ns.LadderRung(base.ladder, to)
-				if b and b ~= a and not seen[b[1]] and to < ns.MAX_LEVEL then
+				if b and b ~= a and not seen[b[1]] and (to < ns.MAX_LEVEL or base.ladder.keepAtMax) then
 					seen[b[1]] = true
 					news[#news + 1] = { id = b[1], name = b[3], replaces = a and a[3] }
 				end
@@ -1842,6 +1869,11 @@ function ns.BuildPlan(specKey, opts)
 		end
 		if def and not state.items[key] then
 			def.on, def.notListed, def.pos = false, true, 100000
+			-- another class's reagents aren't offered
+			local class = ns.SPECS[specKey] and ns.SPECS[specKey].class
+			if def.classes and class and not def.classes[class] then
+				def = nil
+			end
 		end
 		if def and ns.ItemHidden(def) then
 			def = nil

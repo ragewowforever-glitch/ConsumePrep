@@ -252,6 +252,27 @@ ConsumePrep follows your **character level**:
 
 ---
 
+## Class reagents
+
+Spell components for your class are in their own **Class Reagents** category, ticked on a new
+list (existing lists get them too). Each shows up from the level you learn its spell, and other
+classes' reagents don't appear in *All consumables*.
+
+| Class | Reagents |
+|---|---|
+| Shaman | Ankh (Reincarnation), Earth / Fire / Water / Air Totem (kept in your bags, not used up), Fish Oil and Shiny Fish Scales (off) |
+| Priest | Prayer candle: Holy Candle, then Sacred Candle at 56; Light Feather for Levitate (off) |
+| Mage | Arcane Powder (Arcane Brilliance), Light Feather (Slow Fall); Runes of Teleportation and Portals (off) |
+| Druid | Gift of the Wild reagent (Wild Berries, then Wild Thornroot) and a Rebirth seed for your level (Maple Seed up to Ironwood Seed) |
+| Paladin | Symbol of Kings (Greater Blessings); Symbol of Divinity (off) |
+| Rogue | Flash Powder (Vanish), Blinding Powder (Blind) |
+| Warlock | Infernal Stone and Demonic Figurine (off) |
+
+Rows marked *for your level* switch to the next rank's reagent as you level, and stay at 60.
+Amounts: buffs that last an hour count per raid hour (e.g. 4 candles an hour), the rest are a
+fixed number per raid. Change them like any item. If you have Forever's *Reagent Economy*
+legacy perk you may need fewer.
+
 ## Camp
 
 WoW Forever's camping is supported without any other addon. The **Camp** category lists:
@@ -496,8 +517,11 @@ database*).
 <p align="center"><img src="docs/screenshots/auction-house-tab.png" alt="ConsumePrep tab at the Auction House" width="760"></p>
 
 - **For:** pick the raid, activity or General list. It starts on what Readiness shows.
+- **Length** and **Expected deaths** − / + (with a reset arrow) for that raid or activity, the same
+  values as on the Readiness tab. The General list uses *Settings → Planning*.
 - Every item shows `have / need`, the price (with Auctionator) and a **Buy N** button. Buy opens
   the game's own buy page for that item with the amount filled in; you confirm the price there.
+  **− / +** next to Buy changes the amount (shift-click: 5 at a time), so you can buy extra.
 - **Only what I'm missing** (on) hides what you already have enough of. Soulbound items can't be
   bought; *Send to Auctionator* can shop for their materials.
 - **Scan consumables** teaches ConsumePrep every consumable listed right now.

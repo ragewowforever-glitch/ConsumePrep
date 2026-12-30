@@ -1868,6 +1868,18 @@ do -- Auction House tab
 	ns.db.ahTabFor = "GENERAL"
 	ok, err = pcall(UI.RefreshAHTab)
 	check(ok, "AH tab general list: " .. tostring(err))
+	ns.db.ahTabFor = "BD"
+	UI.AHTabState.panel:Show()
+	ns.db.settings.raidHours.BD = 3.5
+	ns.db.settings.raidDeaths.BD = 2
+	ok, err = pcall(UI.RefreshAHTab)
+	local P = UI.AHTabState.panel
+	check(ok and P.plan:IsShown() and P.hours:GetText() == "3.5 h" and P.deaths:GetText() == "2 deaths" and P.reset:IsShown(), "AH tab: raid length and deaths: " .. tostring(err))
+	UI.ResetRaidLength("BD")
+	check(P.hours:GetText() == "2.0 h" and not P.reset:IsShown(), "AH tab: reset length")
+	ns.db.ahTabFor = "GENERAL"
+	UI.RefreshAHTab()
+	check(not P.plan:IsShown() and P.planNote:IsShown(), "AH tab: General list uses Settings")
 	ns.db.ahTabFor = nil
 	check(UI.AHBuy(13442, "Mighty Rage Potion", 5) and selected and selected.itemKey.itemID == 13442, "Buy opens the game's buy page")
 	check(not UI.AHTabState.panel:IsShown(), "Buy hides the panel")
@@ -1877,6 +1889,43 @@ do -- Auction House tab
 	ns.db.settings.ahTab = nil
 	C_AuctionHouse = realAH
 	_G.AuctionHouseFrame = nil
+end
+
+do -- class reagents
+	local function listed(spec, key) return ns.GetSpecState(spec).items[key] end
+	local function inPlan(spec, key, all)
+		for _, d in ipairs(ns.BuildPlan(spec, { all = all })) do if d.key == key then return d end end
+	end
+	local savedLevel = UnitLevel
+	UnitLevel = function() return 60 end
+	check(listed("SHAMAN_RESTO", "17030") and listed("SHAMAN_RESTO", "17030").on, "shamans get Ankh")
+	check(not listed("WARRIOR_FURY", "17030"), "warriors don't")
+	check(inPlan("SHAMAN_RESTO", "17030") ~= nil, "Ankh on the shaman's plan")
+	check(inPlan("WARRIOR_FURY", "17030", true) == nil, "All consumables hides other classes' reagents")
+	check(inPlan("MAGE_FIRE", "17056", true) and inPlan("PRIEST_HOLY", "17056", true), "Light Feather for mages and priests")
+	local cand = inPlan("PRIEST_HOLY", "R_PRAYER")
+	check(cand and cand.id == 17029 and cand.need > 0, "level 60 priest: Sacred Candle, still shown at max level")
+	UnitLevel = function() return 50 end
+	cand = ns.GetEffective("PRIEST_HOLY", "R_PRAYER")
+	check(cand.id == 17028, "level 50 priest: Holy Candle")
+	check(ns.GetEffective("DRUID_RESTO", "R_REBIRTH").id == 17037, "level 50 druid: Hornbeam Seed")
+	UnitLevel = function() return 40 end
+	check(inPlan("PALADIN_HOLY", "21177") == nil, "Symbol of Kings hidden below 52")
+	UnitLevel = savedLevel
+	local hasCat, ammoAt, regAt = false
+	for i, c in ipairs(ns.db.categories) do
+		if c.key == "REAGENT" then regAt = i end
+		if c.key == "AMMO" then ammoAt = i end
+	end
+	check(regAt and ammoAt and regAt < ammoAt, "Class Reagents category before Ammo")
+	-- existing lists get them once
+	local state = { items = { ["13442"] = { on = true, pos = 1 } }, nextPos = 2 }
+	ns.root.profiles.Default.specs.ROGUE_TEST = nil
+	local mig = ns.root.migrations
+	mig.classReagents = nil
+	ns.root.profiles.Default.specs.ROGUE_COMBAT = state
+	ns.MigrateLists(ns.root)
+	check(state.items["5140"] and state.items["5140"].on and state.items["5530"], "migration adds rogue reagents")
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

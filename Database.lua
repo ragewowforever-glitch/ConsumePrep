@@ -230,8 +230,9 @@ function DB.Search(opts)
 		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned")
 	end
 	-- built-in list items (some aren't consumables in the game's eyes, e.g. camp objects)
+	local _, myClass = UnitClass and UnitClass("player")
 	for _, def in pairs(ns.ITEMS) do
-		if def.id then
+		if def.id and not (opts.usable and def.classes and myClass and not def.classes[myClass]) then
 			consider(def.id, def.name, nil, nil, nil, nil, nil, "builtin")
 		end
 	end

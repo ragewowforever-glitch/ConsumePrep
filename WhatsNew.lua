@@ -4,6 +4,15 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.6.0",
+		items = {
+			{ "Class reagents",
+				"A new |cffffd100Class Reagents|r category: Ankh and totems, candles, Arcane Powder, Light Feathers, Symbol of Kings, Rebirth seeds, Flash Powder and more, for your class and level." },
+			{ "Plan at the Auction House",
+				"The ConsumePrep tab at the Auction House now has the raid's |cffffd100length|r and |cffffd100deaths|r, and |cffffd100- / +|r to buy more or less of each item." },
+		},
+	},
+	{
 		version = "0.5.0",
 		items = {
 			{ "Shop from the Auction House",

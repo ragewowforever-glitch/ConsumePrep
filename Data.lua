@@ -39,6 +39,7 @@ ns.DEFAULT_CATEGORIES = {
 	{ key = "RECOVERY", name = "Mana & Health Recovery" },
 	{ key = "PROT", name = "Protection Potions" },
 	{ key = "UTIL", name = "Explosives & Utility" },
+	{ key = "REAGENT", name = "Class Reagents" },
 	{ key = "AMMO", name = "Ammo" },
 	{ key = "CAMP", name = "Camp" },
 	{ key = "OTHER", name = "Other" },
@@ -321,12 +322,34 @@ ns.LADDERS = {
 		rungs = { { 3239, 1, "Rough Weightstone" }, { 3240, 5, "Coarse Weightstone" }, { 3241, 15, "Heavy Weightstone" },
 			{ 7965, 25, "Solid Weightstone" }, { 12643, 35, "Dense Weightstone" } } },
 }
+-- Class reagents (spell components). Levels are the level you learn the spell that uses them.
+-- The lower ranks of a spell use cheaper reagents, so those are rows that follow your level and
+-- stay at max level (spellLevels: the rung level is the spell's, not the item's).
+local function reagentLadder(key, name, class, mode, opts, rungs, note)
+	ns.LADDERS[#ns.LADDERS + 1] = { key = key, name = name, cat = "REAGENT", mode = mode, opts = opts, rungs = rungs,
+		spellLevels = true, keepAtMax = true, classes = { [class] = true }, reagentNote = note }
+end
+reagentLadder("R_REBIRTH", "Rebirth seed (for your level)", "DRUID", "fixed", { fixed = 3 },
+	{ { 17034, 20, "Maple Seed" }, { 17035, 30, "Stranglethorn Seed" }, { 17036, 40, "Ashwood Seed" },
+		{ 17037, 50, "Hornbeam Seed" }, { 17038, 60, "Ironwood Seed" } },
+	"Rebirth: one seed per battle resurrection.")
+reagentLadder("R_GOTW", "Gift of the Wild reagent (for your level)", "DRUID", "perHour", { rate = 3 },
+	{ { 17021, 50, "Wild Berries" }, { 17026, 60, "Wild Thornroot" } },
+	"Gift of the Wild: one per cast, the buff lasts an hour.")
+reagentLadder("R_PRAYER", "Prayer candle (for your level)", "PRIEST", "perHour", { rate = 4 },
+	{ { 17028, 48, "Holy Candle" }, { 17029, 56, "Sacred Candle" } },
+	"Prayer of Fortitude, Shadow Protection and Spirit: one per cast, an hour each.")
+
 ns.LADDER_BY_ITEM = {}
 for _, l in ipairs(ns.LADDERS) do
 	local item = add(l.key, l.name, l.cat, l.mode, l.opts)
 	item.id = nil
 	item.ladder = l
 	item.note = "Always the best version for your level; it moves up as you level and hides at level " .. 60 .. "."
+	if l.keepAtMax then
+		item.classes = l.classes
+		item.note = l.reagentNote .. " Always the right rank for your level."
+	end
 	for _, r in ipairs(l.rungs) do
 		ns.LADDER_BY_ITEM[r[1]] = l.key
 	end
@@ -458,6 +481,45 @@ local ROLE_PROFILES = {
 	},
 }
 
+-- Class reagents: plain items (one rank) and the rows above.
+local function reagent(id, name, classes, level, mode, opts, note)
+	opts = opts or {}
+	opts.classes, opts.minLevel, opts.note = classes, level, note
+	add(id, name, "REAGENT", mode, opts)
+end
+local function one(c)
+	return { [c] = true }
+end
+reagent(17030, "Ankh", one("SHAMAN"), 30, "fixed", { fixed = 3 }, "Reincarnation: one per self-resurrection (1 hour cooldown).")
+reagent(17058, "Fish Oil", one("SHAMAN"), 28, "fixed", { fixed = 5 }, "Water Walking.")
+reagent(17057, "Shiny Fish Scales", one("SHAMAN"), 22, "fixed", { fixed = 5 }, "Water Breathing.")
+reagent(5175, "Earth Totem", one("SHAMAN"), 4, "fixed", { fixed = 1 }, "Needed in your bags for Earth totems; not used up.")
+reagent(5176, "Fire Totem", one("SHAMAN"), 10, "fixed", { fixed = 1 }, "Needed in your bags for Fire totems; not used up.")
+reagent(5177, "Water Totem", one("SHAMAN"), 20, "fixed", { fixed = 1 }, "Needed in your bags for Water totems; not used up.")
+reagent(5178, "Air Totem", one("SHAMAN"), 30, "fixed", { fixed = 1 }, "Needed in your bags for Air totems; not used up.")
+reagent(17056, "Light Feather", { MAGE = true, PRIEST = true }, 12, "fixed", { fixed = 10 }, "Slow Fall (mage) and Levitate (priest).")
+reagent(17020, "Arcane Powder", one("MAGE"), 56, "perHour", { rate = 3 }, "Arcane Brilliance: one per cast, an hour each.")
+reagent(17031, "Rune of Teleportation", one("MAGE"), 20, "fixed", { fixed = 5 }, "Teleport to a city.")
+reagent(17032, "Rune of Portals", one("MAGE"), 40, "fixed", { fixed = 5 }, "Portals for your group.")
+reagent(21177, "Symbol of Kings", one("PALADIN"), 52, "perHour", { rate = 16 }, "Greater Blessings: one per cast, 15 minutes each.")
+reagent(17033, "Symbol of Divinity", one("PALADIN"), 30, "fixed", { fixed = 1 }, "Divine Intervention.")
+reagent(5140, "Flash Powder", one("ROGUE"), 22, "fixed", { fixed = 10 }, "Vanish.")
+reagent(5530, "Blinding Powder", one("ROGUE"), 34, "fixed", { fixed = 5 }, "Blind.")
+reagent(5565, "Infernal Stone", one("WARLOCK"), 50, "fixed", { fixed = 1 }, "Inferno.")
+reagent(16583, "Demonic Figurine", one("WARLOCK"), 60, "fixed", { fixed = 1 }, "Ritual of Doom.")
+
+-- Each class's reagents on its default list.
+local CLASS_DEFAULTS = {
+	SHAMAN = { E(17030, ON), E(5175, ON), E(5176, ON), E(5177, ON), E(5178, ON), E(17058, OFF), E(17057, OFF) },
+	MAGE = { E(17020, ON), E(17056, ON), E(17031, OFF), E(17032, OFF) },
+	PRIEST = { E("R_PRAYER", ON), E(17056, OFF) },
+	DRUID = { E("R_GOTW", ON), E("R_REBIRTH", ON) },
+	PALADIN = { E(21177, ON), E(17033, OFF) },
+	ROGUE = { E(5140, ON), E(5530, ON) },
+	WARLOCK = { E(5565, OFF), E(16583, OFF) },
+}
+ns.CLASS_REAGENT_DEFAULTS = CLASS_DEFAULTS
+
 local SCHOOL_ELIXIR = { shadow = 9264, fire = 6373, frost = 17708, nature = 250343 }
 
 -- Spec-specific tweaks on top of the role profile.
@@ -498,6 +560,11 @@ function ns.BuildDefaultProfile(specKey)
 	end
 	for _, e in ipairs(SPEC_TWEAKS[specKey] or {}) do
 		put(e)
+	end
+	for _, e in ipairs(CLASS_DEFAULTS[spec.class] or {}) do
+		if ns.ITEMS[e.key] then
+			put(e)
+		end
 	end
 	for _, e in ipairs(COMMON_TAIL) do
 		put(e)

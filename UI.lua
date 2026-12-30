@@ -1542,6 +1542,9 @@ function UI.Refresh()
 		ns.Tracker.Request()
 	end
 	UpdateLevelNews()
+	if UI.RefreshAHTab then
+		UI.RefreshAHTab()
+	end
 	if not F or not F:IsShown() then
 		return
 	end
@@ -5217,7 +5220,7 @@ end
 -------------------------------------------------------------------------------------------
 -- Auction House tab: your shopping list next to the game's Buy and Sell tabs
 -------------------------------------------------------------------------------------------
-local AT = { onlyMissing = true }
+local AT = { onlyMissing = true, qty = {} }
 UI.AHTabState = AT
 
 local function ahFrame()
@@ -5292,19 +5295,34 @@ local function CreateAHRow(parent)
 	row.lock = UI.SoulboundBadge(row, row.icon)
 	row.name = Text(row, "GameFontHighlight", "")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-	row.name:SetPoint("RIGHT", row, "RIGHT", -330, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -370, 0)
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
 	row.count = Text(row, "GameFontHighlight", "")
-	row.count:SetPoint("RIGHT", row, "RIGHT", -250, 0)
+	row.count:SetPoint("RIGHT", row, "RIGHT", -290, 0)
 	row.price = Text(row, "GameFontHighlightSmall", "")
-	row.price:SetPoint("RIGHT", row, "RIGHT", -130, 0)
-	row.buy = Button(row, "Buy", 110, 20)
-	row.buy:SetPoint("RIGHT", -10, 0)
+	row.price:SetPoint("RIGHT", row, "RIGHT", -160, 0)
+	row.plus = IconButton(row, TEX.plus, 16, "Buy one more")
+	row.plus:SetPoint("RIGHT", -10, 0)
+	row.buy = Button(row, "Buy", 100, 20)
+	row.buy:SetPoint("RIGHT", row.plus, "LEFT", -3, 0)
+	row.minus = IconButton(row, TEX.minus, 16, "Buy one less")
+	row.minus:SetPoint("RIGHT", row.buy, "LEFT", -3, 0)
+	local function bumpQty(delta)
+		local e = row.entry
+		AT.qty[e.key] = math.max(1, math.min(1000, (AT.qty[e.key] or row.qty) + delta * (IsShiftKeyDown() and 5 or 1)))
+		UI.RefreshAHTab()
+	end
+	row.plus:SetScript("OnClick", function()
+		bumpQty(1)
+	end)
+	row.minus:SetScript("OnClick", function()
+		bumpQty(-1)
+	end)
 	row.buy:SetMotionScriptsWhileDisabled(true)
 	row.buy:SetScript("OnClick", function()
 		local e = row.entry
-		UI.AHBuy(e.def.id, e.name, e.short > 0 and e.short or e.need)
+		UI.AHBuy(e.def.id, e.name, row.qty)
 	end)
 	row.buy:SetScript("OnEnter", function(self)
 		local e = row.entry
@@ -5334,6 +5352,21 @@ function UI.RefreshAHTab()
 	local key = ahKey()
 	local raid = key and ns.RaidByKey(key)
 	P.forBtn:SetText("For: " .. (raid and raid.name or "General list"))
+	P.plan:SetShown(raid ~= nil)
+	P.planNote:SetShown(raid == nil)
+	if raid then
+		local hours = ns.db.settings.raidHours[key] or raid.hours
+		local deaths = ns.RaidDeaths(key)
+		P.hours:SetText(string.format("%.1f h", hours))
+		P.deaths:SetText(string.format("%d %s", deaths, deaths == 1 and "death" or "deaths"))
+		P.reset:SetShown(hours ~= raid.hours or deaths > 0)
+		local attempts = ns.RaidAttempts(key)
+		P.attempts:SetText(attempts > 0 and string.format("|cff888888%d %s|r", attempts, attempts == 1 and (raid.unit or "attempt") or (raid.units or "attempts")) or "")
+	end
+	if AT.lastKey ~= (key or "GENERAL") then
+		AT.lastKey = key or "GENERAL"
+		wipe(AT.qty)
+	end
 	P.only:SetChecked(AT.onlyMissing)
 	local AH = ns.AHScan
 	P.scan:SetText(AH.scanning and "Scanning..." or "Scan consumables")
@@ -5361,9 +5394,12 @@ function UI.RefreshAHTab()
 					unpriced = unpriced + 1
 				end
 			end
-			local n = e.short > 0 and e.short or e.need
+			local n = AT.qty[e.key] or (e.short > 0 and e.short or e.need)
+			row.qty = n
 			row.buy:SetText(e.soulbound and "Soulbound" or ("Buy " .. n))
 			row.buy:SetEnabled(not e.soulbound and e.def.id ~= nil)
+			row.plus:SetShown(not e.soulbound)
+			row.minus:SetShown(not e.soulbound)
 		end
 	end
 	if total == 0 then
@@ -5440,14 +5476,67 @@ local function buildPanel(frame)
 	P.scan:SetScript("OnLeave", GameTooltip_Hide)
 	P.scanInfo = Text(P, "GameFontDisableSmall", "")
 	P.scanInfo:SetPoint("TOPRIGHT", P.scan, "BOTTOMRIGHT", 0, -3)
+	-- planning: the same raid length and deaths as the Readiness tab
+	P.plan = CreateFrame("Frame", nil, P)
+	P.plan:SetPoint("TOPLEFT", 14, -40)
+	P.plan:SetSize(560, 22)
+	local function bumpHours(delta)
+		local key = ahKey()
+		local raid = key and ns.RaidByKey(key)
+		local h = ns.db.settings.raidHours
+		h[key] = math.max(0.5, math.min(10, (h[key] or raid.hours) + delta))
+		wipe(AT.qty)
+		UI.Refresh()
+	end
+	local function bumpDeaths(delta)
+		local key = ahKey()
+		local d = ns.db.settings.raidDeaths
+		d[key] = math.max(0, math.min(40, (d[key] or 0) + delta))
+		wipe(AT.qty)
+		UI.Refresh()
+	end
+	local lenLabel = Text(P.plan, "GameFontHighlightSmall", "Length")
+	lenLabel:SetPoint("LEFT", 0, 0)
+	local hMinus = IconButton(P.plan, TEX.minus, 16, "Shorter")
+	hMinus:SetPoint("LEFT", lenLabel, "RIGHT", 8, 0)
+	P.hours = Text(P.plan, "GameFontHighlight", "")
+	P.hours:SetPoint("LEFT", hMinus, "RIGHT", 4, 0)
+	P.hours:SetWidth(46)
+	local hPlus = IconButton(P.plan, TEX.plus, 16, "Longer")
+	hPlus:SetPoint("LEFT", P.hours, "RIGHT", 4, 0)
+	hMinus:SetScript("OnClick", function() bumpHours(-0.5) end)
+	hPlus:SetScript("OnClick", function() bumpHours(0.5) end)
+	local dLabel = Text(P.plan, "GameFontHighlightSmall", "Expected deaths")
+	dLabel:SetPoint("LEFT", hPlus, "RIGHT", 20, 0)
+	local dMinus = IconButton(P.plan, TEX.minus, 16, "Fewer")
+	dMinus:SetPoint("LEFT", dLabel, "RIGHT", 8, 0)
+	P.deaths = Text(P.plan, "GameFontHighlight", "")
+	P.deaths:SetPoint("LEFT", dMinus, "RIGHT", 4, 0)
+	P.deaths:SetWidth(62)
+	local dPlus = IconButton(P.plan, TEX.plus, 16, "One more expected death: a re-buff of elixirs, food and juju, and another boss attempt for potions")
+	dPlus:SetPoint("LEFT", P.deaths, "RIGHT", 4, 0)
+	dMinus:SetScript("OnClick", function() bumpDeaths(-1) end)
+	dPlus:SetScript("OnClick", function() bumpDeaths(1) end)
+	P.attempts = Text(P.plan, "GameFontDisableSmall", "")
+	P.attempts:SetPoint("LEFT", dPlus, "RIGHT", 10, 0)
+	P.reset = IconButton(P.plan, TEX.revert, 16, "Back to the default length and 0 deaths")
+	P.reset:SetPoint("LEFT", P.attempts, "RIGHT", 10, 0)
+	P.reset:SetScript("OnClick", function()
+		wipe(AT.qty)
+		UI.ResetRaidLength(ahKey())
+	end)
+	P.planNote = Text(P, "GameFontDisableSmall", "The General list uses Settings > Planning. Pick a raid or activity to set its length and deaths here.")
+	P.planNote:SetPoint("TOPLEFT", 14, -44)
 	local head = Text(P, "GameFontDisableSmall", "Item")
-	head:SetPoint("TOPLEFT", 44, -48)
+	head:SetPoint("TOPLEFT", 44, -70)
 	local headHave = Text(P, "GameFontDisableSmall", "Have / need")
-	headHave:SetPoint("TOPRIGHT", P, "TOPRIGHT", -250, -48)
+	headHave:SetPoint("TOPRIGHT", P, "TOPRIGHT", -290, -70)
 	local headPrice = Text(P, "GameFontDisableSmall", "Price")
-	headPrice:SetPoint("TOPRIGHT", P, "TOPRIGHT", -150, -48)
+	headPrice:SetPoint("TOPRIGHT", P, "TOPRIGHT", -180, -70)
+	local headBuy = Text(P, "GameFontDisableSmall", "Buy  |cff666666(shift: 5)|r")
+	headBuy:SetPoint("TOPRIGHT", P, "TOPRIGHT", -36, -70)
 	P.list = CreateList(P)
-	P.list:SetPoint("TOPLEFT", 4, -64)
+	P.list:SetPoint("TOPLEFT", 4, -86)
 	P.list:SetPoint("BOTTOMRIGHT", -6, 40)
 	P.total = Text(P, "GameFontHighlight", "")
 	P.total:SetPoint("BOTTOMLEFT", 14, 14)
