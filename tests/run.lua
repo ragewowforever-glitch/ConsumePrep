@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -2332,6 +2332,74 @@ do -- not really consumables: writs, marks of honor, crates, rune scrolls, no us
 	check(not found[264064] and items[264064] == nil, "learned writ purged and not in the browser")
 	check(found[880001], "a potion with \"writ\" inside a word is kept")
 	items[880001] = nil
+end
+
+do -- raid night: ready check, expiry warnings, usage log
+	local R = ns.Raid
+	local realInst, realGroup = IsInInstance, IsInGroup
+	local function lastPrint() return printed[#printed] or "" end
+	-- ready check: you're told what's missing
+	wipe(playerAuras)
+	local n = #printed
+	R.OnReadyCheck("Someone")
+	check(#printed > n and lastPrint():find("Ready check: missing"), "ready check: missing buffs printed")
+	-- you started it: the group report is printed for you (default), or posted
+	n = #printed
+	R.OnReadyCheck("Tester")
+	local found = false
+	for i = n + 1, #printed do if printed[i]:find("buff check") or printed[i]:find("No flask") or printed[i]:find("all %d+ players") then found = true end end
+	check(found, "your own ready check: who's missing buffs, printed for you")
+	ns.db.settings.readyCheckReport = "group"
+	local sent = #chatSent
+	R.OnReadyCheck("Tester-Realm")
+	check(#chatSent > sent, "your own ready check: posted to the group when set")
+	ns.db.settings.readyCheckReport = "off"
+	sent = #chatSent
+	R.OnReadyCheck("Tester")
+	check(#chatSent == sent, "ready check report off")
+	ns.db.settings.readyCheckReport = nil
+	-- expiry: warned once below the limit, again after a refresh
+	IsInInstance = function() return true, "raid" end
+	local t = GetTime()
+	playerAuras[1] = { spellId = 17538, name = "Elixir of the Mongoose", sourceUnit = "player", duration = 3600, expirationTime = t + 120 }
+	ns.db.settings.checkRaid = "ONY"
+	ns.SetSpecFields(ns.GetCurrentSpec(), "13452", { on = true })
+	n = #printed
+	R.CheckExpiry()
+	check(#printed == n + 1 and lastPrint():find("Running out"), "expiry warning printed")
+	R.CheckExpiry()
+	check(#printed == n + 1, "expiry: warned once")
+	playerAuras[1].expirationTime = t + 3000
+	R.CheckExpiry()
+	playerAuras[1].expirationTime = t + 100
+	R.CheckExpiry()
+	check(#printed == n + 2, "expiry: warned again after a refresh")
+	ns.db.settings.expiryWarn = false
+	playerAuras[1].expirationTime = t + 3000
+	R.CheckExpiry()
+	playerAuras[1].expirationTime = t + 100
+	R.CheckExpiry()
+	check(#printed == n + 2, "expiry warnings off")
+	ns.db.settings.expiryWarn = nil
+	wipe(playerAuras)
+	-- usage log: bag counts going down inside an instance
+	R.ClearLog()
+	R.LogBagChange({ [13452] = 5, [13510] = 2, [2589] = 20 }, { [13452] = 3, [13510] = 2, [2589] = 10 })
+	local sessions = R.Sessions()
+	check(#sessions == 1 and sessions[1].items[13452] == 2 and sessions[1].items[2589] == nil, "usage: consumables counted, cloth isn't")
+	R.SetBusy(true)
+	R.LogBagChange({ [13452] = 3 }, { [13452] = 0 })
+	R.SetBusy(false)
+	check(sessions[1].items[13452] == 2, "usage: not while trading or at a vendor")
+	IsInInstance = function() return false, "none" end
+	R.LogBagChange({ [13452] = 3 }, { [13452] = 1 })
+	check(sessions[1].items[13452] == 2, "usage: only inside instances")
+	local avg = R.AverageUse(sessions[1].raid, 13452)
+	check(sessions[1].raid == nil or avg == 2, "usage: average per night")
+	check(#R.SessionLines(5) == 1 and R.SessionLines(5)[1]:find("2x"), "usage: one line per night")
+	SlashCmdList.CONSUMEPREP("usage")
+	SlashCmdList.CONSUMEPREP("report")
+	IsInInstance, IsInGroup = realInst, realGroup
 end
 
 do -- the addon only called real WoW widget methods

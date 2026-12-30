@@ -526,6 +526,18 @@ local function ShowItemTooltip(owner, def, rows)
 	if def.need then
 		GameTooltip:AddDoubleLine("Needed", def.need, 0.8, 0.8, 0.8, 1, 1, 1)
 	end
+	if def.handShared then
+		GameTooltip:AddLine("One hand each: another stone or poison covers the other hand.", 0.6, 0.6, 0.6, true)
+	end
+	-- what you really used here on your last nights (usage log)
+	local raidKey = ns.CheckRaidKey and ns.CheckRaidKey()
+	if def.id and raidKey and ns.Raid then
+		local avg, nights = ns.Raid.AverageUse(raidKey, def.id)
+		if avg then
+			GameTooltip:AddDoubleLine(string.format("Used here (last %d night%s)", nights, nights == 1 and "" or "s"),
+				string.format("%.1f a night", avg), 0.8, 0.8, 0.8, 1, 1, 1)
+		end
+	end
 	if def.haveDetail then
 		local d = def.haveDetail
 		GameTooltip:AddDoubleLine("Have", string.format("%d  (bags %d, bank %d%s)", def.have, d.bags, d.bank, d.alts > 0 and (", alts " .. d.alts) or ""), 0.8, 0.8, 0.8, 1, 1, 1)

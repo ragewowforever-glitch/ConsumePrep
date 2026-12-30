@@ -29,6 +29,11 @@ local DEFAULT_SETTINGS = {
 	countAlts = false,
 	listName = "ConsumePrep",
 	readyAlert = true,
+	readyCheckSelf = true, -- on a ready check, tell me what I'm missing
+	readyCheckReport = "me", -- when I start one: "me" (print who's missing buffs), "group" (post it), "off"
+	expiryWarn = true,
+	expiryWarnMin = 3,
+	usageLog = true,
 	hideDisabled = false,
 	uiScale = 1,
 	learnTooltips = true,
@@ -4045,6 +4050,16 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.OpenSetup()
 	elseif msg == "tutorial" then
 		ns.UI.StartTutorial()
+	elseif msg == "report" then
+		ns.Raid.Report(true)
+	elseif msg == "usage" then
+		local lines = ns.Raid.SessionLines(5)
+		if #lines == 0 then
+			ns.Print("No usage logged yet. What you use inside raids and dungeons is counted from your bags.")
+		end
+		for _, l in ipairs(lines) do
+			ns.Print("%s", l)
+		end
 	elseif msg == "where" then
 		local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
 		local key = ns.InstanceRaidKey()
@@ -4085,6 +4100,8 @@ ns.SLASH_HELP = {
 	{ "tutorial", "start the guided tutorial" },
 	{ "news", "what's new in this version" },
 	{ "where", "the raid instance you're in (and its ID)" },
+	{ "report", "post who's missing flask, elixir or food to raid/party chat" },
+	{ "usage", "what you used on your last raid nights" },
 	{ "bug", "report a bug (link to a GitHub form)" },
 	{ "idea", "suggest a feature" },
 	{ "reset", "reset the current spec's list" },

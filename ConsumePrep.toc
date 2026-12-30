@@ -29,4 +29,5 @@ UIDialogs.lua
 UIGuide.lua
 UIAuctionHouse.lua
 Widgets.lua
+Raid.lua
 DBBuilder.lua

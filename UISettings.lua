@@ -136,6 +136,8 @@ UI.SETTINGS_SECTIONS = {
 		desc = "Size of the window, the buff tracker and the minimap button." },
 	{ key = "alerts", name = "Notifications", icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight",
 		desc = "What ConsumePrep tells you, and when." },
+	{ key = "usage", name = "Usage log", icon = "Interface\\Icons\\INV_Misc_Note_05",
+		desc = "What you used on your last raid nights, counted from your bags." },
 	{ key = "database", name = "Item database", icon = "Interface\\Icons\\INV_Misc_Book_11",
 		desc = "Every consumable ConsumePrep knows, and how to find new ones." },
 	{ key = "import", name = "Import / Export", icon = "Interface\\Icons\\INV_Letter_15",
@@ -575,6 +577,42 @@ function UI.BuildSettingsPage(outer)
 		local L = SettingsBody(section("alerts").area)
 		L.heading("In chat")
 		L.check("Print readiness when I enter a raid", setting("readyAlert"), "When you enter a raid, a short summary of what you're missing is printed in chat.")
+		L.heading("Raid night")
+		L.check("On a ready check, tell me what I'm missing", setting("readyCheckSelf"), "Prints what's missing or running out, and opens the quick check with Use buttons (when the tracker is on).")
+		L.check("Warn me 3 minutes before a buff runs out", setting("expiryWarn"), "Flasks, elixirs, food and weapon buffs, in instances and groups, out of combat. Once per buff.")
+		do -- when I start a ready check
+			local c2 = L.line(28)
+			local t = Text(L.body, "GameFontHighlightSmall", "When I start a ready check")
+			t:SetPoint("TOPLEFT", 6, c2 - 6)
+			local modes = {
+				{ key = "me", name = "Tell me who's missing buffs" },
+				{ key = "group", name = "Post it to raid or party" },
+				{ key = "off", name = "Nothing" },
+			}
+			local b = Button(L.body, "", 210, 22)
+			b:SetPoint("TOPLEFT", 180, c2)
+			b:SetScript("OnClick", function(self)
+				OpenMenu(self, function(_, root)
+					for _, m in ipairs(modes) do
+						root:CreateRadio(m.name, function()
+							return (st().readyCheckReport or "me") == m.key
+						end, function()
+							st().readyCheckReport = m.key
+							UI.RefreshSettings()
+						end)
+					end
+				end)
+			end)
+			U.S.updaters[#U.S.updaters + 1] = function()
+				local mode = st().readyCheckReport or "me"
+				for _, m in ipairs(modes) do
+					if m.key == mode then
+						b:SetText(m.name .. "  v")
+					end
+				end
+			end
+		end
+		L.note("Who has no flask, elixir or food: Check > Raid > |cffffd100Report to group|r, or |cff66bbff/cprep report|r.")
 		L.heading("Pop-ups")
 		L.check("Tell me when I level into new consumables", setting("levelNotify"), "After a level up, a note lists what's new for you (e.g. Greater Healing Potion at 21). Dismiss it once seen.")
 		L.check("Show what's new after an update", function()
@@ -587,6 +625,32 @@ function UI.BuildSettingsPage(outer)
 		end, function(on)
 			ns.db.tutorialDone = not on
 		end, "A short guided tour of the window.")
+	end
+
+	---------------------------------------------------------------- Usage log
+	do
+		local L = SettingsBody(section("usage").area)
+		L.heading("Your last nights")
+		L.check("Log what I use in raids and dungeons", setting("usageLog"), "Counted from your bags while you're inside (not while trading, at a vendor or the mailbox). Kept for your last 30 nights.")
+		local cur = L.line(200)
+		local text = Text(L.body, "GameFontHighlightSmall", "")
+		text:SetPoint("TOPLEFT", 6, cur - 2)
+		text:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		text:SetJustifyH("LEFT")
+		text:SetWordWrap(true)
+		local clear = Button(L.body, "Clear the log", 110, 20)
+		clear:SetPoint("TOPLEFT", 6, L.line(26) - 2)
+		clear:SetScript("OnClick", function()
+			UI.Confirm("Clear the usage log for this character?", function()
+				ns.Raid.ClearLog()
+				UI.RefreshSettings()
+			end)
+		end)
+		U.S.updaters[#U.S.updaters + 1] = function()
+			local lines = ns.Raid and ns.Raid.SessionLines(8) or {}
+			text:SetText(#lines > 0 and table.concat(lines, "\n\n")
+				or "|cff888888Nothing logged yet. What leaves your bags inside a raid or dungeon shows up here, one line per night.|r")
+		end
 	end
 
 	---------------------------------------------------------------- Item database
