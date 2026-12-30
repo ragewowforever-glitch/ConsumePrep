@@ -1183,6 +1183,16 @@ local function setTicked(def, on)
 end
 UI.CoverageSetTicked = setTicked
 
+-- Whether an item is ticked in the list the window shows (General or a raid).
+function UI.CoverageIsTicked(key)
+	local spec, raid = UI.CoverageScope()
+	if not ns.GetSpecState(spec).items[key] then
+		return false
+	end
+	local def = ns.GetEffective(spec, key, raid)
+	return def ~= nil and def.on ~= false
+end
+
 -- Click a slot: a menu of its items to tick and untick.
 local function slotMenu(owner, sl)
 	OpenMenu(owner, function(_, root)
@@ -1193,10 +1203,16 @@ local function slotMenu(owner, sl)
 				return
 			end
 			seen[d.key] = true
-			root:CreateCheckbox((d.displayName or d.name) .. (note and (" |cff888888" .. note .. "|r") or ""), function()
-				return d.on == true and not d.notListed
-			end, function()
-				setTicked(d, not (d.on == true and not d.notListed))
+			-- read the list as it is now (the menu stays open while you click)
+			local function ticked()
+				return UI.CoverageIsTicked(d.key)
+			end
+			root:CreateCheckbox((d.displayName or d.name) .. (note and (" |cff888888" .. note .. "|r") or ""), ticked, function()
+				local on = not ticked()
+				if on and not ns.GetSpecState((UI.CoverageScope())).items[d.key] then
+					d.notListed = true
+				end
+				setTicked(d, on)
 			end)
 		end
 		for _, d in ipairs(sl.items) do

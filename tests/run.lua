@@ -2047,9 +2047,11 @@ do -- coverage and group buffs you count on
 	ns.UI.CoverageSetTicked(sug, true)
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
 	check(slots.stam.state == "ok" and slots.stam.items[1].key == sug.key, "ticked from Coverage")
+	check(ns.UI.CoverageIsTicked(sug.key), "the menu's checkbox reads it as ticked")
 	ns.UI.CoverageSetTicked(slots.stam.items[1], false)
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
 	check(slots.stam.state == "open", "and unticked again")
+	check(not ns.UI.CoverageIsTicked(sug.key), "the menu's checkbox follows (not a stale copy)")
 	local all = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end
 	check(all.int, "Show every slot shows it")
