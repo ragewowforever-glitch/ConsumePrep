@@ -167,7 +167,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1741,6 +1741,45 @@ do -- item database builder
 	os.remove(tmp); os.remove(out)
 	C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
 	ns.root.itemScan = nil
+end
+
+do -- alternatives: pick a weaker version
+	local spec = "WARRIOR_FURY"
+	ns.SetSpecFields(spec, "13442", { on = true })
+	local def = ns.GetEffective(spec, "13442")
+	check(def.alts and def.alts[2] == 5633 and not def.picked, "Mighty Rage Potion has alternatives")
+	ns.SetSpecFields(spec, "13442", { pick = 5631 })
+	def = ns.GetEffective(spec, "13442")
+	check(def.id == 5631 and def.picked and def.topID == 13442 and def.name == "Rage Potion", "Rage Potion picked instead")
+	check(ns.GetEffective(spec, "13442").mode == ns.GetDef("13442").mode, "amount settings unchanged")
+	-- per raid: back to the strongest only there
+	local raid = ns.RAIDS[1].key
+	ns.SetRaidFields(spec, raid, "13442", { pick = 13442 })
+	check(ns.GetEffective(spec, "13442", raid).id == 13442 and ns.GetEffective(spec, "13442").id == 5631, "raid uses the strongest, General the weaker one")
+	ns.ClearRaidOverride(spec, raid, "13442")
+	-- an ID that isn't an alternative is ignored
+	ns.SetSpecFields(spec, "13442", { pick = 99999 })
+	check(ns.GetEffective(spec, "13442").id == 13442, "unknown pick ignored")
+	-- UI: open the alternatives
+	ns.SetSpecFields(spec, "13442", { pick = 5631 })
+	ns.UI.altOpen["13442"] = true
+	ns.db.prepView = nil
+	local ok, err = pcall(ns.UI.Refresh)
+	check(ok, "Prepare with alternatives open: " .. tostring(err))
+	local csv = ns.ExportCSV(spec)
+	check(csv:find("Mighty Rage Potion") or csv:find("Rage Potion"), "export ok")
+	local found
+	for line in csv:gmatch("[^\n]+") do if line:find(",13442,") and line:find(",5631") then found = true end end
+	check(found, "pick exported in CSV")
+	ns.SetSpecFields(spec, "13442", { pick = "__nil" })
+	ns.UI.altOpen["13442"] = nil
+	check(ns.GetEffective(spec, "13442").id == 13442, "back to the strongest")
+	-- database helpers
+	check(ns.Database.Name(5631) == "Rage Potion", "alt names known without a database")
+	local r = ns.Database.Search({ text = "rage" })
+	local names = {}
+	for _, e in ipairs(r) do names[e.name] = true end
+	check(names["Mighty Rage Potion"], "search finds built-ins")
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

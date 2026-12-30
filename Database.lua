@@ -1,0 +1,408 @@
+local _, ns = ...
+
+-------------------------------------------------------------------------------------------
+-- Item database: the shipped ItemDB.lua (from /cprep builddb), plus consumables this
+-- player has seen since (bags, bank, Auction House), plus the SharedForeverUI2 catalog if
+-- it happens to be installed. Used by the item browser, name lookups, level and soulbound.
+-------------------------------------------------------------------------------------------
+local DB = {}
+ns.Database = DB
+
+-- record fields (same layout in ItemDB.lua and learned records)
+local NAME, SUB, MINLVL, QUALITY, BIND, ICON, SPELL, DUR, PROF = 1, 2, 3, 4, 5, 6, 7, 8, 9
+
+ns.ITEM_SUBCLASSES = {
+	[0] = "Explosives & devices",
+	[1] = "Potion",
+	[2] = "Elixir",
+	[3] = "Flask",
+	[4] = "Scroll",
+	[5] = "Food & drink",
+	[6] = "Item enhancement",
+	[7] = "Bandage",
+	[8] = "Other",
+}
+function ns.SubclassName(sub)
+	return ns.ITEM_SUBCLASSES[sub or 8] or "Other"
+end
+
+-- Weaker versions of an item, strongest first. In Prepare they sit folded under the
+-- strongest one and can be picked instead (cheaper, or what you happen to have).
+ns.ALT_GROUPS = {
+	{ 13442, 5633, 5631 }, -- Mighty / Great / Rage Potion
+	{ 13446, 3928, 1710 }, -- Major / Superior / Greater Healing Potion
+	{ 13444, 13443, 6149 }, -- Major / Superior / Greater Mana Potion
+	{ 13452, 9187, 8949 }, -- Mongoose / Greater Agility / Agility
+	{ 9206, 3391 }, -- Greater Strength / Ogre Strength
+	{ 13445, 8951 }, -- Greater Defense / Defense
+	{ 13454, 9155 }, -- Greater Arcane / Arcane Elixir
+	{ 13457, 6049 }, -- Fire Protection
+	{ 13458, 6052 }, -- Nature Protection
+	{ 13456, 6050 }, -- Frost Protection
+	{ 13459, 6048 }, -- Shadow Protection
+	{ 18262, 12404, 7964 }, -- Elemental / Dense / Solid Sharpening Stone
+	{ 12643, 7965 }, -- Dense / Solid Weightstone
+	{ 20749, 20750, 20746 }, -- Brilliant / Wizard / Lesser Wizard Oil
+	{ 20748, 20747 }, -- Brilliant / Lesser Mana Oil
+	{ 14530, 14529, 8545 }, -- Heavy Runecloth / Runecloth / Heavy Mageweave Bandage
+}
+ns.ALT_NAMES = {
+	[5633] = "Great Rage Potion", [5631] = "Rage Potion", [3928] = "Superior Healing Potion",
+	[1710] = "Greater Healing Potion", [13443] = "Superior Mana Potion", [6149] = "Greater Mana Potion",
+	[9187] = "Elixir of Greater Agility", [8949] = "Elixir of Agility", [3391] = "Elixir of Ogre Strength",
+	[8951] = "Elixir of Defense", [9155] = "Arcane Elixir", [6049] = "Fire Protection Potion",
+	[6052] = "Nature Protection Potion", [6050] = "Frost Protection Potion", [6048] = "Shadow Protection Potion",
+	[12404] = "Dense Sharpening Stone", [7964] = "Solid Sharpening Stone", [7965] = "Solid Weightstone",
+	[20750] = "Wizard Oil", [20746] = "Lesser Wizard Oil", [20747] = "Lesser Mana Oil",
+	[14529] = "Runecloth Bandage", [8545] = "Heavy Mageweave Bandage",
+}
+local altsByTop = {}
+for _, g in ipairs(ns.ALT_GROUPS) do
+	altsByTop[g[1]] = g
+end
+-- The weaker versions listed under an item (nil if it has none).
+function ns.Alternatives(id)
+	return id and altsByTop[id] or nil
+end
+
+local function learned()
+	ns.root.learned.items = ns.root.learned.items or {}
+	return ns.root.learned.items
+end
+
+function DB.Record(id)
+	if not id then
+		return nil
+	end
+	return ns.ITEMDB[id] or (ns.root and ns.root.learned and ns.root.learned.items and ns.root.learned.items[id])
+end
+
+function DB.Count()
+	local shipped = ns.ITEMDB_INFO and ns.ITEMDB_INFO.count or 0
+	local extra = 0
+	for id in pairs(ns.root and ns.root.learned.items or {}) do
+		if not ns.ITEMDB[id] then
+			extra = extra + 1
+		end
+	end
+	return shipped, extra
+end
+
+function DB.Name(id)
+	local r = DB.Record(id)
+	if r then
+		return r[NAME]
+	end
+	local catalog = _G.SharedForeverUI2_ItemCatalogNames
+	return catalog and catalog[id] or ns.ALT_NAMES[id]
+end
+
+function DB.MinLevel(id)
+	local r = DB.Record(id)
+	return r and r[MINLVL] and r[MINLVL] > 0 and r[MINLVL] or nil
+end
+
+-- true / false when known, nil when the database doesn't have the item
+function DB.Soulbound(id)
+	local r = DB.Record(id)
+	if r then
+		return r[BIND] == 1 or r[BIND] == 4
+	end
+end
+
+function DB.Duration(id)
+	local r = DB.Record(id)
+	return r and r[DUR] and r[DUR] > 0 and r[DUR] or nil
+end
+
+-- name -> id over the database (lowest ID wins, like the catalog)
+local nameIndex
+function DB.FindByName(name)
+	if not nameIndex then
+		nameIndex = {}
+		local function put(id, n)
+			local l = strlower(n)
+			if not nameIndex[l] or id < nameIndex[l] then
+				nameIndex[l] = id
+			end
+		end
+		for id, r in pairs(ns.ITEMDB) do
+			put(id, r[NAME])
+		end
+		for id, r in pairs(ns.root and ns.root.learned.items or {}) do
+			put(id, r[NAME])
+		end
+	end
+	return nameIndex[strlower(name or "")]
+end
+
+-------------------------------------------------------------------------------------------
+-- Learning: any consumable seen in bags, bank or on the Auction House is remembered.
+-------------------------------------------------------------------------------------------
+local pending, pendingCount, flushQueued = {}, 0, false
+
+local function isConsumable(id)
+	local ok, itemID, _, _, _, _, classID = pcall(C_Item.GetItemInfoInstant, id)
+	return ok and itemID and classID == 0
+end
+
+local function flush()
+	flushQueued = false
+	local added = 0
+	for id in pairs(pending) do
+		local rec = ns.DBBuilder.Record(id, select(7, C_Item.GetItemInfoInstant(id)), select(5, C_Item.GetItemInfoInstant(id)))
+		if rec then
+			learned()[id] = rec
+			pending[id], pendingCount = nil, pendingCount - 1
+			added = added + 1
+			if nameIndex then
+				nameIndex[strlower(rec[NAME])] = nameIndex[strlower(rec[NAME])] or id
+			end
+		end
+	end
+	DB.lastLearned = (DB.lastLearned or 0) + added
+	if pendingCount > 0 then
+		flushQueued = true
+		C_Timer.After(2, flush)
+	end
+end
+
+-- Returns true if the item is new to the database.
+function DB.Learn(id)
+	id = tonumber(id)
+	if not id or ns.ITEMDB[id] or (ns.root.learned.items and ns.root.learned.items[id]) or pending[id] then
+		return false
+	end
+	if not isConsumable(id) then
+		return false
+	end
+	pending[id], pendingCount = true, pendingCount + 1
+	if C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, id)
+	end
+	if not flushQueued then
+		flushQueued = true
+		C_Timer.After(1, flush)
+	end
+	return true
+end
+
+-------------------------------------------------------------------------------------------
+-- Search (item browser)
+-------------------------------------------------------------------------------------------
+-- opts: { text=, sub= (subclass or nil), usable= (bool), buyable= (bool) }
+-- Returns a sorted list of { id=, name=, sub=, minLevel=, quality=, soulbound=, icon=, source= }
+function DB.Search(opts)
+	opts = opts or {}
+	local text = strlower(strtrim(opts.text or ""))
+	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
+	local results, seen = {}, {}
+	local function consider(id, name, sub, minLevel, quality, bind, icon, source)
+		if seen[id] or not name or name == "" then
+			return
+		end
+		seen[id] = true
+		if text ~= "" and not strlower(name):find(text, 1, true) and tostring(id) ~= text then
+			return
+		end
+		if opts.sub and sub ~= opts.sub then
+			return
+		end
+		if opts.usable and (minLevel or 0) > level then
+			return
+		end
+		local soulbound = bind == 1 or bind == 4
+		if opts.buyable and soulbound then
+			return
+		end
+		results[#results + 1] = { id = id, name = name, sub = sub, minLevel = minLevel or 0, quality = quality or 1,
+			soulbound = soulbound, bindKnown = bind ~= nil, icon = icon, source = source }
+	end
+	for id, r in pairs(ns.ITEMDB) do
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db")
+	end
+	for id, r in pairs(ns.root.learned.items or {}) do
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned")
+	end
+	-- built-in list items (some aren't consumables in the game's eyes, e.g. camp objects)
+	for _, def in pairs(ns.ITEMS) do
+		if def.id then
+			consider(def.id, def.name, nil, nil, nil, nil, nil, "builtin")
+		end
+	end
+	-- optional: the SharedForeverUI2 catalog
+	local catalogData = _G.SharedForeverUI2_ItemCatalogData
+	local catalogNames = _G.SharedForeverUI2_ItemCatalogNames
+	if type(catalogData) == "table" and type(catalogData.items) == "table" and type(catalogNames) == "table" then
+		for _, row in ipairs(catalogData.items) do
+			if row[2] == 0 then
+				consider(row[1], catalogNames[row[1]], row[3], nil, nil, nil, row[4], "catalog")
+			end
+		end
+	end
+	table.sort(results, function(a, b)
+		-- name matches at the start first, then by name
+		if text ~= "" then
+			local sa, sb = strlower(a.name):find(text, 1, true) == 1, strlower(b.name):find(text, 1, true) == 1
+			if sa ~= sb then
+				return sa
+			end
+		end
+		if a.name ~= b.name then
+			return a.name < b.name
+		end
+		return a.id < b.id
+	end)
+	return results
+end
+
+-------------------------------------------------------------------------------------------
+-- Auction House: remember consumables from every browse result (yours or Auctionator's),
+-- and "Scan consumables" asks the AH for every consumable listed right now.
+-------------------------------------------------------------------------------------------
+local AH = { open = false }
+ns.AHScan = AH
+
+function AH.IsOpen()
+	return AH.open == true
+end
+
+local function browseItemIDs()
+	local out = {}
+	if not (C_AuctionHouse and C_AuctionHouse.GetBrowseResults) then
+		return out
+	end
+	local ok, results = pcall(C_AuctionHouse.GetBrowseResults)
+	if ok and type(results) == "table" then
+		for _, r in ipairs(results) do
+			local id = r.itemKey and r.itemKey.itemID
+			if id then
+				out[#out + 1] = id
+			end
+		end
+	end
+	return out
+end
+
+function AH.OnBrowseResults()
+	local new = 0
+	for _, id in ipairs(browseItemIDs()) do
+		if DB.Learn(id) then
+			new = new + 1
+		end
+		if AH.scanning then
+			AH.seen[id] = true
+		end
+	end
+	if AH.scanning then
+		AH.newCount = AH.newCount + new
+		local full = C_AuctionHouse.HasFullBrowseResults and C_AuctionHouse.HasFullBrowseResults()
+		if full or GetTime() - AH.startedAt > 120 then
+			AH.Finish()
+		elseif C_AuctionHouse.RequestMoreBrowseResults then
+			C_Timer.After(0.3, function()
+				if AH.scanning then
+					pcall(C_AuctionHouse.RequestMoreBrowseResults)
+				end
+			end)
+		end
+	end
+end
+
+-- Returns false and a reason when it can't start.
+function AH.Start()
+	if not AH.IsOpen() then
+		return false, "Open the Auction House first: the scan asks it for every consumable listed right now."
+	end
+	if AH.scanning then
+		return false, "A scan is already running."
+	end
+	if not (C_AuctionHouse and C_AuctionHouse.SendBrowseQuery) then
+		return false, "This client's Auction House can't be scanned by addons."
+	end
+	AH.scanning, AH.seen, AH.newCount, AH.startedAt = true, {}, 0, GetTime()
+	local ok, err = pcall(C_AuctionHouse.SendBrowseQuery, {
+		searchString = "",
+		sorts = {},
+		filters = {},
+		itemClassFilters = { { classID = 0 } },
+	})
+	if not ok then
+		AH.scanning = false
+		return false, "The Auction House didn't accept the search: " .. tostring(err)
+	end
+	ns.Print("Scanning the Auction House for consumables...")
+	if AH.onChange then
+		AH.onChange()
+	end
+	return true
+end
+
+function AH.Finish()
+	if not AH.scanning then
+		return
+	end
+	AH.scanning = false
+	local n = 0
+	for _ in pairs(AH.seen) do
+		n = n + 1
+	end
+	AH.last = { seen = n, new = AH.newCount, at = date and date("%H:%M") or "" }
+	ns.Print("Auction House scan done: %d consumables listed, %d new to ConsumePrep.", n, AH.newCount)
+	if AH.onChange then
+		AH.onChange()
+	end
+end
+
+-- a small button on the Auction House window itself
+function AH.AddButton()
+	local frame = _G.AuctionHouseFrame
+	if AH.button or not frame then
+		return
+	end
+	local b = CreateFrame("Button", "ConsumePrepAHScan", frame, "UIPanelButtonTemplate")
+	b:SetSize(150, 22)
+	b:SetText("ConsumePrep scan")
+	b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -1)
+	b:SetScript("OnClick", function()
+		local ok, why = AH.Start()
+		if not ok then
+			ns.Print("%s", why)
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("ConsumePrep: scan consumables", 1, 1, 1)
+		GameTooltip:AddLine("Asks the Auction House for every consumable listed right now and adds any ConsumePrep doesn't know yet to its item database.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	AH.button = b
+end
+
+local f = CreateFrame("Frame")
+for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
+	"AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE" }) do
+	pcall(f.RegisterEvent, f, e)
+end
+f:SetScript("OnEvent", function(_, event)
+	if event == "AUCTION_HOUSE_SHOW" then
+		AH.open = true
+		AH.AddButton()
+	elseif event == "AUCTION_HOUSE_CLOSED" then
+		AH.open = false
+		if AH.scanning then
+			AH.Finish()
+		end
+	elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
+		if AH.scanning then
+			AH.scanning = false
+			ns.Print("The Auction House is busy; try the scan again in a moment.")
+		end
+	else
+		AH.OnBrowseResults()
+	end
+	if AH.onChange then
+		AH.onChange()
+	end
+end)

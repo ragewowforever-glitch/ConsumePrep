@@ -1633,6 +1633,75 @@ end
 -- Prepare columns, measured from the row's right edge (the edit buttons sit right of Have).
 local COLS = { plan = 230, have = 110 }
 
+UI.altOpen = {}
+
+-- Small lock on an item icon: soulbound, so it can't be bought on the Auction House.
+function UI.SoulboundBadge(parent, icon)
+	local b = CreateFrame("Frame", nil, parent)
+	b:SetSize(11, 11)
+	b:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 3, -2)
+	b:SetFrameLevel((parent:GetFrameLevel() or 1) + 5)
+	b.tex = b:CreateTexture(nil, "OVERLAY")
+	b.tex:SetAllPoints()
+	b.tex:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-LOCK")
+	b:EnableMouse(true)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Soulbound", 1, 0.53, 0)
+		GameTooltip:AddLine("Can't be bought on the Auction House. It still counts in your plan and checks, but isn't sent to Auctionator.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	b:Hide()
+	return b
+end
+
+-- One weaker version under an item row; click to use it instead.
+function UI.CreateAltRow(parent)
+	local row = CreateFrame("Button", nil, parent)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.05)
+	local guide = row:CreateTexture(nil, "BACKGROUND")
+	guide:SetColorTexture(1, 0.82, 0, 0.25)
+	guide:SetWidth(1)
+	guide:SetPoint("TOPLEFT", 28, 0)
+	guide:SetPoint("BOTTOMLEFT", 28, 0)
+	row.radio = CreateFrame("CheckButton", nil, row, "UIRadioButtonTemplate")
+	row.radio:SetSize(16, 16)
+	row.radio:SetPoint("LEFT", 40, 0)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(16, 16)
+	row.icon:SetPoint("LEFT", row.radio, "RIGHT", 4, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
+	row.name = Text(row, "GameFontHighlightSmall", "")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -(COLS.plan + 8), 0)
+	row.name:SetWordWrap(false)
+	row.info = Text(row, "GameFontDisableSmall", "")
+	row.info:SetPoint("LEFT", row, "RIGHT", -COLS.plan, 0)
+	row.info:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+	row.info:SetWordWrap(false)
+	local function pick()
+		local def, id = row.parentDef, row.altID
+		local top = def.topID or def.id
+		local value = (id == top) and "__nil" or id
+		local raid = UI.PrepRaid()
+		if raid then
+			ns.SetRaidFields(UI.GetViewSpec(), raid, def.key, { pick = (id == top) and top or id })
+		else
+			ns.SetSpecFields(UI.GetViewSpec(), def.key, { pick = value })
+		end
+		UI.Refresh()
+	end
+	row:SetScript("OnClick", pick)
+	row.radio:SetScript("OnClick", pick)
+	AddItemHover(row, function(r)
+		return r.def
+	end)
+	return row
+end
+
 -------------------------------------------------------------------------------------------
 -- Drag and drop (edit mode): drag an item onto a category header to move it there, or onto
 -- another item to put it just above that one.
@@ -1767,10 +1836,28 @@ local function CreateItemRow(parent)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", row.check, "RIGHT", 2, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
 	row.name = Text(row, "GameFontHighlight", "")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -(COLS.plan + 8), 0)
 	row.name:SetWordWrap(false)
+
+	-- weaker versions of this item, folded underneath
+	row.alts = IconButton(row, TEX.plus, 14, "")
+	row.alts:SetPoint("LEFT", 2, 0)
+	row.alts:SetScript("OnClick", function()
+		local key = row.def.key
+		UI.altOpen[key] = not UI.altOpen[key] or nil
+		UI.Refresh()
+	end)
+	row.alts:SetScript("OnEnter", function(self)
+		local def = row.def
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Other versions", 1, 1, 1)
+		GameTooltip:AddLine("Weaker but cheaper versions of " .. (def.topName or def.name or "this item") .. ". Open to pick one instead; the amounts stay the same.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	row.alts:SetScript("OnLeave", GameTooltip_Hide)
 
 	row.plan = Text(row, "GameFontDisableSmall", "")
 	row.plan:SetPoint("LEFT", row, "RIGHT", -COLS.plan, 0)
@@ -2221,7 +2308,15 @@ function UI.RefreshPrepare()
 					row.revert:SetShown(def.overridden and true or false)
 					row.edit:SetShown(UI.editMode and true or false)
 					row.remove:SetShown(UI.editMode and true or false)
+					if def.picked then
+						name = name .. " |cff888888(instead of " .. (def.topName or "?") .. ")|r"
+					end
 					row.name:SetText(name)
+					row.lock:SetShown(def.id and ns.IsSoulbound(def.id) or false)
+					row.alts:SetShown(def.alts ~= nil)
+					if def.alts then
+						row.alts:SetNormalTexture(UI.altOpen[def.key] and TEX.minus or TEX.plus)
+					end
 					SetConflictIcon(row, def, row.name)
 					SetCooldownIcon(row, def, row.name)
 					FitItemHover(row)
@@ -2229,6 +2324,28 @@ function UI.RefreshPrepare()
 					local active = def.on and def.applies
 					row:SetAlpha(active and 1 or 0.45)
 					row.have:SetText((active and (def.have > 0 and "|cffffffff" or "|cff888888") or "|cffaaaaaa") .. def.have .. "|r")
+					if def.alts and UI.altOpen[def.key] then
+						local top = def.topID or def.id
+						for _, altID in ipairs(def.alts) do
+							local ar = list:Acquire("alt", UI.CreateAltRow, ROW_H - 2)
+							ar.parentDef, ar.altID = def, altID
+							local chosen = (def.id == altID)
+							ar.radio:SetChecked(chosen)
+							local adef = { id = altID, name = ns.Database.Name(altID) or ("item:" .. altID) }
+							ar.def = adef
+							ar.icon:SetTexture(ns.ItemIcon(adef))
+							ar.lock:SetShown(ns.IsSoulbound(altID))
+							local label = ns.ItemQualityColor(adef) .. ns.ItemName(adef) .. "|r"
+							if altID == top then
+								label = label .. " |cff888888(strongest)|r"
+							end
+							ar.name:SetText(label)
+							local price = ns.PricesAvailable() and ns.ItemPrice(altID)
+							local have = ns.bagCounts[altID] or 0
+							ar.info:SetText(string.format("%s%d in bags|r%s", have > 0 and "|cffffffff" or "|cff888888", have,
+								price and ("   " .. ns.FormatMoney(price)) or ""))
+						end
+					end
 				end
 			end
 			if #items == 0 then
@@ -2408,6 +2525,7 @@ local function CreateReadyRow(parent)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", row.status, "RIGHT", 6, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
 	row.name = Text(row, "GameFontHighlight", "")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	row.count = Text(row, "GameFontHighlight", "")
@@ -2597,6 +2715,7 @@ function UI.RefreshReady()
 			row.def = def
 			row.status:SetTexture(def.readyState == "full" and TEX.ready or (def.readyState == "partial" and TEX.waiting or TEX.notReady))
 			row.icon:SetTexture(ns.ItemIcon(def))
+			row.lock:SetShown(def.id and ns.IsSoulbound(def.id) or false)
 			row.name:SetText(ns.ItemQualityColor(def) .. def.displayName .. "|r")
 			SetConflictIcon(row, def, row.name)
 			FitItemHover(row)
@@ -4027,6 +4146,7 @@ local function CreateSendRow(parent)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", row.check, "RIGHT", 2, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
 	row.name = Text(row, "GameFontHighlight", "")
 	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	row.name:SetWidth(230)
@@ -4265,6 +4385,7 @@ function UI.RefreshSendDialog(keepRows)
 		row.cand = c
 		row.check:SetChecked(c.checked)
 		row.icon:SetTexture(ns.ItemIcon(c.def))
+		row.lock:SetShown(c.soulbound and true or false)
 		row.name:SetText(ns.ItemQualityColor(c.def) .. c.name .. "|r" .. (c.soulbound and " |cffff8800(soulbound)|r" or ""))
 		SetConflictIcon(row, c.def, row.name)
 		row.mats:SetShown(c.recipe ~= nil)

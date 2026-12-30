@@ -174,6 +174,7 @@ function ns.InitDB()
 	end
 	db.learned.prof = db.learned.prof or {}
 	db.learned.bop = db.learned.bop or {}
+	db.learned.items = db.learned.items or {}
 	db.learned.recipes = db.learned.recipes or {}
 	db.chars = db.chars or {}
 
@@ -618,7 +619,7 @@ end
 -- name / id / category. Planning numbers live per spec (see spec entries).
 -------------------------------------------------------------------------------------------
 local DEF_FIELDS = { "name", "id", "cat", "note" }
-local PLAN_FIELDS = { "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "raids", "stack" }
+local PLAN_FIELDS = { "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "raids", "stack", "pick" }
 ns.PLAN_FIELDS = PLAN_FIELDS
 
 function ns.GetDef(key)
@@ -757,6 +758,10 @@ function ns.LookupItemID(name)
 	if ok and type(id) == "number" then
 		return id
 	end
+	local fromDB = ns.Database and ns.Database.FindByName(name)
+	if fromDB then
+		return fromDB
+	end
 	-- SharedForeverUI2 ships a full Forever item-name catalog; use it if present.
 	local catalog = _G.SharedForeverUI2_ItemCatalogNames
 	if type(catalog) == "table" then
@@ -879,7 +884,7 @@ function ns.GetRaidOverrides(specKey, raidKey)
 	return state.raidOverrides[raidKey]
 end
 
-local RAID_FIELDS = { "on", "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist" }
+local RAID_FIELDS = { "on", "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "pick" }
 
 -- Sets raid-specific values; values equal to the General list are dropped.
 function ns.SetRaidFields(specKey, raidKey, key, fields)
@@ -974,7 +979,30 @@ function ns.GetEffective(specKey, key, raidKey, generalOnly)
 	def.mode = def.mode or "fixed"
 	def.mult = def.mult or 1
 	def.charges = def.charges or 1
+	ns.ApplyPick(def)
 	return def
+end
+
+-- Alternatives: a row can use a weaker version of its item (entry.pick = that item's ID).
+-- Everything else about the row stays the same: amounts, category, raid changes.
+function ns.ApplyPick(def)
+	local alts = ns.Alternatives and ns.Alternatives(def.id)
+	def.alts = alts
+	if not (alts and def.pick and def.pick ~= def.id) then
+		def.pick = nil
+		return
+	end
+	for _, id in ipairs(alts) do
+		if id == def.pick then
+			def.topID, def.topName = def.id, def.name
+			def.id = id
+			def.name = (ns.Database and ns.Database.Name(id)) or def.name
+			def.picked = true
+			def.minLevel = ns.ItemMinLevel(id, def.minLevel)
+			return
+		end
+	end
+	def.pick = nil
 end
 
 function ns.SetSpecFields(specKey, key, fields)
@@ -1275,6 +1303,10 @@ function ns.IsSoulbound(id)
 			return bindType == 1 or bindType == 4
 		end
 	end
+	local known = ns.Database and ns.Database.Soulbound(id)
+	if known ~= nil then
+		return known
+	end
 	return ns.db.learned.bop[id] == true
 end
 
@@ -1451,7 +1483,7 @@ function ns.ItemMinLevel(id, fallback)
 			return minLevel
 		end
 	end
-	return fallback
+	return (ns.Database and ns.Database.MinLevel(id)) or fallback
 end
 
 -- Best rung of a leveling row for a level (nil below the first rung).
@@ -1617,6 +1649,11 @@ function ns.ScanBags()
 	if rec then
 		rec.bags = counts
 	end
+	if ns.Database then
+		for id in pairs(counts) do
+			ns.Database.Learn(id)
+		end
+	end
 end
 
 function ns.ScanBank()
@@ -1627,6 +1664,11 @@ function ns.ScanBank()
 			rec.bank = counts
 			rec.bankNames = names
 			rec.bankTime = time()
+		end
+		if ns.Database then
+			for id in pairs(counts) do
+				ns.Database.Learn(id)
+			end
 		end
 	end
 end
@@ -3082,7 +3124,7 @@ end
 -- hold only what that one changes (empty cells = same as General).
 -------------------------------------------------------------------------------------------
 local CSV_MAGIC = "ConsumePrep setup"
-local CSV_FIELDS = { "mode", "dur", "fixed", "perBoss", "trash", "rate", "mult", "charges", "persist" }
+local CSV_FIELDS = { "mode", "dur", "fixed", "perBoss", "trash", "rate", "mult", "charges", "persist", "pick" }
 local CSV_HEADER = { "list", "category", "item_id", "item", "use" }
 for _, f in ipairs(CSV_FIELDS) do
 	CSV_HEADER[#CSV_HEADER + 1] = f

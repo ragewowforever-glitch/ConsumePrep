@@ -17,6 +17,7 @@ Recipes.lua
 ItemDB.lua
 WhatsNew.lua
 Core.lua
+Database.lua
 UI.lua
 Widgets.lua
 DBBuilder.lua
