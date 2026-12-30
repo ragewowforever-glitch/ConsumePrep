@@ -190,7 +190,7 @@ local function CreateRaidCheckRow(parent)
 			for _, bucket in ipairs({ "flask", "elixir", "food", "other" }) do
 				for _, b in ipairs(e[bucket]) do
 					any = true
-					GameTooltip:AddDoubleLine(b.name, fmtTime(b.remaining), 1, 1, 1, 0.7, 0.7, 0.7)
+					GameTooltip:AddDoubleLine(b.name, fmtTime(ns.TimeLeft(b)), 1, 1, 1, 0.7, 0.7, 0.7)
 				end
 			end
 			if not any then

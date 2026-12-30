@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Check → Raid: in a raid your own row now updates as soon as you eat or drink (it kept the old
+  time left), and the time left on every row counts down instead of freezing between reads.
+
 ## v0.8.1
 
 - The CurseForge links (Settings → About, the update notice, the bug-report form) use the new

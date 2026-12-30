@@ -667,6 +667,21 @@ do
 		ns.BuildGroupCheck()
 		check(reads == 3, "roster change: everyone read again")
 		check(not ns.IsGroupUnit("nameplate3") and not ns.IsGroupUnit("target") and ns.IsGroupUnit("raid12"), "only group units count")
+		-- in a raid you are "raidN" in the list, but your own buff changes come as "player"
+		local realGUID, realInRaid, realNum = UnitGUID, IsInRaid, GetNumGroupMembers
+		UnitGUID = function(u) return (u == nil or u == "player" or u == "raid1") and "Player-1-ABC" or ("Player-1-" .. u) end
+		IsInRaid, GetNumGroupMembers = function() return true end, function() return 1 end
+		ns.ResetGroupCheckCache()
+		ns.BuildGroupCheck()
+		reads = 0
+		ns.BuildGroupCheck()
+		check(reads == 0, "raid: unchanged, nothing read again")
+		ns.MarkGroupUnitDirty("player")
+		ns.BuildGroupCheck()
+		check(reads == 1, "raid: your own buff change refreshes your raid row (" .. reads .. ")")
+		UnitGUID, IsInRaid, GetNumGroupMembers = realGUID, realInRaid, realNum
+		ns.ResetGroupCheckCache()
+		check(ns.TimeLeft({ expires = GetTime() + 90, remaining = 5 }) >= 89, "time left counts from the expiry, not a frozen number")
 		C_UnitAuras.GetAuraDataByIndex = real
 	end
 	local text = ns.GroupReportText(group)

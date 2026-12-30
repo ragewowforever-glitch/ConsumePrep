@@ -3217,10 +3217,23 @@ end
 -- who came into range or reconnected are read again, so a 40-player raid stays cheap.
 local groupCache, groupDirty = {}, {}
 
+-- Marked by GUID too: in a raid your own changes come as "player" but your row is "raidN".
 function ns.MarkGroupUnitDirty(unit)
 	if unit then
 		groupDirty[unit] = true
+		local guid = UnitGUID and UnitGUID(unit)
+		if guid and not issecretvalue(guid) then
+			groupDirty[guid] = true
+		end
 	end
+end
+
+-- Seconds left on a buff read earlier (the cached row keeps its expiry, not a frozen count).
+function ns.TimeLeft(b)
+	if b and b.expires then
+		return math.max(0, b.expires - GetTime())
+	end
+	return b and b.remaining
 end
 
 function ns.IsGroupUnit(unit)
@@ -3247,7 +3260,7 @@ function ns.BuildGroupCheck()
 			local entry
 			-- (time left is shown, so nothing older than 30 s is reused)
 			if cached and cached.state == state and cached.unit == unit and not groupDirty[unit]
-				and GetTime() - (cached.readAt or 0) < 30 then
+				and not (guid and groupDirty[guid]) and GetTime() - (cached.readAt or 0) < 30 then
 				entry = cached
 			else
 				entry = ns.ReadGroupMember(unit, state, index)
@@ -3258,6 +3271,7 @@ function ns.BuildGroupCheck()
 			end
 			groupDirty[unit] = nil
 			if guid then
+				groupDirty[guid] = nil
 				seenGUID[guid] = true
 			end
 			list[#list + 1] = entry
@@ -3294,11 +3308,13 @@ function ns.ReadGroupMember(unit, state, index)
 				if def.stack == "food" then
 					bucket = "food"
 				end
-				table.insert(entry[bucket], { name = ns.ItemName(def), remaining = ns.AuraRemaining(aura) })
+				local rem = ns.AuraRemaining(aura)
+				table.insert(entry[bucket], { name = ns.ItemName(def), remaining = rem, expires = rem and GetTime() + rem })
 			end
 		end
 		if #entry.food == 0 and auras.byName[WELL_FED] then
-			table.insert(entry.food, { name = "Well Fed", remaining = ns.AuraRemaining(auras.byName[WELL_FED]) })
+			local rem = ns.AuraRemaining(auras.byName[WELL_FED])
+			table.insert(entry.food, { name = "Well Fed", remaining = rem, expires = rem and GetTime() + rem })
 		end
 	end
 	return entry
