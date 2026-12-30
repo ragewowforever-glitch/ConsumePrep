@@ -360,31 +360,6 @@ function AH.Finish()
 end
 
 -- a small button on the Auction House window itself
-function AH.AddButton()
-	local frame = _G.AuctionHouseFrame
-	if AH.button or not frame then
-		return
-	end
-	local b = CreateFrame("Button", "ConsumePrepAHScan", frame, "UIPanelButtonTemplate")
-	b:SetSize(150, 22)
-	b:SetText("ConsumePrep scan")
-	b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -30, -1)
-	b:SetScript("OnClick", function()
-		local ok, why = AH.Start()
-		if not ok then
-			ns.Print("%s", why)
-		end
-	end)
-	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-		GameTooltip:SetText("ConsumePrep: scan consumables", 1, 1, 1)
-		GameTooltip:AddLine("Asks the Auction House for every consumable listed right now and adds any ConsumePrep doesn't know yet to its item database.", nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	b:SetScript("OnLeave", GameTooltip_Hide)
-	AH.button = b
-end
-
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
 	"AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE" }) do
@@ -393,7 +368,9 @@ end
 f:SetScript("OnEvent", function(_, event)
 	if event == "AUCTION_HOUSE_SHOW" then
 		AH.open = true
-		AH.AddButton()
+		if ns.UI and ns.UI.AHTabShow then
+			ns.UI.AHTabShow()
+		end
 	elseif event == "AUCTION_HOUSE_CLOSED" then
 		AH.open = false
 		if AH.scanning then
@@ -409,5 +386,8 @@ f:SetScript("OnEvent", function(_, event)
 	end
 	if AH.onChange then
 		AH.onChange()
+	end
+	if ns.UI and ns.UI.RefreshAHTab then
+		ns.UI.RefreshAHTab()
 	end
 end)

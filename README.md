@@ -368,8 +368,9 @@ want; the list, counts and Auctionator use that one. In a raid view the pick is 
 
 ConsumePrep ships its own list of Forever consumables (`ItemDB.lua`, built from the game with
 `/cprep builddb`) and learns new ones by itself: anything that passes through your bags or bank,
-and everything listed on the Auction House when you press **ConsumePrep scan** on the Auction House
-window (or *Settings → Item database → Scan the Auction House*, with the Auction House open). The
+and everything listed on the Auction House when you press **Scan consumables** on the ConsumePrep
+tab at the Auction House (or *Settings → Item database → Scan the Auction House*, with the Auction
+House open). The
 Forever item catalog from SharedForeverUI2 is used too if you have it, but it isn't needed.
 
 ---
@@ -484,6 +485,21 @@ extra is scanned):
 
 Prices are only as fresh as your last Auctionator scan; items Auctionator has never seen are left
 out of the total (the Send window says how many).
+
+---
+
+## At the Auction House
+
+The Auction House gets a **ConsumePrep** tab next to Buy and Sell (turn it off in *Settings → Item
+database*).
+
+- **For:** pick the raid, activity or General list. It starts on what Readiness shows.
+- Every item shows `have / need`, the price (with Auctionator) and a **Buy N** button. Buy opens
+  the game's own buy page for that item with the amount filled in; you confirm the price there.
+- **Only what I'm missing** (on) hides what you already have enough of. Soulbound items can't be
+  bought; *Send to Auctionator* can shop for their materials.
+- **Scan consumables** teaches ConsumePrep every consumable listed right now.
+- **Send to Auctionator** and the missing items' total cost are at the bottom.
 
 ---
 
@@ -635,7 +651,7 @@ the one you used last.
 | **Planning** | **Safety buffer** (extra % on every amount, default 0 %). **Subtract what I already own** (on), **Count my bank** (on, uses your last bank visit), **Count items on my alts** (off, needs Syndicator / Baganator). **Hide items that need a profession I don't have** (on) and **Hide items above my level** (on). **Read buff duration and charges from tooltips** (on) with **Re-read tooltips**. **Auctionator list name** (`%s` = class and spec). |
 | **Look & feel** | **Size** of the windows, 70 % to 200 %, text and layout together. **Font** and **Style** (plain, outline, thick outline), with a live **preview**. **Show buff tracker**, **Lock** it, **Reset position**, and **Show minimap button**. |
 | **Notifications** | Readiness in chat when you enter a raid; a note when you level into new consumables; *What's new* after an update; the tutorial on next open. |
-| **Item database** | How many consumables ConsumePrep knows (shipped and learned), **Open the item browser**, and **Scan the Auction House** (warns you if the Auction House isn't open). |
+| **Item database** | How many consumables ConsumePrep knows (shipped and learned), **Open the item browser**, **Show the ConsumePrep tab at the Auction House**, and **Scan the Auction House** (warns you if the Auction House isn't open). |
 | **Import / Export** | See [Import / Export](#import--export). |
 | **Help & feedback** | **Start tutorial**, **Setup...**, **What's new**, **Report a bug**, **Suggest a feature**, a link to this guide, and every chat command. |
 | **About** | Version, GitHub and CurseForge links, and which helper addons (Auctionator, Syndicator, the Forever item catalog) were found, plus your professions. |

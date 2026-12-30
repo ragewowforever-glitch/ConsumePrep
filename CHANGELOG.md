@@ -7,8 +7,10 @@
   with type, level and buyable filters and one-click **Add**.
 - **Own item database**: ConsumePrep ships its own Forever consumable list and learns new items
   from your bags, bank and the Auction House. No other addon needed.
-- **Auction House scan**: a *ConsumePrep scan* button on the Auction House window, also in
-  Settings > Item database (it tells you to open the Auction House first).
+- **ConsumePrep tab at the Auction House**: your shopping list for a raid or activity with
+  have / need, prices and a **Buy** button that opens the game's buy page with the amount filled in.
+- **Auction House scan**: *Scan consumables* on that tab, also in Settings > Item database
+  (it tells you to open the Auction House first).
 - **Weaker versions**: items like Mighty Rage Potion have a **+** to pick a cheaper version
   (Great Rage Potion, Rage Potion), for the General list or one raid.
 - **Soulbound lock** on item icons everywhere, so you can see what the Auction House won't have.

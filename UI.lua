@@ -578,6 +578,11 @@ end
 -------------------------------------------------------------------------------------------
 local function ShowItemTooltip(owner, def, rows)
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	if def.plain then
+		GameTooltip:SetItemByID(def.id)
+		GameTooltip:Show()
+		return
+	end
 	if def.id then
 		GameTooltip:SetItemByID(def.id)
 	else
@@ -3789,7 +3794,16 @@ function UI.BuildSettingsPage(outer)
 			UI.OpenBrowser()
 		end)
 
-		L.heading("Find new consumables on the Auction House")
+		L.heading("At the Auction House")
+		cur = L.line(26)
+		local tabCheck = Check(L.body, "Show the ConsumePrep tab at the Auction House", function(on)
+			ns.db.settings.ahTab = on
+			UI.AHTabShow()
+		end, "A tab next to Buy and Sell with your shopping list, a Buy button for each item and the scan.")
+		tabCheck:SetPoint("TOPLEFT", 4, cur)
+		S.updaters[#S.updaters + 1] = function()
+			tabCheck:SetChecked(ns.db.settings.ahTab ~= false)
+		end
 		cur = L.line(30)
 		local scan = Button(L.body, "Scan the Auction House", 180, 22)
 		scan:SetPoint("TOPLEFT", 4, cur)
@@ -3808,7 +3822,7 @@ function UI.BuildSettingsPage(outer)
 			end
 		end
 		L.note("Asks the Auction House for every consumable listed right now and adds the ones ConsumePrep", 16)
-		L.note("doesn't know. The same button is on the Auction House window. Anything you or Auctionator", 16)
+		L.note("doesn't know. The same button is on the ConsumePrep tab at the Auction House. Anything you or Auctionator", 16)
 		L.note("search for there is remembered too.", 16)
 
 		L.heading("For the addon author")
@@ -4825,7 +4839,7 @@ local function CreateBrowserRow(parent)
 		UI.RefreshBrowser()
 	end)
 	AddItemHover(row, function(r)
-		return r.result and { id = r.result.id, name = r.result.name }
+		return r.result and { id = r.result.id, name = r.result.name, plain = true }
 	end)
 	row:SetScript("OnClick", function(self)
 		if IsShiftKeyDown() and self.result then
@@ -5042,14 +5056,11 @@ local function CreateGuidePick(parent)
 	row.icon:SetSize(22, 22)
 	row.icon:SetPoint("TOPLEFT", 10, -3)
 	row.lock = UI.SoulboundBadge(row, row.icon)
-	row.hover = CreateFrame("Frame", nil, row)
 	row.name = Text(row, "GameFontHighlight", "")
 	row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 0)
 	row.name:SetPoint("RIGHT", row, "RIGHT", -110, 0)
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
-	row.hover:SetPoint("TOPLEFT", row.icon, "TOPLEFT")
-	row.hover:SetPoint("BOTTOMRIGHT", row.name, "BOTTOMRIGHT")
 	row.why = Text(row, "GameFontDisableSmall", "")
 	row.why:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
 	row.why:SetPoint("RIGHT", row, "RIGHT", -110, 0)
@@ -5061,8 +5072,8 @@ local function CreateGuidePick(parent)
 		UI.AddFromBrowser({ id = row.id, name = row.itemName, sub = rec and rec[2] })
 		UI.RefreshGuide()
 	end)
-	AddItemHover(row.hover, function()
-		return row.id
+	AddItemHover(row, function(r)
+		return r.id and { id = r.id, name = r.itemName, plain = true }
 	end)
 	return row
 end
@@ -5201,6 +5212,377 @@ function UI.OpenRaidGuide(raidKey)
 	GD.raidKey = raidKey
 	GD:Show()
 	UI.RefreshGuide()
+end
+
+-------------------------------------------------------------------------------------------
+-- Auction House tab: your shopping list next to the game's Buy and Sell tabs
+-------------------------------------------------------------------------------------------
+local AT = { onlyMissing = true }
+UI.AHTabState = AT
+
+local function ahFrame()
+	return _G.AuctionHouseFrame
+end
+
+local function ahKey()
+	local key = ns.db.ahTabFor
+	if key == "GENERAL" then
+		return nil
+	end
+	if key and ns.ContextEnabled(key) then
+		return key
+	end
+	key = UI.ReadyRaid()
+	if key and ns.ContextEnabled(key) then
+		return key
+	end
+	local first = ns.ActiveContexts()[1]
+	return first and first.key
+end
+
+-- Opens the game's own buy page for the item with the amount filled in: you still confirm
+-- the price there.
+function UI.AHBuy(id, name, qty)
+	local frame = ahFrame()
+	if not (frame and C_AuctionHouse) then
+		return false
+	end
+	AT.Show(false)
+	local ok = pcall(function()
+		local itemKey = C_AuctionHouse.MakeItemKey(id)
+		-- the game needs to know the item first, or it opens the wrong page
+		local info = C_AuctionHouse.GetItemKeyInfo and C_AuctionHouse.GetItemKeyInfo(itemKey)
+		assert(info or not C_AuctionHouse.GetItemKeyInfo)
+		frame:SelectBrowseResult({ itemKey = itemKey, minPrice = ns.ItemPrice(id) or 0, totalQuantity = 0 })
+	end)
+	if not ok then
+		-- fallback: a plain search for the name on the Buy tab
+		pcall(function()
+			frame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+			frame.SearchBar:SetSearchText(name)
+			frame.SearchBar:StartSearch()
+		end)
+		return true
+	end
+	local function setQty()
+		local cb = frame.CommoditiesBuyFrame
+		local buy = type(cb) == "table" and cb.BuyDisplay
+		if not (type(buy) == "table" and qty and qty > 0) then
+			return
+		end
+		if buy.SetQuantitySelected then
+			pcall(buy.SetQuantitySelected, buy, qty)
+		elseif buy.QuantityInput and buy.QuantityInput.SetQuantity then
+			pcall(buy.QuantityInput.SetQuantity, buy.QuantityInput, qty)
+		end
+	end
+	C_Timer.After(0.2, setQty)
+	C_Timer.After(1, setQty)
+	return true
+end
+
+local function CreateAHRow(parent)
+	local row = CreateFrame("Button", nil, parent)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(22, 22)
+	row.icon:SetPoint("LEFT", 8, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
+	row.name = Text(row, "GameFontHighlight", "")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -330, 0)
+	row.name:SetJustifyH("LEFT")
+	row.name:SetWordWrap(false)
+	row.count = Text(row, "GameFontHighlight", "")
+	row.count:SetPoint("RIGHT", row, "RIGHT", -250, 0)
+	row.price = Text(row, "GameFontHighlightSmall", "")
+	row.price:SetPoint("RIGHT", row, "RIGHT", -130, 0)
+	row.buy = Button(row, "Buy", 110, 20)
+	row.buy:SetPoint("RIGHT", -10, 0)
+	row.buy:SetMotionScriptsWhileDisabled(true)
+	row.buy:SetScript("OnClick", function()
+		local e = row.entry
+		UI.AHBuy(e.def.id, e.name, e.short > 0 and e.short or e.need)
+	end)
+	row.buy:SetScript("OnEnter", function(self)
+		local e = row.entry
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		if e.soulbound then
+			GameTooltip:SetText("Soulbound", 1, 1, 1)
+			GameTooltip:AddLine("This isn't sold on the Auction House." .. (e.recipe and " Use Send to Auctionator to shop for what it's made from." or ""), nil, nil, nil, true)
+		else
+			GameTooltip:SetText("Buy " .. e.name, 1, 1, 1)
+			GameTooltip:AddLine("Opens the Auction House's buy page with the amount filled in. You confirm the price there.", nil, nil, nil, true)
+		end
+		GameTooltip:Show()
+	end)
+	row.buy:SetScript("OnLeave", GameTooltip_Hide)
+	AddItemHover(row, function(r)
+		return r.entry and r.entry.def
+	end)
+	return row
+end
+
+function UI.RefreshAHTab()
+	local P = AT.panel
+	if not (P and P:IsShown()) then
+		return
+	end
+	local spec = UI.GetViewSpec()
+	local key = ahKey()
+	local raid = key and ns.RaidByKey(key)
+	P.forBtn:SetText("For: " .. (raid and raid.name or "General list"))
+	P.only:SetChecked(AT.onlyMissing)
+	local AH = ns.AHScan
+	P.scan:SetText(AH.scanning and "Scanning..." or "Scan consumables")
+	P.send:SetEnabled(ns.AuctionatorAvailable())
+	local list = P.list
+	list:Begin()
+	local total, missingCost, unpriced = 0, 0, 0
+	for _, e in ipairs(ns.SendCandidates(spec, key)) do
+		if not AT.onlyMissing or e.short > 0 then
+			total = total + 1
+			local row = list:Acquire("item", CreateAHRow, ROW_H + 6)
+			row.entry = e
+			row.icon:SetTexture(e.def.icon or (e.def.id and select(5, C_Item.GetItemInfoInstant(e.def.id))) or 134400)
+			row.lock:SetShown(e.soulbound and true or false)
+			row.name:SetText(e.name)
+			local color = e.short == 0 and "|cff55ff55" or (e.have > 0 and "|cffffcc44" or "|cffff5555")
+			row.count:SetText(string.format("%s%d|r / %d", color, e.have, e.need))
+			local price = e.def.id and ns.ItemPrice(e.def.id)
+			if price then
+				row.price:SetText(ns.FormatMoney(price) .. " |cff888888each|r")
+				missingCost = missingCost + price * e.short
+			else
+				row.price:SetText("|cff888888no price|r")
+				if e.short > 0 then
+					unpriced = unpriced + 1
+				end
+			end
+			local n = e.short > 0 and e.short or e.need
+			row.buy:SetText(e.soulbound and "Soulbound" or ("Buy " .. n))
+			row.buy:SetEnabled(not e.soulbound and e.def.id ~= nil)
+		end
+	end
+	if total == 0 then
+		local row = list:Acquire("empty", function(parent)
+			local r = CreateFrame("Frame", nil, parent)
+			r.text = Text(r, "GameFontHighlight", "")
+			r.text:SetPoint("LEFT", 12, 0)
+			return r
+		end, 40)
+		row.text:SetText(AT.onlyMissing and "|cff55ff55You have everything for this.|r Untick \"Only what I'm missing\" to see the whole list." or "Nothing planned. Add items on ConsumePrep's Prepare tab.")
+	end
+	list:Finish()
+	if ns.PricesAvailable() then
+		P.total:SetText(string.format("Missing items cost about |cffffffff%s|r%s", ns.FormatMoney(missingCost),
+			unpriced > 0 and string.format(" |cff888888(+%d without a price)|r", unpriced) or ""))
+	else
+		P.total:SetText("|cff888888Prices need Auctionator.|r")
+	end
+	if AH.last then
+		P.scanInfo:SetText(string.format("Last scan %s: %d new", AH.last.at, AH.last.new))
+	else
+		P.scanInfo:SetText("Teaches ConsumePrep new items")
+	end
+end
+
+local function buildPanel(frame)
+	local P = CreateFrame("Frame", "ConsumePrepAHPanel", frame, "BackdropTemplate")
+	P:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -58)
+	P:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 28)
+	P:SetFrameLevel((frame:GetFrameLevel() or 1) + 40)
+	P:EnableMouse(true)
+	local bg = P:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.05, 0.05, 0.07, 0.97)
+	local title = Text(P, "GameFontNormalLarge", "ConsumePrep shopping list")
+	title:SetPoint("TOPLEFT", 14, -12)
+	P.forBtn = Button(P, "For", 200, 22)
+	P.forBtn:SetPoint("LEFT", title, "RIGHT", 16, 0)
+	P.forBtn:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			root:CreateRadio("General list", function()
+				return ahKey() == nil
+			end, function()
+				ns.db.ahTabFor = "GENERAL"
+				UI.RefreshAHTab()
+			end)
+			for _, c in ipairs(ns.ActiveContexts()) do
+				root:CreateRadio(c.name, function()
+					return ahKey() == c.key
+				end, function()
+					ns.db.ahTabFor = c.key
+					UI.RefreshAHTab()
+				end)
+			end
+		end)
+	end)
+	P.only = Check(P, "Only what I'm missing", function(on)
+		AT.onlyMissing = on
+		UI.RefreshAHTab()
+	end)
+	P.only:SetPoint("LEFT", P.forBtn, "RIGHT", 14, 0)
+	P.scan = Button(P, "Scan consumables", 140, 22)
+	P.scan:SetPoint("TOPRIGHT", -12, -10)
+	P.scan:SetScript("OnClick", function()
+		UI.StartAHScan()
+		UI.RefreshAHTab()
+	end)
+	P.scan:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText("Scan consumables", 1, 1, 1)
+		GameTooltip:AddLine("Asks the Auction House for every consumable listed right now and adds any ConsumePrep doesn't know yet to its item database.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	P.scan:SetScript("OnLeave", GameTooltip_Hide)
+	P.scanInfo = Text(P, "GameFontDisableSmall", "")
+	P.scanInfo:SetPoint("TOPRIGHT", P.scan, "BOTTOMRIGHT", 0, -3)
+	local head = Text(P, "GameFontDisableSmall", "Item")
+	head:SetPoint("TOPLEFT", 44, -48)
+	local headHave = Text(P, "GameFontDisableSmall", "Have / need")
+	headHave:SetPoint("TOPRIGHT", P, "TOPRIGHT", -250, -48)
+	local headPrice = Text(P, "GameFontDisableSmall", "Price")
+	headPrice:SetPoint("TOPRIGHT", P, "TOPRIGHT", -150, -48)
+	P.list = CreateList(P)
+	P.list:SetPoint("TOPLEFT", 4, -64)
+	P.list:SetPoint("BOTTOMRIGHT", -6, 40)
+	P.total = Text(P, "GameFontHighlight", "")
+	P.total:SetPoint("BOTTOMLEFT", 14, 14)
+	P.send = Button(P, "Send to Auctionator", 160, 22)
+	P.send:SetPoint("BOTTOMRIGHT", -12, 10)
+	P.send:SetScript("OnClick", function()
+		UI.OpenSendDialog(ahKey())
+	end)
+	P.open = Button(P, "Open ConsumePrep", 140, 22)
+	P.open:SetPoint("RIGHT", P.send, "LEFT", -8, 0)
+	P.open:SetScript("OnClick", function()
+		if not (F and F:IsShown()) then
+			UI.Toggle()
+		end
+	end)
+	P:SetScript("OnShow", UI.RefreshAHTab)
+	P:Hide()
+	return P
+end
+
+-- Lights our tab and shows the panel (or the reverse).
+function AT.Show(on)
+	if not AT.panel then
+		return
+	end
+	AT.panel:SetShown(on)
+	if AT.tab and PanelTemplates_SelectTab then
+		if on then
+			PanelTemplates_SelectTab(AT.tab)
+			local frame = ahFrame()
+			for _, t in ipairs(frame and frame.Tabs or {}) do
+				PanelTemplates_DeselectTab(t)
+			end
+		else
+			PanelTemplates_DeselectTab(AT.tab)
+			local frame = ahFrame()
+			if frame and frame.Tabs and frame.selectedTab and PanelTemplates_UpdateTabs then
+				pcall(PanelTemplates_UpdateTabs, frame)
+			end
+		end
+	end
+end
+
+-- The bottom-edge tabs of the Auction House: the game's and other addons'.
+local function bottomTabs(frame)
+	local out, bottom = {}, frame:GetBottom()
+	if not bottom then
+		return out
+	end
+	local function take(f)
+		if f ~= AT.tab and type(f.LeftActive) == "table" and f:IsVisible() then
+			local top = f:GetTop()
+			if top and math.abs(top - bottom) < 15 then
+				out[#out + 1] = f
+			end
+		end
+	end
+	for _, f in ipairs({ frame:GetChildren() }) do
+		if f ~= AT.holder then
+			take(f)
+			if type(f.LeftActive) ~= "table" and f.GetChildren then
+				for _, c in ipairs({ f:GetChildren() }) do
+					take(c)
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function placeTab()
+	local frame = ahFrame()
+	if not (frame and AT.tab) then
+		return
+	end
+	local last, right
+	for _, t in ipairs(bottomTabs(frame)) do
+		local x = t:GetRight()
+		if x and (not right or x > right) then
+			last, right = t, x
+		end
+	end
+	AT.tab:ClearAllPoints()
+	if last then
+		AT.tab:SetPoint("TOPLEFT", last, "TOPRIGHT", 3, 0)
+	else
+		AT.tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 20, 2)
+	end
+	AT.tab:Show()
+end
+
+function UI.AHTabShow()
+	local frame = ahFrame()
+	if not frame or ns.db.settings.ahTab == false then
+		if AT.tab then
+			AT.tab:Hide()
+		end
+		return
+	end
+	if not AT.tab then
+		AT.holder = CreateFrame("Frame", nil, frame)
+		AT.holder:SetSize(1, 1)
+		AT.holder:SetPoint("TOPLEFT", frame, "BOTTOMLEFT")
+		local ok, tab = pcall(CreateFrame, "Button", "ConsumePrepAHTab", AT.holder, "AuctionHouseFrameTabTemplate")
+		if not ok then
+			tab = Button(AT.holder, "ConsumePrep", 110, 28)
+		end
+		tab:SetScript("OnShow", nil)
+		tab:SetScript("OnEvent", nil)
+		tab:SetText("ConsumePrep")
+		if PanelTemplates_TabResize and tab.LeftActive then
+			pcall(PanelTemplates_TabResize, tab, 20, nil, 70)
+		end
+		tab:SetScript("OnClick", function()
+			if PlaySound and SOUNDKIT then
+				PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+			end
+			AT.Show(not AT.panel:IsShown())
+		end)
+		AT.tab = tab
+		AT.panel = buildPanel(frame)
+		if frame.SetDisplayMode then
+			hooksecurefunc(frame, "SetDisplayMode", function()
+				if AT.panel:IsShown() then
+					AT.Show(false)
+				end
+			end)
+		end
+		if PanelTemplates_DeselectTab then
+			pcall(PanelTemplates_DeselectTab, tab)
+		end
+	end
+	AT.tab:Hide()
+	-- after other addons have put their tabs down
+	C_Timer.After(0.2, placeTab)
 end
 
 function UI.OpenEditor(key, catKey, prefill)

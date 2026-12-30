@@ -6,6 +6,8 @@ ns.WHATS_NEW = {
 	{
 		version = "0.5.0",
 		items = {
+			{ "Shop from the Auction House",
+				"The Auction House has a |cffffd100ConsumePrep|r tab: what you're missing for your raid, with prices and a Buy button that fills in the amount." },
 			{ "Find any consumable",
 				"|cffffd100Add item|r now opens a searchable browser of every consumable. Type a few letters (\"rage\"), filter by type or level, and click Add." },
 			{ "Cheaper versions",

@@ -1849,5 +1849,35 @@ do -- raid guides
 	_G.ConsumePrepGuide:Hide()
 end
 
+do -- Auction House tab
+	local UI = ns.UI
+	local frame = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+	local selected
+	frame.SelectBrowseResult = function(_, r) selected = r end
+	frame.Tabs = {}
+	_G.AuctionHouseFrame = frame
+	local realAH = C_AuctionHouse
+	C_AuctionHouse = { MakeItemKey = function(id) return { itemID = id } end }
+	local ok, err = pcall(UI.AHTabShow)
+	check(ok and UI.AHTabState.tab ~= nil, "AH tab created: " .. tostring(err))
+	UI.AHTabState.tab:GetScript("OnClick")(UI.AHTabState.tab)
+	check(UI.AHTabState.panel:IsShown(), "tab opens the panel")
+	UI.AHTabState.onlyMissing = false
+	ok, err = pcall(UI.RefreshAHTab)
+	check(ok, "AH tab refresh: " .. tostring(err))
+	ns.db.ahTabFor = "GENERAL"
+	ok, err = pcall(UI.RefreshAHTab)
+	check(ok, "AH tab general list: " .. tostring(err))
+	ns.db.ahTabFor = nil
+	check(UI.AHBuy(13442, "Mighty Rage Potion", 5) and selected and selected.itemKey.itemID == 13442, "Buy opens the game's buy page")
+	check(not UI.AHTabState.panel:IsShown(), "Buy hides the panel")
+	ns.db.settings.ahTab = false
+	UI.AHTabShow()
+	check(not UI.AHTabState.tab:IsShown(), "tab can be turned off")
+	ns.db.settings.ahTab = nil
+	C_AuctionHouse = realAH
+	_G.AuctionHouseFrame = nil
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)
