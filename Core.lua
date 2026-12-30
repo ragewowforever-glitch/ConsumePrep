@@ -505,16 +505,67 @@ function ns.UpdateWidgets()
 	end
 end
 
--- What to check buffs against: the raid you're in (or Dungeons in a dungeon, PvP in a
--- battleground or arena), else the one picked on the Check tab.
-function ns.CheckRaidKey()
-	local name, instanceType = GetInstanceInfo()
-	if instanceType == "raid" and name and not issecretvalue(name) and ns.GroupEnabled("RAID") then
+-- The ConsumePrep raid you're inside, by instance ID (any client language). Raids without a
+-- built-in ID are learned once: from the English zone name, or from the raid you pick while inside.
+function ns.InstanceRaidKey()
+	local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+	if instanceType ~= "raid" then
+		return nil
+	end
+	if type(instanceID) == "number" and not issecretvalue(instanceID) then
+		for _, raid in ipairs(ns.RAIDS) do
+			for _, id in ipairs(raid.instanceIDs or {}) do
+				if id == instanceID then
+					return raid.key
+				end
+			end
+		end
+		local learned = ns.root and ns.root.instances and ns.root.instances[instanceID]
+		if learned and ns.RaidByKey(learned) then
+			return learned
+		end
+	end
+	if name and not issecretvalue(name) then
 		local lname = strlower(name)
 		for _, raid in ipairs(ns.RAIDS) do
 			if lname:find(raid.match, 1, true) then
-				return raid.key, true
+				ns.LearnInstance(raid.key)
+				return raid.key
 			end
+		end
+	end
+	return nil, instanceID
+end
+
+-- Remembers the raid instance you're in as this raid (account wide).
+function ns.LearnInstance(raidKey)
+	local _, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+	if instanceType ~= "raid" or type(instanceID) ~= "number" or issecretvalue(instanceID) or not ns.root then
+		return
+	end
+	for _, raid in ipairs(ns.RAIDS) do
+		if raid.key == raidKey then
+			ns.root.instances = ns.root.instances or {}
+			ns.root.instances[instanceID] = raidKey
+		end
+	end
+end
+
+-- Picking a raid while inside a raid ConsumePrep doesn't recognise teaches it that instance.
+function ns.PickedRaidInside(raidKey)
+	if not ns.InstanceRaidKey() then
+		ns.LearnInstance(raidKey)
+	end
+end
+
+-- What to check buffs against: the raid you're in (or Dungeons in a dungeon, PvP in a
+-- battleground or arena), else the one picked on the Check tab.
+function ns.CheckRaidKey()
+	local _, instanceType = GetInstanceInfo()
+	if instanceType == "raid" and ns.GroupEnabled("RAID") then
+		local key = ns.InstanceRaidKey()
+		if key then
+			return key, true
 		end
 	elseif instanceType == "party" and ns.GroupEnabled("DUNGEON") then
 		return "DUNGEON", true
@@ -1223,7 +1274,11 @@ local UNIT_MINUTES = {
 	hr = 60, hrs = 60, hour = 60, hours = 60,
 }
 
--- Parse "Use:" text for the buff duration in minutes and a "N Charges" line.
+-- "Use:" in the client's language
+local USE_PREFIX = strlower(type(ITEM_SPELL_TRIGGER_ONUSE) == "string" and ITEM_SPELL_TRIGGER_ONUSE or "Use:")
+
+-- Parse "Use:" text for the buff duration in minutes and a "N Charges" line. The units are
+-- English; on other clients durations come from the data and from the buffs you get instead.
 -- Returns dur, charges, sure: sure = the duration came from a "... for 1 hour" phrase, which
 -- names the buff's own duration. Other durations on the line ("lasts ...", notes) are only a guess.
 function ns.ParseTooltipLines(lines)
@@ -1234,7 +1289,7 @@ function ns.ParseTooltipLines(lines)
 		if n then
 			charges = tonumber(n)
 		end
-		if lower:find("^use:") then
+		if lower:find(USE_PREFIX, 1, true) == 1 then
 			if not forDur then
 				for num, unit in lower:gmatch("for (%d+%.?%d*)%s*(%a+)") do
 					local m = UNIT_MINUTES[unit]
@@ -1413,11 +1468,39 @@ for _, p in ipairs(PROFESSIONS) do
 	PROF_BY_LOWER[strlower(p.name)] = p
 end
 
+-- "Requires %s (%d)" in the client's language, as a pattern
+local function requiresPattern()
+	local f = type(ITEM_MIN_SKILL) == "string" and ITEM_MIN_SKILL or "Requires %s (%d)"
+	f = f:gsub("%%%d%$", "%%"):gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+	f = f:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)")
+	return "^" .. f .. "$"
+end
+local localizedProfs
+local function profByName(name)
+	name = strlower(name)
+	if PROF_BY_LOWER[name] then
+		return PROF_BY_LOWER[name]
+	end
+	if not localizedProfs then
+		localizedProfs = {}
+		local getName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+		for _, p in ipairs(PROFESSIONS) do
+			local ok, n = pcall(getName, p.spells[1])
+			if ok and type(n) == "string" and not issecretvalue(n) then
+				localizedProfs[strlower(n)] = p
+			end
+		end
+	end
+	return localizedProfs[name]
+end
+
 function ns.ParseProfessionRequirement(lines)
+	local pattern = requiresPattern()
 	for _, text in ipairs(lines) do
-		local name, rank = text:match("^Requires (.-) %((%d+)%)$")
-		if name and PROF_BY_LOWER[strlower(name)] then
-			return PROF_BY_LOWER[strlower(name)].name, tonumber(rank)
+		local name, rank = text:match(pattern)
+		local p = name and profByName(name)
+		if p then
+			return p.name, tonumber(rank)
 		end
 	end
 end
@@ -2229,7 +2312,15 @@ function ns.ReadAuras(unit)
 	return result
 end
 
+-- "Well Fed" in the client's language (spell 19705 is one of the Well Fed buffs)
 local WELL_FED = "well fed"
+do
+	local getName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+	local ok, n = pcall(getName or function() end, 19705)
+	if ok and type(n) == "string" and n ~= "" and not issecretvalue(n) then
+		WELL_FED = strlower(n)
+	end
+end
 
 -- Buffs that never come from using a consumable (camp, sleeping bag); they must not be learned
 -- as an item's buff just because they appeared right after you drank something.
@@ -2301,10 +2392,9 @@ function ns.FindItemAura(def, auras)
 	if name then
 		local short = strlower(name):gsub("^flask of the ", ""):gsub("^flask of ", ""):gsub("^elixir of the ", ""):gsub("^elixir of ", "")
 		if #short >= 5 then
-			for auraName, aura in pairs(auras.byName) do
-				if auraName == short or auraName:find(short, 1, true) or (#auraName >= 5 and short:find(auraName, 1, true)) then
-					return aura
-				end
+			-- the whole buff name only: "wisdom" must not match "Blessing of Wisdom"
+			if auras.byName[short] then
+				return auras.byName[short]
 			end
 		end
 	end
@@ -3110,7 +3200,7 @@ function ns.ExpandEntries(cands)
 				local crafts = math.ceil(c.qty / math.max(1, c.recipe.makes or 1))
 				for _, m in ipairs(c.recipe.mats) do
 					if not mats[m[1]] then
-						mats[m[1]] = { id = m[1], name = m[3], qty = 0 }
+						mats[m[1]] = { id = m[1], name = ns.ItemName({ id = m[1], name = m[3] }), qty = 0 }
 						matOrder[#matOrder + 1] = m[1]
 					end
 					mats[m[1]].qty = mats[m[1]].qty + crafts * m[2]
@@ -3600,13 +3690,9 @@ local function inRaidAlert()
 	if not ns.db.settings.readyAlert then
 		return
 	end
-	local name, instanceType = GetInstanceInfo()
-	if instanceType ~= "raid" or not name or issecretvalue(name) then
-		return
-	end
-	local lname = strlower(name)
+	local key = ns.InstanceRaidKey()
 	for _, raid in ipairs(ns.RAIDS) do
-		if lname:find(raid.match, 1, true) then
+		if raid.key == key then
 			local specKey = ns.GetCurrentSpec()
 			local r = ns.RaidReadiness(specKey, raid.key)
 			if r.missing == 0 then
@@ -3776,6 +3862,11 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.OpenSetup()
 	elseif msg == "tutorial" then
 		ns.UI.StartTutorial()
+	elseif msg == "where" then
+		local name, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+		local key = ns.InstanceRaidKey()
+		ns.Print("%s (%s), instance ID %s%s", tostring(name), tostring(instanceType), tostring(instanceID),
+			key and (" = " .. ns.RaidByKey(key).name) or "")
 	elseif msg == "news" or msg == "whatsnew" then
 		ns.UI.ShowWhatsNew()
 	elseif msg == "bug" then
@@ -3810,6 +3901,7 @@ ns.SLASH_HELP = {
 	{ "setup", "choose what you play (Leveling, PvP, Raiding, Custom)" },
 	{ "tutorial", "start the guided tutorial" },
 	{ "news", "what's new in this version" },
+	{ "where", "the raid instance you're in (and its ID)" },
 	{ "bug", "report a bug (link to a GitHub form)" },
 	{ "idea", "suggest a feature" },
 	{ "reset", "reset the current spec's list" },

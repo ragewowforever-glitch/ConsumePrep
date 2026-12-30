@@ -3077,6 +3077,7 @@ function UI.BuildCheckPage(page)
 					return ns.db.settings.checkRaid == raid.key
 				end, function()
 					ns.db.settings.checkRaid = raid.key
+					ns.PickedRaidInside(raid.key)
 					UI.Refresh()
 					ns.Tracker.Update()
 				end)

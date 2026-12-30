@@ -8,7 +8,7 @@ local _, ns = ...
 ns.RAIDS = {
 	{ key = "BD", name = "Barrow Deeps", short = "BD", size = 10, hours = 2, bosses = 8, match = "barrow" },
 	{ key = "HS", name = "Hyjal Summit", short = "Hyjal", size = 20, hours = 3, bosses = 13, match = "hyjal summit" },
-	{ key = "ONY", name = "Onyxia's Lair", short = "Ony", size = 40, hours = 1, bosses = 1, match = "onyxia" },
+	{ key = "ONY", name = "Onyxia's Lair", short = "Ony", size = 40, hours = 1, bosses = 1, match = "onyxia", instanceIDs = { 249 } },
 }
 for _, raid in ipairs(ns.RAIDS) do
 	raid.unit, raid.units = "attempt", "attempts"

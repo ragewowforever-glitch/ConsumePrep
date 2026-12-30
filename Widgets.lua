@@ -143,6 +143,7 @@ function Tracker.OpenMenu(owner)
 				return s.checkRaid == raid.key
 			end, function()
 				s.checkRaid = raid.key
+				ns.PickedRaidInside(raid.key)
 				Tracker.Update()
 				ns.RequestRefresh()
 			end)

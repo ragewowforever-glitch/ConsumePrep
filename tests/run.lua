@@ -1423,6 +1423,20 @@ do -- weapon enchants: the right stone, per hand
 	GetWeaponEnchantInfo = nil
 end
 
+do -- raids by instance ID, any language
+	local real = GetInstanceInfo
+	GetInstanceInfo = function() return "Hort von Onyxia", "raid", 9, "", 40, 0, false, 249 end
+	check(ns.InstanceRaidKey() == "ONY", "Onyxia by instance ID on a German client")
+	GetInstanceInfo = function() return "Hyjalgipfel", "raid", 9, "", 20, 0, false, 99123 end
+	check(ns.InstanceRaidKey() == nil, "unknown raid isn't guessed")
+	ns.PickedRaidInside("HS")
+	check(ns.InstanceRaidKey() == "HS", "picking the raid inside teaches its instance ID")
+	GetInstanceInfo = function() return "Barrow Deeps", "raid", 9, "", 10, 0, false, 99124 end
+	check(ns.InstanceRaidKey() == "BD" and ns.root.instances[99124] == "BD", "English name learns the instance ID")
+	ns.root.instances[99123], ns.root.instances[99124] = nil, nil
+	GetInstanceInfo = real
+end
+
 do -- spec defaults for weapon buffs, data durations
 	local function has(spec, key)
 		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e end end
