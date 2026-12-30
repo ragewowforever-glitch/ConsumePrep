@@ -8,7 +8,8 @@ Pick your spec and what you're doing, and ConsumePrep works out how many flasks,
 and food you need. It counts what you already own, sends the rest to Auctionator as a shopping list, and checks
 your buffs before the pull.
 
-- Ready-made lists for every class and spec, detected from your talents
+- Ready-made lists for every class and spec, detected from your talents, following what WoWSims
+  (the WoW Forever simulator) uses for each spec
 - A General list plus changes per raid: **Barrow Deeps**, **Hyjal Summit**, **Onyxia's Lair**
 - Lists for dungeons, open world and PvP too, and leveling rows with the best item for your level
 - Amounts from raid length and expected deaths, using the game's real buff durations

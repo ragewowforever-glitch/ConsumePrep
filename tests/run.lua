@@ -284,8 +284,9 @@ check(ns.GetHave(mystery) == 3, "name-only count from bag scan")
 check(ns.db.learned.ids["mystery brew"] == 99999, "learned id from bags")
 check(ns.LookupItemID("Mystery Brew") == 99999, "lookup learned")
 
--- conflicts: enable both crit elixirs on fury
+-- conflicts: enable both crit elixirs on fury (WoWSims ticks Mongoose; Grizzly is the alternative)
 ns.SetSpecFields("WARRIOR_FURY", "13452", { on = true })
+ns.SetSpecFields("WARRIOR_FURY", "250351", { on = true })
 local rows = ns.BuildPlan("WARRIOR_FURY")
 local conflict = false
 for _, r in ipairs(rows) do if r.key == "13452" and r.conflict then conflict = true end end
@@ -486,7 +487,10 @@ for _, c in ipairs(SD.cands) do c.checked = true end
 SD.cands[1].qty = 42
 SD.send:Click()
 local onyList = auctionatorLists[ns.ListNameFor(spec, "ONY")]
-check(onyList and #onyList == #SD.cands, "dialog sends every ticked item incl. satisfied ones")
+local buyable = 0
+for _, c in ipairs(SD.cands) do if not ns.IsSoulbound(tonumber(c.key)) then buyable = buyable + 1 end end
+-- soulbound items (healthstones) aren't sent; quest-reward buffs go as their materials
+check(onyList and #onyList >= buyable, "dialog sends every ticked item incl. satisfied ones")
 check(onyList and onyList[1]:find(";42$"), "custom amount sent: " .. tostring(onyList and onyList[1]))
 ok, err = pcall(ns.UI.OpenSendDialog, nil)
 check(ok, "open send dialog plan: " .. tostring(err))
@@ -538,6 +542,8 @@ do
 	playerAuras = { { spellId = 17626, name = "Flask of the Titans", expirationTime = 1000 + 3600 } }
 	local key, here = ns.CheckRaidKey()
 	check(key == "ONY" and here, "check raid follows current instance")
+	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = false })
+	ns.SetSpecFields("WARRIOR_FURY", "250351", { on = true })
 	local entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
 	local flask, mong
 	for _, e in ipairs(entries) do
@@ -690,22 +696,22 @@ do
 	check(not find(ns.BuildPlan(spec, { raid = "ONY" }), "274275").on, "natural flask unticked in Onyxia by default")
 	check(find(ns.BuildPlan(spec, { raid = "HS" }), "274275").on, "natural flask ticked in Hyjal")
 	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "13510").on, "titans unticked in Hyjal")
-	-- untick Brute Force for Hyjal only
-	ns.SetRaidFields(spec, "HS", "13453", { on = false })
-	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "13453").on, "override unticks in Hyjal")
-	check(find(ns.BuildPlan(spec, { raid = "BD" }), "13453").on, "other raids follow General")
-	check(find(ns.BuildPlan(spec), "13453").on, "General unchanged")
-	check(find(ns.BuildPlan(spec, { raid = "HS" }), "13453").overridden, "row marked overridden")
+	-- untick Phalanx for Hyjal only
+	ns.SetRaidFields(spec, "HS", "250329", { on = false })
+	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "250329").on, "override unticks in Hyjal")
+	check(find(ns.BuildPlan(spec, { raid = "BD" }), "250329").on, "other raids follow General")
+	check(find(ns.BuildPlan(spec), "250329").on, "General unchanged")
+	check(find(ns.BuildPlan(spec, { raid = "HS" }), "250329").overridden, "row marked overridden")
 	check(ns.CountRaidOverrides(spec, "HS") == 1, "override counted")
 	-- readiness and tracker use the raid list
 	local hasBrute = false
-	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "13453" then hasBrute = true end end
+	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "250329" then hasBrute = true end end
 	check(not hasBrute, "raid readiness respects override")
 	local bruteSlot = false
-	for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do if e.group == "brute" then bruteSlot = true end end
+	for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do if e.group == "armor" then bruteSlot = true end end
 	check(not bruteSlot, "tracker respects override")
 	-- setting it back to the General value drops the override
-	ns.SetRaidFields(spec, "HS", "13453", { on = true })
+	ns.SetRaidFields(spec, "HS", "250329", { on = true })
 	check(ns.CountRaidOverrides(spec, "HS") == 0, "same-as-General override removed")
 	-- amounts: Onyxia uses more mana potions
 	ns.SetRaidFields(spec, "ONY", "13444", { mode = "perHour", rate = 6 })
@@ -722,9 +728,9 @@ do
 	ns.ClearRaidOverrides(spec, "ONY")
 	check(ns.CountRaidOverrides(spec, "ONY") == 0, "reset raid to General")
 	-- removing an item clears its overrides
-	ns.SetRaidFields(spec, "BD", "13453", { on = false })
-	ns.RemoveItemFromSpec(spec, "13453")
-	check(ns.GetRaidOverrides(spec, "BD")["13453"] == nil, "remove clears overrides")
+	ns.SetRaidFields(spec, "BD", "250329", { on = false })
+	ns.RemoveItemFromSpec(spec, "250329")
+	check(ns.GetRaidOverrides(spec, "BD")["250329"] == nil, "remove clears overrides")
 
 	-- UI: raid view of Prepare, add-to-view, editor save
 	ns.SetSpec(spec)
@@ -825,18 +831,18 @@ do
 	ns.db.settings.showTracker = true
 
 	-- targeted resets
-	ns.SetRaidFields(spec, "HS", "250351", { on = false })
-	ns.SetRaidFields("WARRIOR_PROT", "HS", "13453", { on = false })
+	ns.SetRaidFields(spec, "HS", "13452", { on = false })
+	ns.SetRaidFields("WARRIOR_PROT", "HS", "250329", { on = false })
 	ns.ResetRaidChanges("HS", spec)
 	check(ns.CountRaidOverrides(spec, "HS") == 0 and ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 1, "reset raid for one spec")
 	ns.ResetRaidChanges("HS")
 	check(ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 0, "reset raid for all specs")
-	ns.SetSpecFields(spec, "250351", { on = false, dur = 5 })
-	ns.SetRaidFields(spec, "BD", "250351", { on = true })
+	ns.SetSpecFields(spec, "13452", { on = false, dur = 5 })
+	ns.SetRaidFields(spec, "BD", "13452", { on = true })
 	ns.AddItemToSpec(spec, "13445", true)
 	ns.SetSpecFields(spec, "13442", { on = false })
 	ns.ResetSpecCategory(spec, "ELIXIR")
-	local g = ns.GetEffective(spec, "250351")
+	local g = ns.GetEffective(spec, "13452")
 	check(g.on and g.dur ~= 5, "category reset restores tick and amounts")
 	check(not ns.GetSpecState(spec).items["13445"], "category reset removes added items")
 	check(ns.CountRaidOverrides(spec, "BD") == 0, "category reset clears its raid changes")
@@ -973,7 +979,7 @@ do
 	check(ns.db.specs.WARRIOR_PROT.items["3826"].on == false, "migration runs only once")
 	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
 	ns.InitDB()
-	local d = ns.BuildDefaultProfile("WARRIOR_PROT")
+	local d = ns.BuildDefaultProfile("DRUID_BEAR")
 	local tb, maj
 	for _, e in ipairs(d) do
 		if e.key == "3826" then tb = e end
@@ -1352,6 +1358,7 @@ do -- camp kits and objects
 	ns.CleanLearnedAuras(ns.db.learned)
 	check(ns.db.learned.aura[3826] == nil and ns.db.learned.auraDur[3826] == nil, "mislearned camp aura removed from Troll's Blood")
 	local troll
+	ns.SetSpecFields(spec, "3826", { on = true })
 	for _, e in ipairs(ns.BuildSelfCheck(spec, "WORLD")) do
 		for _, d in ipairs(e.used) do if d.key == "3826" then troll = e end end
 	end
@@ -1495,6 +1502,7 @@ do -- weapon enchants: the right stone, per hand
 		for _, d in ipairs(ns.BuildPlan(sp, { hours = 1 })) do if d.key == key then return d end end
 	end
 	ns.SetSpecFields("ROGUE_COMBAT", "8928", { on = true })
+	ns.SetSpecFields("ROGUE_COMBAT", "8985", { on = false }) -- one poison ticked
 	local saveSpec = ns.GetCurrentSpec
 	ns.GetCurrentSpec = function() return "WARRIOR_ARMS" end
 	local p = need("ROGUE_COMBAT", "8928")
@@ -1659,7 +1667,7 @@ do -- spec defaults for weapon buffs, data durations
 		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e end end
 	end
 	-- WoW Forever: stones scale feral attacks and stack with Windfury
-	check(has("DRUID_CAT", "18262") and has("DRUID_CAT", "18262").on, "cat druid: sharpening stone ticked")
+	check(has("DRUID_CAT", "12643") and has("DRUID_CAT", "12643").on, "cat druid: weightstone ticked (WoWSims)")
 	local enh = has("SHAMAN_ENH", "18262")
 	check(enh and enh.on, "enhancement: stone ticked (stacks with Windfury)")
 	check(ns.ITEMS["20750"].mainHand and not ns.ITEMS["18262"].mainHand, "oils are main-hand only")
@@ -1978,6 +1986,32 @@ do -- setup CSV export / import round trip
 	check(s3.added == 1 and s3.unresolved == 1 and s3.categories == 1 and s3.skipped == 1, "custom rows, new category, unknown list skipped")
 	ns.ResetSpec(other)
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
+end
+
+do -- WoWSims presets
+	for spec, ids in pairs(ns.WOWSIMS) do
+		check(ns.SPECS[spec] ~= nil, "WoWSims preset for a real spec: " .. spec)
+		local d = {}
+		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do d[e.key] = e end
+		for _, id in ipairs(ids) do
+			check(ns.ITEMS[tostring(id)] ~= nil, spec .. ": WoWSims item " .. id .. " is built in")
+			check(d[tostring(id)] and d[tostring(id)].on, spec .. ": WoWSims item " .. id .. " ticked")
+		end
+	end
+	local function on(spec, key)
+		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e.on end end
+	end
+	check(on("WARRIOR_FURY", "250351") == false and on("WARRIOR_FURY", "13452"), "Fury: Mongoose, Grizzly becomes the alternative")
+	check(on("PALADIN_HOLY", "250333") and on("PALADIN_HOLY", "250066"), "healer keeps elixirs WoWSims doesn't list, takes its food")
+	check(on("MAGE_FIRE", "6373"), "fire mage keeps Fire Power next to the shared mage preset")
+	check(on("WARRIOR_FURY", "L_SHARP"), "leveling rows stay")
+	check(on("WARRIOR_FURY", "13446"), "healing potions stay (sims don't model survival)")
+	check(ns.IsWowSimsPick("ROGUE_COMBAT", "8985") and not ns.IsWowSimsPick("ROGUE_COMBAT", "20844"), "WoWSims pick lookup")
+	local function hasPick(raid, spec, id)
+		for _, p in ipairs(ns.WowSimsGuidePicks(raid, spec)) do if p.id == id then return true end end
+	end
+	check(hasPick("HS", "WARRIOR_FURY", 274274) and not hasPick("ONY", "WARRIOR_FURY", 274274), "guide: natural flask only in Hyjal and Barrow Deeps")
+	check(hasPick("ONY", "MAGE_FIRE", 13512), "guide: WoWSims picks listed for the spec")
 end
 
 do -- ready check button

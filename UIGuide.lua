@@ -147,6 +147,14 @@ function UI.RefreshGuide()
 		for _, p in ipairs(ns.GuidePicks(GD.raidKey, role)) do
 			addPick(list, p)
 		end
+		local wsPicks = ns.WowSimsGuidePicks(GD.raidKey, UI.GetViewSpec())
+		if #wsPicks > 0 then
+			h = list:Acquire("heading", CreateGuideHeading, 28)
+			h.text:SetText("WoWSims picks for " .. ns.SpecLabel(UI.GetViewSpec()) .. "  |cff888888(what the simulator uses)|r")
+			for _, p in ipairs(wsPicks) do
+				addPick(list, p)
+			end
+		end
 		if guide.extras and #guide.extras > 0 then
 			h = list:Acquire("heading", CreateGuideHeading, 28)
 			h.text:SetText("For this raid")
@@ -156,7 +164,14 @@ function UI.RefreshGuide()
 		end
 		h = list:Acquire("heading", CreateGuideHeading, 28)
 		h.text:SetText("Sources  |cff888888(checked " .. ns.GUIDE_CHECKED .. "; click one for its link)|r")
+		local sourceKeys = {}
 		for _, key in ipairs(guide.sources) do
+			sourceKeys[#sourceKeys + 1] = key
+		end
+		if #wsPicks > 0 then
+			sourceKeys[#sourceKeys + 1] = "WOWSIMS"
+		end
+		for _, key in ipairs(sourceKeys) do
 			local src = ns.GUIDE_SOURCES[key]
 			local row = list:Acquire("source", CreateGuideSource, 18)
 			row.src = src

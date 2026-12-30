@@ -269,6 +269,12 @@ local MIGRATIONS = {
 		end
 	end,
 	greaterStrengthTanks = addNewDefault("9206"),
+	-- WoWSims' picks that weren't on the lists yet: added unticked, your ticks stay
+	wowsimsItems = function(state, specKey)
+		for _, id in ipairs(ns.WOWSIMS[specKey] or {}) do
+			addNewDefault(tostring(id))(state, specKey)
+		end
+	end,
 	newIntScrollsStones = function(state, specKey)
 		for _, key in ipairs({ "9179", "10308", "10306", "10307", "9421", "23123" }) do
 			addNewDefault(key)(state, specKey)
@@ -2162,6 +2168,10 @@ function ns.MarkConflicts(rows, raidSet, oneRaid)
 						shared = sa
 					end
 				end
+			end
+			-- two weapon buffs of one kind on a dual wielder: one per hand, not a clash
+			if (shared == "weapon" or shared == "poison") and a.handShared and b.handShared then
+				shared = nil
 			end
 			if shared and (oneRaid or sameRaid(a, b, raidSet)) then
 				-- same main group: only one works. Shared secondary stat: only that part is lost.

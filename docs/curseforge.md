@@ -20,7 +20,7 @@ and stone for your level).
 ## Why players use it
 
 **1. A list made for your spec.** Open it and your class and spec are already detected, with the
-consumables that spec uses. Natural flasks are only counted for Hyjal and Barrow Deeps, fire
+consumables that spec uses, following **WoWSims**, the WoW Forever simulator. Natural flasks are only counted for Hyjal and Barrow Deeps, fire
 protection only for Onyxia. Want something else? Tick the alternative you prefer, add your own
 items, or plan for an alt's spec.
 

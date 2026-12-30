@@ -178,6 +178,9 @@ add(250333, "Greater Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack =
 add(250341, "Greater Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec." })
 add(20007, "Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec (cheaper rank)." })
 add(13447, "Elixir of the Sages", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "int", "spirit" }, note = "+18 Intellect, +18 Spirit. In the crit group in WoW Forever: only one elixir's +2% crit counts." })
+add(250338, "Elixir of Sages", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "spirit" }, note = "+25 Spirit, +2% crit (WoW Forever). Only one elixir's +2% crit counts." })
+add(250348, "Elixir of the Whale", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "spirit" }, note = "+25 Spirit, +2% crit. Only one elixir's +2% crit counts." })
+add(247755, "Elixir of Minor Force", "ELIXIR", "duration", { dur = 60, stack = "physdmg", note = "+1 physical damage per hit (WoW Forever). Same slot as Bogling Root." })
 add(9088, "Gift of Arthas", "ELIXIR", "duration", { dur = 60, stack = "arthas", note = "+Shadow resistance, attackers take extra damage." })
 
 -- Food & drink (one Well Fed buff; alcohol stacks with food)
@@ -187,6 +190,10 @@ add(13928, "Grilled Squid", "FOOD", "duration", { dur = 15, stack = "food", note
 add(250068, "Savory Turtle Stew", "FOOD", "duration", { dur = 15, stack = "food", note = "+20 Stamina." })
 add(21023, "Dirge's Kickin' Chimaerok Chops", "FOOD", "duration", { dur = 15, stack = "food", note = "+Stamina." })
 add(13935, "Baked Salmon", "FOOD", "duration", { dur = 15, stack = "food", note = "+28 spell damage." })
+add(250066, "Soaring Pamplona", "FOOD", "duration", { dur = 15, stack = "food", note = "+20 Intellect (Well Fed)." })
+add(250067, "Bat Hachee", "FOOD", "duration", { dur = 15, stack = "food", note = "Well Fed. WoWSims' pick for Enhancement." })
+add(12217, "Dragonbreath Chili", "FOOD", "duration", { dur = 10, stack = "chili", note = "Fire breath on melee hits. Its own buff: stacks with Well Fed food. Scales with spell power in WoW Forever." })
+add(18269, "Gordok Green Grog", "FOOD", "duration", { dur = 15, stack = "alcohol", note = "+10 Stamina. Alcohol: one at a time, stacks with food." })
 add(13933, "Lobster Stew", "FOOD", "duration", { dur = 15, stack = "food", note = "+28 spell damage." })
 add(13931, "Nightfin Soup", "FOOD", "duration", { dur = 15, stack = "food", note = "+22 spell damage (cheaper)." })
 add(249870, "Sage's Tea", "FOOD", "duration", { dur = 15, stack = "food", note = "+44 healing." })
@@ -204,11 +211,14 @@ add(20750, "Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charg
 add(23123, "Blessed Wizard Oil", "WEAPON", "duration", { dur = 60, persist = true, stack = "weapon", note = "+60 spell damage against undead. Soulbound (Argent Dawn)." })
 add(20747, "Lesser Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "10 mana every 5 sec and up to 20 healing. The best healer oil in WoW Forever for now (Enchanting 250)." })
 add(8928, "Instant Poison VI", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
+add(8985, "Deadly Poison IV", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor). WoWSims' off-hand pick." })
+add(277502, "Scroll of Imbue Precision", "WEAPON", "duration", { dur = 60, persist = true, stack = "imbue", note = "+1% crit on a staff. A scroll imbue: stacks with an oil." })
 add(20844, "Deadly Poison V", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 
 -- Juju, firewater, Blasted Lands, scrolls
 add(246948, "Distilled Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power (Forever alchemy). Alternative to Juju Might / Winterfall Firewater." })
 add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power." })
+add(5206, "Bogling Root", "BUFF", "duration", { dur = 10, stack = "physdmg", note = "+1 physical damage per hit. Same slot as Elixir of Minor Force." })
 add(12460, "Juju Might", "BUFF", "duration", { dur = 10, stack = "ap", note = "+40 attack power." })
 add(12451, "Juju Power", "BUFF", "duration", { dur = 30, stack = "str", note = "+30 Strength." })
 add(12455, "Juju Ember", "BUFF", "duration", { dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
@@ -261,6 +271,12 @@ add(9036, "Magic Resistance Potion", "PROT", "fixed", { fixed = 2 })
 add(15993, "Thorium Grenade", "UTIL", "perBoss", { perBoss = 3, prof = "Engineering" })
 add(18641, "Dense Dynamite", "UTIL", "perBoss", { perBoss = 4, prof = "Engineering" })
 add(10646, "Goblin Sapper Charge", "UTIL", "perBoss", { perBoss = 1, prof = "Engineering" })
+-- explosives anyone can use (WoW Forever: EZ-Thro and SAF-T need no Engineering)
+add(260814, "SAF-T Clever Dynamite", "UTIL", "perBoss", { perBoss = 2, note = "Fire damage. No stun, so bosses don't resist it." })
+add(18588, "Ez-Thro Dynamite II", "UTIL", "perBoss", { perBoss = 2, note = "Fire damage, no Engineering needed." })
+add(260817, "EZ-Thro Dark Bomb", "UTIL", "perBoss", { perBoss = 2, note = "Fire damage and a short stun." })
+add(284868, "Holy Hand Grenade of Alterac", "UTIL", "perBoss", { perBoss = 2, note = "Holy damage." })
+add(277499, "Scroll of Greater Cryoblast", "UTIL", "perBoss", { perBoss = 2, note = "Frost damage; stand still to throw it." })
 
 -- Ammo
 add(18042, "Thorium Headed Arrow", "AMMO", "perHour", { rate = 600 })
@@ -391,6 +407,8 @@ ns.STACK_REASONS = {
 	mageblood = "Mageblood ranks replace each other.",
 	food = "Only one Well Fed buff can be active.",
 	alcohol = "Only one alcohol buff can be active.",
+	physdmg = "Elixir of Minor Force and Bogling Root are one slot (+1 physical damage); only one counts.",
+	imbue = "One scroll imbue per weapon.",
 	weapon = "One oil or stone per weapon (fine if they go on different weapons; oils only on the main hand).",
 	poison = "One poison per weapon (fine if they go on different weapons). Poisons stack with a stone.",
 	ap = "Attack-power buffs (Firewater, Juju Might) don't stack.",
@@ -408,6 +426,7 @@ end
 ns.COOLDOWNS = {
 	potion = { label = "potion", minutes = 2 },
 	rune = { label = "rune / healthstone", minutes = 2 },
+	explosive = { label = "explosive", minutes = 1 },
 }
 for _, id in ipairs({
 	250943, 250937, 250949, 13442, 13455, 5634, 20008, 3387, 9030, 2459, -- combat potions
@@ -419,6 +438,9 @@ end
 ns.ITEMS["20520"].cd = "rune"
 ns.ITEMS["12662"].cd = "rune"
 ns.ITEMS["9421"].cd = "rune"
+for _, id in ipairs({ 10646, 260814, 18588, 260817, 284868, 277499 }) do
+	ns.ITEMS[tostring(id)].cd = "explosive"
+end
 -- Oils only go on the main hand (or a two-hander) in WoW Forever, never the off hand
 for _, def in pairs(ns.ITEMS) do
 	if def.cat == "WEAPON" and def.name and def.name:find("Oil$") then
@@ -565,6 +587,73 @@ local SPEC_FINAL = {
 }
 ns.SPEC_FINAL = SPEC_FINAL
 
+-------------------------------------------------------------------------------------------
+-- WoWSims (wowsims/forever, the WoW Forever simulator): the consumables each spec's preset
+-- simulates with. Applied on top of the role lists: these are ticked, and what's ticked in
+-- a category WoWSims fills for the spec but isn't here becomes an unticked alternative. Healing and protection
+-- potions, reagents, ammo, leveling rows and Camp stay: simulations don't model survival.
+-- Flasks: a natural flask here replaces the other natural flasks (Hyjal, Barrow Deeps);
+-- Titans / Supreme Power / Distilled Wisdom replace each other for the other raids.
+-- Source: ui/specs/*/presets.ts and defaults.siml, 30 Dec 2026.
+-------------------------------------------------------------------------------------------
+ns.WOWSIMS_SOURCE = { name = "WoWSims (WoW Forever simulator) presets", url = "https://github.com/wowsims/forever", date = "30 Dec 2026" }
+local WS_WARRIOR = { 274274, 20452, 260814, 18262, 10646, 12451, 12460, 5206, 8410, 12217, 13452, 13442 }
+local WS_ROGUE = { 274275, 13452, 250335, 247755, 12460, 12451, 8412, 12217, 250072, 250943, 7676, 18262, 8928, 8985 }
+local WS_MAGE = { 13512, 13454, 250348, 250341, 250329, 13933, 20750, 277499, 277502, 13444 }
+local WS_WARLOCK = { 13512, 9264, 6373, 13935, 12662, 20750, 250937, 18588 }
+local WS_HUNTER = { 274274, 250072, 12662, 18588, 20747, 10646, 12460, 12217, 8412, 13452, 9206, 250341, 13444, 250943 }
+local WS_PRIEST_HEAL = { 249870, 20747, 13444, 12662, 250351, 250328, 250341, 250333 }
+ns.WOWSIMS = {
+	WARRIOR_FURY = WS_WARRIOR,
+	WARRIOR_ARMS = WS_WARRIOR,
+	-- the tank preset (BiS): survival elixirs and Stoneshield
+	WARRIOR_PROT = { 13510, 20452, 9421, 260814, 18262, 21151, 12451, 12460, 8410, 12217, 13452, 250329, 9088, 13442, 13455, 250943 },
+	DRUID_BEAR = { 274275, 250068, 9421, 10646, 12460, 8411, 12451, 21151, 9088, 250329, 13452, 3826, 13455, 13442 },
+	DRUID_CAT = { 274274, 250072, 12662, 260817, 12643, 12460, 8412, 10646, 12451, 21151, 12217, 13452, 250329, 250341, 9088, 247755, 13454, 6373, 13444, 13442 },
+	DRUID_BALANCE = { 13512, 13933, 12662, 260814, 20750, 13454, 250343, 250337, 250341, 13444, 250937, 8423 },
+	DRUID_RESTO = { 250066, 13444 },
+	HUNTER_BM = WS_HUNTER,
+	HUNTER_MM = WS_HUNTER,
+	HUNTER_SV = WS_HUNTER,
+	-- one preset for all three: keep each spec's own school elixir next to it
+	MAGE_ARCANE = WS_MAGE,
+	MAGE_FIRE = WS_MAGE,
+	MAGE_FROST = WS_MAGE,
+	PALADIN_HOLY = { 250066, 13444 },
+	PALADIN_PROT = { 13455, 13512, 13935, 12662, 18588, 20750, 10646, 12460, 21546, 13454, 250335, 250341, 13445, 250350, 13452 },
+	PALADIN_RET = { 250937, 13444, 13512, 13933, 12662, 18262, 284868, 8410, 10646, 12217, 18269, 12460, 12451, 21546, 13452, 250329, 13454, 250341 },
+	PRIEST_DISC = WS_PRIEST_HEAL,
+	PRIEST_HOLY = WS_PRIEST_HEAL,
+	PRIEST_SHADOW = { 13512, 13935, 12662, 20750, 9264, 13454, 250341, 250337, 250335, 13444, 250937, 8423 },
+	ROGUE_ASSA = WS_ROGUE,
+	ROGUE_COMBAT = WS_ROGUE,
+	ROGUE_SUB = WS_ROGUE,
+	SHAMAN_ELE = { 13512, 13935, 12662, 20750, 8423, 250343, 6373, 13454, 250338, 250341, 250335, 13444, 250937 },
+	SHAMAN_ENH = { 13512, 250067, 12662, 260814, 18262, 10646, 12217, 12460, 8410, 12451, 21151, 250341, 250343, 13454, 9264, 13452, 9088, 250329, 6373, 13444 },
+	SHAMAN_RESTO = { 13511, 249870, 20747, 13444, 12662, 250333, 250337, 250341, 250329 },
+	WARLOCK_AFF = WS_WARLOCK,
+	WARLOCK_DEMO = WS_WARLOCK,
+	WARLOCK_DESTRO = WS_WARLOCK,
+}
+-- categories WoWSims decides; the others keep the role list's picks
+local WS_SCOPE = { ELIXIR = true, FOOD = true, WEAPON = true, BUFF = true, POTION = true, UTIL = true }
+local NON_NATURAL_FLASK = { ["13510"] = true, ["13512"] = true, ["13511"] = true }
+
+function ns.IsWowSimsPick(specKey, key)
+	local set = ns.WOWSIMS[specKey]
+	if not set then
+		return false
+	end
+	set._keys = set._keys or {}
+	if not set._keysBuilt then
+		for _, id in ipairs(set) do
+			set._keys[tostring(id)] = true
+		end
+		set._keysBuilt = true
+	end
+	return set._keys[tostring(key)] == true
+end
+
 function ns.BuildDefaultProfile(specKey)
 	local spec = ns.SPECS[specKey]
 	local list, index = {}, {}
@@ -599,6 +688,61 @@ function ns.BuildDefaultProfile(specKey)
 	end
 	for _, key in ipairs(ns.LADDER_ROLES[spec.role] or {}) do
 		put(E(key, ON))
+	end
+	-- WoWSims' picks for the spec
+	local ws = ns.WOWSIMS[specKey]
+	if ws then
+		local picks, cats, naturalPick, otherFlaskPick = {}, {}, false, false
+		for _, id in ipairs(ws) do
+			local key = tostring(id)
+			local def = ns.ITEMS[key]
+			if def then
+				picks[key] = true
+				cats[def.cat] = true
+				if def.cat == "FLASK" then
+					if NON_NATURAL_FLASK[key] then
+						otherFlaskPick = true
+					else
+						naturalPick = true
+					end
+				end
+			end
+		end
+		local replacedFlaskRaids
+		local keepSchool = spec.role == "CASTER" and spec.school and SCHOOL_ELIXIR[spec.school] and tostring(SCHOOL_ELIXIR[spec.school])
+		for _, e in ipairs(list) do
+			local def = ns.ITEMS[e.key]
+			if def and e.on and not picks[e.key] and e.key ~= keepSchool and not e.key:find("^L_") then
+				if WS_SCOPE[def.cat] and cats[def.cat] then -- only categories WoWSims fills
+					e.on = false
+				elseif def.cat == "FLASK" then
+					local nonNatural = NON_NATURAL_FLASK[e.key]
+					if (nonNatural and otherFlaskPick) or (not nonNatural and naturalPick) then
+						e.on = false
+						if nonNatural then
+							replacedFlaskRaids = e.raids -- the pick takes over its raids
+						end
+					end
+				elseif e.key == "20520" and picks["12662"] then
+					e.on = false -- Demonic Rune instead of Dark Rune (same cooldown)
+				end
+			end
+		end
+		for _, id in ipairs(ws) do
+			local key = tostring(id)
+			if picks[key] then
+				if index[key] then
+					list[index[key]].on = true -- keeps its own amounts
+				else
+					local def = ns.ITEMS[key]
+					if def.cat == "FLASK" and NON_NATURAL_FLASK[key] and replacedFlaskRaids then
+						put(E(id, ON, { raids = replacedFlaskRaids }))
+					else
+						put(E(id, ON))
+					end
+				end
+			end
+		end
 	end
 	local drop = {}
 	for _, e in ipairs(SPEC_FINAL[specKey] or {}) do

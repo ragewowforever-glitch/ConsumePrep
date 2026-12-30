@@ -529,6 +529,10 @@ local function ShowItemTooltip(owner, def, rows)
 	if def.handShared then
 		GameTooltip:AddLine("One hand each: another stone or poison covers the other hand.", 0.6, 0.6, 0.6, true)
 	end
+	local viewSpec = UI.GetViewSpec and UI.GetViewSpec()
+	if viewSpec and def.key and ns.IsWowSimsPick(viewSpec, def.key) then
+		GameTooltip:AddLine("WoWSims pick for " .. ns.SpecLabel(viewSpec) .. " (WoW Forever simulator)", 0.5, 0.8, 1, true)
+	end
 	-- what you really used here on your last nights (usage log)
 	local raidKey = ns.CheckRaidKey and ns.CheckRaidKey()
 	if def.id and raidKey and ns.Raid then

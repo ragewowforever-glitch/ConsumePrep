@@ -18,6 +18,7 @@ ns.GUIDE_SOURCES = {
 	LEPRE_HS = { name = "LepreStore: Hyjal Summit guide after the nerfs (updated 28 Dec 2026)", url = "https://leprestore.com/guides/world-of-warcraft-forever/wow-forever-hyjal-summit-raid-guide/" },
 	GAMESGG_ONY = { name = "games.gg: WoW Forever Onyxia raid guide", url = "https://games.gg/world-of-warcraft/guides/world-of-warcraft-forever-onyxia-raid-guide/" },
 	WOWHEAD = { name = "Wowhead: WoW Forever raid guides", url = "https://www.wowhead.com/forever/guides/raids" },
+	WOWSIMS = { name = "WoWSims: the WoW Forever simulator's preset consumables per spec (30 Dec 2026)", url = "https://github.com/wowsims/forever" },
 }
 
 ns.GUIDE_ROLES = {
@@ -149,6 +150,20 @@ function ns.SpecRole(specKey)
 			end
 		end
 	end
+end
+
+-- WoWSims' preset for one spec, as guide lines. Natural flasks only where they work.
+local NATURAL_RAIDS = { BD = true, HS = true }
+function ns.WowSimsGuidePicks(raidKey, specKey)
+	local out = {}
+	for _, id in ipairs(ns.WOWSIMS and ns.WOWSIMS[specKey] or {}) do
+		local def = ns.ITEMS[tostring(id)]
+		local natural = def and def.name and def.name:find("^Flask of Natural")
+		if def and not (natural and not NATURAL_RAIDS[raidKey]) then
+			out[#out + 1] = { id = id, why = def.note or "", src = "WOWSIMS" }
+		end
+	end
+	return out
 end
 
 -- A raid's guide lines for one role: { id=, why=, src= }, filtered to that raid.

@@ -3,6 +3,20 @@
 ## Unreleased
 
 ### Changed
+- **Default lists follow WoWSims**, the WoW Forever simulator: each spec's ticked flasks,
+  elixirs, food, Juju and zone buffs, weapon buffs, combat potions and explosives are what its
+  preset simulates with (Fury: Mongoose instead of Grizzly, Juju Might instead of Firewater,
+  Bogling Root, R.O.I.D.S. and Dragonbreath Chili; rogues: Natural Precision flask and
+  Deadly Poison on the off hand; healers: Soaring Pamplona; casters: Demonic Rune). What you
+  had ticked stays as it is: new items are added unticked, and *Reset* gives you the new
+  defaults. Healing and protection potions, reagents and leveling rows are unchanged.
+- **New items**: SAF-T Clever Dynamite, Ez-Thro Dynamite II, EZ-Thro Dark Bomb, Holy Hand
+  Grenade of Alterac, Scroll of Greater Cryoblast (explosives share a 1-minute cooldown),
+  Bogling Root, Elixir of Minor Force, Elixir of the Whale, Elixir of Sages, Dragonbreath Chili,
+  Soaring Pamplona, Bat Hachee, Gordok Green Grog, Deadly Poison IV, Scroll of Imbue Precision.
+- The raid **Guide** lists WoWSims' picks for your spec, and item tooltips say when an item is
+  one.
+- Two poisons or stones on a dual wielder (one per hand) are no longer flagged as a clash.
 - Described as a **consumable planner** (raids first, plus dungeons, PvP, the open world and
   leveling) in the window title, addon list and docs.
 
