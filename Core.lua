@@ -3363,7 +3363,7 @@ function ns.ImportCSV(specKey, text, replace)
 	end
 	local cols
 	for raw in (text or ""):gmatch("[^\n]+") do
-		local line = strtrim(raw:gsub("\r", ""))
+		local line = strtrim((raw:gsub("\r", "")))
 		if line ~= "" and not line:find("^#") and not line:find("^" .. CSV_MAGIC) then
 			local cells = ns.ParseCSVLine(line)
 			if not cols and strlower(cells[1] or "") == "list" then
@@ -3436,7 +3436,7 @@ end
 -- Parses one import line. Returns nil for blank/comment lines, or
 -- { header = "Category" } or { name=, id=, qty= }.
 function ns.ParseImportLine(line)
-	line = strtrim((line or ""):gsub("\r", ""))
+	line = strtrim(((line or ""):gsub("\r", "")))
 	if line == "" or line:find("^//") or line:find("^%-%-") then
 		return nil
 	end
@@ -3695,10 +3695,13 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 	elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
 		ns.OnActionBlocked(arg1)
 	elseif event == "PLAYER_REGEN_DISABLED" then
+		-- InCombatLockdown() is still false here: remember it so nothing re-shows secure buttons
+		ns.inCombat = true
 		if ns.UI.OnCombatStart then
 			ns.UI.OnCombatStart()
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
+		ns.inCombat = false
 		ns.SnapshotPlayerAuras()
 		if ns.UI.OnCombatEnd then
 			ns.UI.OnCombatEnd()

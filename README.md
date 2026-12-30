@@ -308,7 +308,8 @@ items        = ceil(applications x applied-at-once / charges)
 ```
 
 - *Survives death*: flasks and temporary weapon enchants do; elixirs, food and juju don't.
-- *Applied at once*: 2 if you put a sharpening stone on two weapons.
+- *Applied at once*: 2 for both hands. Left alone, stones and poisons count both hands when the
+  spec dual wields (Fury, rogues, or your own character holding two weapons).
 - *Charges*: Brilliant Wizard Oil has 5 uses per bottle.
 
 Example: Hyjal Summit for 3 hours with 3 deaths. Elixir of the Mongoose (60 min) needs
@@ -545,7 +546,8 @@ buffs).
   suggested. If an unticked alternative is active anyway (you drank Mongoose instead of Grizzly),
   the buff still counts as covered.
 - A **Use** (or **Refresh**) button uses the item straight from your bags. Weapon oils and stones
-  go on your weapon automatically; if you dual wield (applied at once = 2), both hands are checked.
+  go on the hand that needs them. With a weapon in your off hand both hands are checked, the bare
+  one first, then whichever runs out first.
 - Pick the raid at the top right (**BD**, **Hyjal**, **Ony**). Inside one of the raids it's picked
   for you. Potions aren't buffs, so they stay on the Readiness tab.
 

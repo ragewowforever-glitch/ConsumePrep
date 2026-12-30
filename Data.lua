@@ -167,44 +167,44 @@ add(250335, "Elixir of Greater Fortitude", "ELIXIR", "duration", { dur = 60, sta
 add(3826, "Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "Health regeneration." })
 add(20004, "Major Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "Stronger health regeneration. Doesn't stack with Troll's Blood Elixir." })
 add(13454, "Greater Arcane Elixir", "ELIXIR", "duration", { dur = 60, stack = "sp", note = "+35 spell damage." })
-add(9264, "Elixir of Shadow Power", "ELIXIR", "duration", { dur = 30, stack = "shadow", note = "+40 Shadow damage." })
-add(6373, "Elixir of Fire Power", "ELIXIR", "duration", { dur = 30, stack = "fire", note = "+Fire damage." })
-add(17708, "Elixir of Frost Power", "ELIXIR", "duration", { dur = 30, stack = "frost", note = "+Frost damage." })
-add(250343, "Elixir of Nature Power", "ELIXIR", "duration", { dur = 30, stack = "nature", note = "+Nature damage." })
-add(21546, "Elixir of Holy Power", "ELIXIR", "duration", { dur = 30, stack = "holy", note = "+40 Holy damage (Greater Firepower renamed in Forever)." })
+add(9264, "Elixir of Shadow Power", "ELIXIR", "duration", { dur = 60, stack = "shadow", note = "+40 Shadow damage." })
+add(6373, "Elixir of Fire Power", "ELIXIR", "duration", { dur = 60, stack = "fire", note = "+10 Fire spell damage (low level)." })
+add(17708, "Elixir of Frost Power", "ELIXIR", "duration", { dur = 60, stack = "frost", note = "+15 Frost spell damage." })
+add(250343, "Elixir of Nature Power", "ELIXIR", "duration", { dur = 60, stack = "nature", note = "+40 Nature spell damage." })
+add(21546, "Elixir of Holy Power", "ELIXIR", "duration", { dur = 60, stack = "holy", note = "+40 Holy damage (Greater Firepower renamed in Forever)." })
 add(250337, "Elixir of the Owl", "ELIXIR", "duration", { dur = 60, stack = "int_crit", note = "+25 Intellect, +2% spell crit." })
 add(250333, "Greater Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack = "heal", note = "+Healing power." })
 add(250341, "Greater Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec." })
 add(20007, "Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec (cheaper rank)." })
 add(13447, "Elixir of the Sages", "ELIXIR", "duration", { dur = 60, stack = "sages", note = "+18 Intellect, +18 Spirit." })
-add(9088, "Gift of Arthas", "ELIXIR", "duration", { dur = 30, stack = "arthas", note = "+Shadow resistance, attackers take extra damage." })
+add(9088, "Gift of Arthas", "ELIXIR", "duration", { dur = 60, stack = "arthas", note = "+Shadow resistance, attackers take extra damage." })
 
 -- Food & drink (one Well Fed buff; alcohol stacks with food)
 add(20452, "Smoked Desert Dumplings", "FOOD", "duration", { dur = 15, stack = "food", note = "+20 Strength." })
 add(250072, "Swiftstrike Steak", "FOOD", "duration", { dur = 15, stack = "food", note = "+20 Agility." })
-add(13928, "Grilled Squid", "FOOD", "duration", { dur = 15, stack = "food", note = "+Agility (cheaper)." })
+add(13928, "Grilled Squid", "FOOD", "duration", { dur = 15, stack = "food", note = "+1% crit (cheaper)." })
 add(250068, "Savory Turtle Stew", "FOOD", "duration", { dur = 15, stack = "food", note = "+20 Stamina." })
 add(21023, "Dirge's Kickin' Chimaerok Chops", "FOOD", "duration", { dur = 15, stack = "food", note = "+Stamina." })
-add(13935, "Baked Salmon", "FOOD", "duration", { dur = 15, stack = "food", note = "Caster food (spell damage in Forever)." })
-add(13933, "Lobster Stew", "FOOD", "duration", { dur = 15, stack = "food", note = "Caster food." })
-add(13931, "Nightfin Soup", "FOOD", "duration", { dur = 15, stack = "food", note = "Caster food." })
+add(13935, "Baked Salmon", "FOOD", "duration", { dur = 15, stack = "food", note = "+28 spell damage." })
+add(13933, "Lobster Stew", "FOOD", "duration", { dur = 15, stack = "food", note = "+28 spell damage." })
+add(13931, "Nightfin Soup", "FOOD", "duration", { dur = 15, stack = "food", note = "+22 spell damage (cheaper)." })
 add(249870, "Sage's Tea", "FOOD", "duration", { dur = 15, stack = "food", note = "+44 healing." })
-add(18254, "Runn Tum Tuber Surprise", "FOOD", "duration", { dur = 15, stack = "food", note = "+10 Intellect." })
+add(18254, "Runn Tum Tuber Surprise", "FOOD", "duration", { dur = 15, stack = "food", note = "+15 Intellect." })
 add(21151, "Rumsey Rum Black Label", "FOOD", "duration", { dur = 15, stack = "alcohol", note = "+15 Stamina. Alcohol stacks with food." })
 
 -- Weapon enhancements (temporary enchants persist through death)
 add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+2% crit. Counted for both hands when you dual wield." })
 add(12404, "Dense Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Cheaper sharp weapon stone." })
 add(12643, "Dense Weightstone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Blunt weapons." })
-add(23122, "Consecrated Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+AP against undead." })
+add(23122, "Consecrated Sharpening Stone", "WEAPON", "duration", { dur = 60, persist = true, stack = "weapon", note = "+100 attack power against undead. Soulbound (Argent Dawn)." })
 add(20749, "Brilliant Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "+36 spell damage, +1% spell crit." })
 add(20748, "Brilliant Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Mana per 5, +healing." })
 add(8928, "Instant Poison VI", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 add(20844, "Deadly Poison V", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 
 -- Juju, firewater, Blasted Lands, scrolls
-add(246948, "Distilled Firewater", "BUFF", "duration", { dur = 20, stack = "ap", note = "+35 attack power (Forever alchemy). Alternative to Juju Might / Winterfall Firewater." })
-add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 20, stack = "ap", note = "+35 attack power." })
+add(246948, "Distilled Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power (Forever alchemy). Alternative to Juju Might / Winterfall Firewater." })
+add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power." })
 add(12460, "Juju Might", "BUFF", "duration", { dur = 10, stack = "ap", note = "+40 attack power." })
 add(12451, "Juju Power", "BUFF", "duration", { dur = 30, stack = "str", note = "+30 Strength." })
 add(12455, "Juju Ember", "BUFF", "duration", { dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
@@ -474,7 +474,7 @@ local ROLE_PROFILES = {
 	HEALER = {
 		E(274276, ON), E(274273, OFF), E(13511, ON, { raids = ONY }),
 		E(250333, ON), E(250341, ON), E(20007, OFF), E(250337, OFF), E(13447, OFF),
-		E(249870, ON), E(13931, OFF), E(18254, OFF),
+		E(249870, ON), E(18254, OFF),
 		E(20748, ON),
 		E(8423, OFF), E(8424, OFF),
 		E(250949, ON), E(13444, ON, { perBoss = 2, trash = 2 }), E(20520, ON), E(12662, OFF), E(13443, OFF), E(18253, OFF),
@@ -537,6 +537,16 @@ local SPEC_TWEAKS = {
 	DRUID_BEAR = { E(18262, OFF), E(12451, ON), E(13442, OFF) },
 }
 
+-- Applied last (after the leveling rows): items a spec can't use well. drop = not listed at all.
+local SPEC_FINAL = {
+	-- Windfury Weapon uses the same temporary enchant slot, so a stone would be wasted
+	SHAMAN_ENH = { E(18262, OFF), E("L_SHARP", OFF) },
+	-- no weapon buffs in cat or bear form
+	DRUID_CAT = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },
+	DRUID_BEAR = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(12643, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },
+}
+ns.SPEC_FINAL = SPEC_FINAL
+
 function ns.BuildDefaultProfile(specKey)
 	local spec = ns.SPECS[specKey]
 	local list, index = {}, {}
@@ -571,6 +581,23 @@ function ns.BuildDefaultProfile(specKey)
 	end
 	for _, key in ipairs(ns.LADDER_ROLES[spec.role] or {}) do
 		put(E(key, ON))
+	end
+	local drop = {}
+	for _, e in ipairs(SPEC_FINAL[specKey] or {}) do
+		if e.drop then
+			drop[e.key] = true
+		elseif index[e.key] then
+			put(e)
+		end
+	end
+	if next(drop) then
+		local kept = {}
+		for _, e in ipairs(list) do
+			if not drop[e.key] then
+				kept[#kept + 1] = e
+			end
+		end
+		list = kept
 	end
 	return list
 end

@@ -2920,7 +2920,7 @@ function UI.HideUseButtons()
 end
 
 function UI.LayoutUseButtons()
-	if InCombatLockdown() then
+	if InCombatLockdown() or ns.inCombat then
 		return
 	end
 	UI.HideUseButtons()
@@ -3225,7 +3225,7 @@ function UI.RefreshCheck()
 		C.status:SetText(string.format("%s  |  %s%s: |cffffffff%d|r of |cffffffff%d|r buffs up%s",
 			ns.SpecLabel(specKey), raid.name, inRaid and " (you're here)" or "", active, #entries,
 			missing > 0 and string.format(", |cffffcc44%d missing|r", missing) or "  |cff55ff55- all set!|r"))
-		C.footer:SetText("Use buttons work out of combat. Weapon buffs apply to the right hand automatically. Potions are on the Readiness tab.")
+		C.footer:SetText("Use buttons work out of combat. Weapon buffs go on the hand that needs them (main hand first). Potions are on the Readiness tab.")
 		UI.LayoutUseButtons()
 	else
 		UI.HideUseButtons()

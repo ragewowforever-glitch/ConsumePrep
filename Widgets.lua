@@ -352,7 +352,7 @@ end
 
 local function layoutQuickUse()
 	hideQuickUse()
-	if InCombatLockdown() or not (QP and QP:IsShown()) then
+	if InCombatLockdown() or ns.inCombat or not (QP and QP:IsShown()) then
 		return
 	end
 	local uiScale = UIParent:GetEffectiveScale() or 1

@@ -11,7 +11,12 @@ local function check(cond, msg)
 end
 
 -- Lua helpers WoW provides
-function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+-- like the game's: the second argument is the set of characters to trim (default whitespace)
+function strtrim(s, chars)
+	chars = chars ~= nil and tostring(chars) or " \t\r\n"
+	local set = "[" .. chars:gsub("[%]%^%-%%]", "%%%0") .. "]"
+	return (s:gsub("^" .. set .. "+", ""):gsub(set .. "+$", ""))
+end
 strlower = string.lower
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 tinsert = table.insert
@@ -298,6 +303,9 @@ local P = ns.ParseImportLine
 local function pl(s) return P(s) or {} end
 check(pl("12x Major Mana Potion").qty == 12 and pl("12x Major Mana Potion").name == "Major Mana Potion", "12x name")
 check(pl("12 x Major Mana Potion").qty == 12, "12 x name")
+check(pl("Major Healing Potion x10").qty == 10, "name x10 keeps the trailing 0")
+check(pl("10x Mana Potion\r").qty == 10, "CRLF line keeps the leading 1")
+check(pl("   [Flasks]  ").header == "Flasks", "indented header")
 check(pl("Major Mana Potion x12").qty == 12 and pl("Major Mana Potion x12").name == "Major Mana Potion", "name x12")
 check(pl("Flask of the Titans, 2").qty == 2 and pl("Flask of the Titans, 2").name == "Flask of the Titans", "name, 2")
 check(pl("Flask of the Titans: 2").qty == 2, "name: 2")
@@ -1138,6 +1146,28 @@ do -- tracker quick check panel
 	ok, err = pcall(Tr.OnCombatStart)
 	check(ok, "quick check in combat: " .. tostring(err))
 	inCombat = false
+	-- PLAYER_REGEN_DISABLED (lockdown not on yet) must not bring the Use buttons back
+	local function anyUseShown()
+		for i = 1, 20 do
+			local b = _G["ConsumePrepQuickUse" .. i]
+			if b and b:IsShown() then return true end
+		end
+		return false
+	end
+	ns.bagCounts[274274], ns.bagCounts[20452] = 3, 5
+	Tr.TogglePanel(true)
+	local fake = { { group = "flask", label = "Flask of Natural Aggression", status = "missing", use = ns.GetDef("274274"), useCount = 3, used = {} } }
+	Tr.RefreshPanel(fake)
+	for _, r in ipairs(QP.rows or {}) do if r.usePH then r.usePH.GetCenter = function() return 200, 200 end end end
+	Tr.RefreshPanel(fake)
+	local baseline = anyUseShown()
+	ef._scripts.OnEvent(ef, "PLAYER_REGEN_DISABLED")
+	check(baseline, "quick Use buttons show out of combat"); check(not anyUseShown(), "combat start hides quick Use buttons and keeps them hidden")
+	Tr.RefreshPanel()
+	check(not anyUseShown(), "no Use buttons while combat is starting")
+	ef._scripts.OnEvent(ef, "PLAYER_REGEN_ENABLED")
+	check(not ns.inCombat, "combat flag cleared")
+	ns.bagCounts[274274], ns.bagCounts[20452] = nil, nil
 	-- the raid name shows all buffs; a cell shows only its type
 	T.raidBtn._scripts.OnClick(T.raidBtn, "LeftButton")
 	check(not Tr.PanelShown(), "click raid name again closes quick check")
@@ -1391,6 +1421,19 @@ do -- weapon enchants: the right stone, per hand
 	ns.GetCurrentSpec = saveSpec
 	GetInventoryItemID, C_Item.GetItemInfoInstant = realInv, realInstant
 	GetWeaponEnchantInfo = nil
+end
+
+do -- spec defaults for weapon buffs, data durations
+	local function has(spec, key)
+		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e end end
+	end
+	check(not has("DRUID_CAT", "18262") and not has("DRUID_CAT", "L_SHARP") and not has("DRUID_BEAR", "12643"), "no weapon stones for cat or bear")
+	local enh = has("SHAMAN_ENH", "18262")
+	check(enh and enh.on == false and has("SHAMAN_ENH", "L_SHARP").on == false, "enhancement: stone listed but off (Windfury)")
+	check(has("WARRIOR_ARMS", "18262").on == true and has("WARRIOR_ARMS", "L_SHARP").on == true, "warriors keep their stone")
+	check(not has("PRIEST_HOLY", "13931"), "healers don't get spell damage soup")
+	check(ns.ITEMS["9264"].dur == 60 and ns.ITEMS["9088"].dur == 60 and ns.ITEMS["23122"].dur == 60, "1 hour elixirs and Consecrated stone")
+	check(ns.ITEMS["246948"].dur == 30 and ns.ITEMS["12820"].dur == 30, "firewater lasts 30 min")
 end
 
 do -- character level: hidden items, leveling rows, level-up news
