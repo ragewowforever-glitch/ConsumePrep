@@ -1239,15 +1239,38 @@ local function slotMenu(owner, sl)
 	end)
 end
 
-local function fillSlot(sl, owner)
-	slotMenu(owner, sl)
+-- Right-click: untick what fills the slot (your own items; a group buff stays).
+local function untickSlot(sl)
+	local names = {}
+	for _, list in ipairs({ sl.items, sl.skip, sl.partial }) do
+		for _, d in ipairs(list) do
+			if UI.CoverageIsTicked(d.key) then
+				setTicked(d, false)
+				names[#names + 1] = d.displayName or d.name
+			end
+		end
+	end
+	if #names > 0 then
+		ns.Print("Unticked %s.", table.concat(names, ", "))
+	end
+end
+
+UI.CoverageRightClick = untickSlot
+
+local function fillSlot(sl, owner, button)
+	if button == "RightButton" then
+		untickSlot(sl)
+	else
+		slotMenu(owner, sl)
+	end
 end
 
 local function CreateCoverageRow(parent)
 	local row = CreateFrame("Button", nil, parent)
-	row:SetScript("OnClick", function(self)
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:SetScript("OnClick", function(self, button)
 		if self.slot then
-			fillSlot(self.slot, self)
+			fillSlot(self.slot, self, button)
 		end
 	end)
 	local hl = row:CreateTexture(nil, "HIGHLIGHT")
@@ -1303,7 +1326,7 @@ function UI.CoverageTooltip(self)
 		if #sl.extra > 0 then
 			GameTooltip:AddLine("Not on your list: " .. itemList({ unpack(sl.extra, 1, math.min(#sl.extra, 6)) }, false), 0.6, 0.6, 0.6, true)
 		end
-		GameTooltip:AddLine("Click to tick or untick this slot's items.", 0.4, 1, 0.4, true)
+		GameTooltip:AddLine("Click: choose this slot's items.  Right-click: untick them.", 0.4, 1, 0.4, true)
 		local reason = ns.STACK_REASONS[sl.slot]
 		if reason then
 			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
@@ -1350,9 +1373,10 @@ local function CreateTile(parent)
 		end
 	end)
 	t:SetScript("OnLeave", GameTooltip_Hide)
-	t:SetScript("OnClick", function(self)
+	t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	t:SetScript("OnClick", function(self, button)
 		if self.slot then
-			CV.fill(self.slot, self)
+			CV.fill(self.slot, self, button)
 		end
 	end)
 	return t
@@ -1488,7 +1512,7 @@ local function CreateCoverage()
 	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
 	CV.tileArea:SetHeight(TILE_H)
 	CV.tiles = {}
-	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click a slot to change it")
+	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click a slot to choose, right-click to untick")
 	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
 	CV.legend = legend
 
