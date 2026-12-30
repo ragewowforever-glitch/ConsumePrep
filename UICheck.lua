@@ -426,12 +426,27 @@ function UI.RefreshCheck()
 	end
 end
 
+local raidRefreshQueued = false
 function UI.OnBuffsChanged(unit)
 	if U.F and U.F:IsShown() and ns.db.lastTab == 3 then
-		if C.view == "me" and unit and unit ~= "player" and unit ~= nil then
+		if C.view == "me" then
+			if unit and unit ~= "player" then
+				return
+			end
+			ns.RequestRefresh()
 			return
 		end
-		ns.RequestRefresh()
+		-- raid view: other players' buffs change all the time; redraw at most once a second,
+		-- and only the Check tab
+		if not raidRefreshQueued then
+			raidRefreshQueued = true
+			C_Timer.After(1, function()
+				raidRefreshQueued = false
+				if U.F:IsShown() and ns.db.lastTab == 3 and C.view ~= "me" then
+					UI.RefreshCheck()
+				end
+			end)
+		end
 	end
 end
 

@@ -156,7 +156,7 @@ C_Container = {
 	GetContainerItemInfo = function(bag, slot) return bagItems[slot] end,
 }
 function UnitClass() return "Warrior", "WARRIOR", 1 end
-function UnitGUID() return "Player-1-ABC" end
+function UnitGUID(unit) return (unit == nil or unit == "player") and "Player-1-ABC" or ("Player-1-" .. unit) end
 function UnitName() return "Tester", "Surname" end
 function GetInstanceInfo() return "Onyxia's Lair", "raid" end
 -- talents: Fury has most points
@@ -649,6 +649,20 @@ do
 	local p1
 	for _, e in ipairs(group) do if e.unit == "party1" then p1 = e end end
 	check(p1 and #p1.elixir == 1 and #p1.flask == 0, "party1 elixir detected, no flask")
+	do -- cached per player: only changed players are read again
+		local reads, real = 0, C_UnitAuras.GetAuraDataByIndex
+		C_UnitAuras.GetAuraDataByIndex = function(unit, i) if i == 1 then reads = reads + 1 end return real(unit, i) end
+		ns.BuildGroupCheck()
+		check(reads == 0, "unchanged group: nothing read again (" .. reads .. ")")
+		ns.MarkGroupUnitDirty("party1")
+		ns.BuildGroupCheck()
+		check(reads == 1, "one player's buffs changed: only that player read (" .. reads .. ")")
+		ns.ResetGroupCheckCache()
+		ns.BuildGroupCheck()
+		check(reads == 3, "roster change: everyone read again")
+		check(not ns.IsGroupUnit("nameplate3") and not ns.IsGroupUnit("target") and ns.IsGroupUnit("raid12"), "only group units count")
+		C_UnitAuras.GetAuraDataByIndex = real
+	end
 	local text = ns.GroupReportText(group)
 	check(text:find("No flask"), "report lists missing flask")
 	ns.SendGroupReport(text)
@@ -797,6 +811,14 @@ do
 	check(ns.DeleteProfile("Fresh") and not ns.root.profiles.Fresh, "delete profile")
 	check(not ns.DeleteProfile("Default") and not ns.RenameProfile("Default", "X"), "Default protected")
 	check(ns.RenameProfile("Farm", "Farm Nights") and ns.root.profiles["Farm Nights"] and not ns.root.profiles.Farm, "rename profile")
+	do -- another character on the old name follows the rename at its next login
+		local mine = ns.cdb.profile
+		ns.cdb.profile = "Farm"
+		ns.InitDB()
+		check(ns.cdb.profile == "Farm Nights", "renamed profile kept on other characters (" .. tostring(ns.cdb.profile) .. ")")
+		ns.cdb.profile = mine
+		ns.InitDB()
+	end
 	check(not ns.SetProfile("   "), "empty name refused")
 	local names = ns.ProfileNames()
 	check(names[1] == "Default", "Default listed first")

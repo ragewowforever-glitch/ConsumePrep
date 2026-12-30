@@ -199,7 +199,12 @@ function ns.InitDB()
 	end
 	ns.root, ns.cdb = db, cdb
 	ns.MigrateLists(db)
-	activateProfile(db.profiles[cdb.profile or ""] and cdb.profile or "Default")
+	-- a profile renamed on another character: follow the rename
+	local name, hops = cdb.profile, 0
+	while name and not db.profiles[name] and db.profileRenames and db.profileRenames[name] and hops < 20 do
+		name, hops = db.profileRenames[name], hops + 1
+	end
+	activateProfile(db.profiles[name or ""] and name or "Default")
 	ns.db = dbProxy
 end
 
@@ -377,6 +382,9 @@ function ns.SetProfile(name)
 		return false, err
 	end
 	local old = ns.profile.settings
+	if not ns.root.profiles[clean] and ns.root.profileRenames then
+		ns.root.profileRenames[clean] = nil -- a new profile takes the old name
+	end
 	ns.root.profiles[clean] = ns.root.profiles[clean] or {}
 	activateProfile(clean)
 	afterProfileChange(old)
@@ -392,6 +400,9 @@ function ns.CopyProfile(newName, fromName)
 		return false, "A profile with that name already exists."
 	end
 	ns.root.profiles[clean] = deepCopy(ns.root.profiles[fromName or ns.cdb.profile])
+	if ns.root.profileRenames then
+		ns.root.profileRenames[clean] = nil -- the name is taken again
+	end
 	return ns.SetProfile(clean)
 end
 
@@ -408,6 +419,10 @@ function ns.RenameProfile(oldName, newName)
 	end
 	ns.root.profiles[clean] = ns.root.profiles[oldName]
 	ns.root.profiles[oldName] = nil
+	-- other characters on the old name follow it when they log in
+	ns.root.profileRenames = ns.root.profileRenames or {}
+	ns.root.profileRenames[oldName] = clean
+	ns.root.profileRenames[clean] = nil
 	if ns.cdb.profile == oldName then
 		ns.cdb.profile = clean
 	end
@@ -2783,44 +2798,95 @@ function ns.GroupUnits()
 	return units
 end
 
+-- Group check results per player (by GUID). Only players whose buffs changed (UNIT_AURA),
+-- who came into range or reconnected are read again, so a 40-player raid stays cheap.
+local groupCache, groupDirty = {}, {}
+
+function ns.MarkGroupUnitDirty(unit)
+	if unit then
+		groupDirty[unit] = true
+	end
+end
+
+function ns.IsGroupUnit(unit)
+	return type(unit) == "string" and (unit == "player" or unit:match("^raid%d+$") or unit:match("^party%d+$")) and true or false
+end
+
+function ns.ResetGroupCheckCache()
+	wipe(groupCache)
+	wipe(groupDirty)
+end
+
 function ns.BuildGroupCheck()
 	local index = ns.ConsumableIndex()
 	local list = {}
+	local seenGUID = {}
 	for _, unit in ipairs(ns.GroupUnits()) do
 		if UnitExists(unit) then
-			local name = UnitName(unit)
-			local _, classFile = UnitClass(unit)
-			local entry = { unit = unit, name = (name and not issecretvalue(name)) and name or unit, class = classFile,
-				flask = {}, elixir = {}, food = {}, other = {} }
-			if not UnitIsConnected(unit) then
-				entry.offline = true
-			elseif not UnitIsVisible(unit) then
-				entry.far = true
+			local guid = UnitGUID and UnitGUID(unit)
+			if guid and issecretvalue(guid) then
+				guid = nil
+			end
+			local state = not UnitIsConnected(unit) and "offline" or (not UnitIsVisible(unit) and "far" or "here")
+			local cached = guid and groupCache[guid]
+			local entry
+			-- (time left is shown, so nothing older than 30 s is reused)
+			if cached and cached.state == state and cached.unit == unit and not groupDirty[unit]
+				and GetTime() - (cached.readAt or 0) < 30 then
+				entry = cached
 			else
-				local auras = ns.ReadAuras(unit)
-				local seen = {}
-				for spellID, aura in pairs(auras.bySpell) do
-					local def = index.bySpell[spellID] or (aura.name and not issecretvalue(aura.name) and index.byName[strlower(aura.name)])
-					if def and not seen[def.key] then
-						seen[def.key] = true
-						local bucket = CHECK_CATS[def.cat] or "other"
-						if def.stack == "food" then
-							bucket = "food"
-						end
-						table.insert(entry[bucket], { name = ns.ItemName(def), remaining = ns.AuraRemaining(aura) })
-					end
-				end
-				if #entry.food == 0 and auras.byName[WELL_FED] then
-					table.insert(entry.food, { name = "Well Fed", remaining = ns.AuraRemaining(auras.byName[WELL_FED]) })
+				entry = ns.ReadGroupMember(unit, state, index)
+				entry.state, entry.readAt = state, GetTime()
+				if guid then
+					groupCache[guid] = entry
 				end
 			end
+			groupDirty[unit] = nil
+			if guid then
+				seenGUID[guid] = true
+			end
 			list[#list + 1] = entry
+		end
+	end
+	for guid in pairs(groupCache) do
+		if not seenGUID[guid] then
+			groupCache[guid] = nil
 		end
 	end
 	table.sort(list, function(a, b)
 		return a.name < b.name
 	end)
 	return list
+end
+
+function ns.ReadGroupMember(unit, state, index)
+	local name = UnitName(unit)
+	local _, classFile = UnitClass(unit)
+	local entry = { unit = unit, name = (name and not issecretvalue(name)) and name or unit, class = classFile,
+		flask = {}, elixir = {}, food = {}, other = {} }
+	if state == "offline" then
+		entry.offline = true
+	elseif state == "far" then
+		entry.far = true
+	else
+		local auras = ns.ReadAuras(unit)
+		local seen = {}
+		for spellID, aura in pairs(auras.bySpell) do
+			local def = index.bySpell[spellID] or (aura.name and not issecretvalue(aura.name) and index.byName[strlower(aura.name)])
+			if def and not seen[def.key] then
+				seen[def.key] = true
+				local bucket = CHECK_CATS[def.cat] or "other"
+				if def.stack == "food" then
+					bucket = "food"
+				end
+				table.insert(entry[bucket], { name = ns.ItemName(def), remaining = ns.AuraRemaining(aura) })
+			end
+		end
+		if #entry.food == 0 and auras.byName[WELL_FED] then
+			table.insert(entry.food, { name = "Well Fed", remaining = ns.AuraRemaining(auras.byName[WELL_FED]) })
+		end
+	end
+	return entry
 end
 
 -- Group report: one short line per missing buff type, so each chat line makes sense on its
@@ -3866,6 +3932,14 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 	elseif event == "ITEM_DATA_LOAD_RESULT" or event == "GET_ITEM_INFO_RECEIVED" then
 		ns.RequestRefresh()
 	elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" or event == "GROUP_ROSTER_UPDATE" then
+		if event == "UNIT_AURA" then
+			if not ns.IsGroupUnit(arg1) then
+				return -- target, focus, nameplates: not ours to check
+			end
+			ns.MarkGroupUnitDirty(arg1)
+		elseif event == "GROUP_ROSTER_UPDATE" then
+			ns.ResetGroupCheckCache() -- unit tokens move around when the roster changes
+		end
 		if ns.UI.OnBuffsChanged then
 			ns.UI.OnBuffsChanged(arg1)
 		end
