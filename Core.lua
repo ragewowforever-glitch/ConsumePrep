@@ -3871,6 +3871,8 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		local sub = msg:match("^builddb%s+(%S+)")
 		if sub == "stop" then
 			ns.DBBuilder.Stop()
+		elseif sub == "clear" then
+			ns.DBBuilder.Clear()
 		elseif sub == "status" then
 			ns.Print("Item database scan: %s.", ns.DBBuilder.Status())
 		else

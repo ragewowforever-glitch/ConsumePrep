@@ -9,6 +9,9 @@ local _, ns = ...
 -------------------------------------------------------------------------------------------
 local B = {}
 ns.DBBuilder = B
+local issecretvalue = issecretvalue or function()
+	return false
+end
 
 local MAX_ID = 300000
 local IDS_PER_STEP = 3000
@@ -28,9 +31,16 @@ function B.IsRunning()
 	return B.running == true
 end
 
+-- every run gets a token; timers from a stopped run see a different token and quit
+local runToken = 0
+local function live(token)
+	return B.running and token == runToken
+end
+
 function B.Stop()
 	if B.running then
 		B.running = false
+		runToken = runToken + 1
 		progress("paused. Type /cprep builddb to continue where it stopped.")
 	end
 end
@@ -65,7 +75,15 @@ function B.Start(fresh)
 		progress("continuing (%s).", B.Status())
 	end
 	B.running = true
-	C_Timer.After(0, s.phase == "ids" and B.StepIDs or B.StepLoad)
+	runToken = runToken + 1
+	local token = runToken
+	C_Timer.After(0, function()
+		if s.phase == "ids" then
+			B.StepIDs(token)
+		else
+			B.StepLoad(token)
+		end
+	end)
 end
 
 function B.Status()
@@ -84,9 +102,9 @@ end
 
 -- Step 1: GetItemInfoInstant reads the client's own item table, so it answers for every item
 -- right away (no server request) and gives the item class.
-function B.StepIDs()
+function B.StepIDs(token)
 	local s = scanState()
-	if not B.running or not s then
+	if not live(token) or not s then
 		return
 	end
 	local last = math.min(s.maxID, s.nextID + IDS_PER_STEP - 1)
@@ -105,9 +123,13 @@ function B.StepIDs()
 		s.phase = "load"
 		s.index = 1
 		progress("found %d consumables. Step 2 of 2: reading their details (a few minutes).", #s.ids)
-		C_Timer.After(0, B.StepLoad)
+		C_Timer.After(0, function()
+			B.StepLoad(token)
+		end)
 	else
-		C_Timer.After(0, B.StepIDs)
+		C_Timer.After(0, function()
+			B.StepIDs(token)
+		end)
 	end
 end
 
@@ -128,11 +150,16 @@ local function tooltipLines(id)
 end
 
 -- One compact record per item: { name, subclass, minLevel, quality, bind, icon, spellID,
--- duration in minutes, profession, stack size }
+-- duration in minutes, profession, stack size }. nil = details not loaded yet;
+-- false = not a WoW Forever item (a later expansion's, or above level 60): skipped.
 function B.Record(id, subClassID, icon)
-	local name, _, quality, _, minLevel, _, _, stack, _, tex, _, _, _, bind = C_Item.GetItemInfo(id)
+	local name, _, quality, _, minLevel, _, _, stack, _, tex, _, _, _, bind, expansion = C_Item.GetItemInfo(id)
 	if not name or issecretvalue(name) then
 		return nil
+	end
+	if (type(expansion) == "number" and not issecretvalue(expansion) and expansion > 0)
+		or (type(minLevel) == "number" and minLevel > 60) then
+		return false
 	end
 	local spellID
 	if C_Item.GetItemSpell then
@@ -146,9 +173,9 @@ function B.Record(id, subClassID, icon)
 end
 
 -- Step 2: item details come from the server, so ask for a batch and wait until it arrives.
-function B.StepLoad()
+function B.StepLoad(token)
 	local s = scanState()
-	if not B.running or not s then
+	if not live(token) or not s then
 		return
 	end
 	if s.index > #s.ids then
@@ -164,15 +191,18 @@ function B.StepLoad()
 	end
 	local waited = 0
 	local function collect()
-		if not B.running then
+		if not live(token) then
 			return
 		end
 		local pending = 0
 		for _, e in ipairs(batch) do
-			if not s.items[e[1]] and not e.gaveUp then
+			if not s.items[e[1]] and not e.skip then
 				local rec = B.Record(e[1], e[2], e[3])
 				if rec then
 					s.items[e[1]] = rec
+				elseif rec == false then
+					e.skip = true
+					s.skipped = (s.skipped or 0) + 1
 				else
 					pending = pending + 1
 				end
@@ -184,7 +214,7 @@ function B.StepLoad()
 			return
 		end
 		for _, e in ipairs(batch) do
-			if not s.items[e[1]] then
+			if not s.items[e[1]] and not e.skip then
 				s.missing = s.missing + 1
 			end
 		end
@@ -193,7 +223,9 @@ function B.StepLoad()
 		if math.floor((before - 1) / 300) ~= math.floor((s.index - 1) / 300) then
 			progress("%s.", B.Status())
 		end
-		C_Timer.After(0.05, B.StepLoad)
+		C_Timer.After(0.05, function()
+			B.StepLoad(token)
+		end)
 	end
 	C_Timer.After(0.1, collect)
 end
@@ -209,5 +241,14 @@ function B.Finish()
 	s.done = true
 	s.finished = date and date("%Y-%m-%d %H:%M") or "?"
 	s.ids = nil
-	progress("done: %d consumables saved (%d without details). Log out or /reload so the game writes the file, then tell Claude to build ItemDB.lua.", n, s.missing)
+	progress("done: %d WoW Forever consumables saved (%d without details, %d from later expansions skipped). Log out or /reload so the game writes the file.", n, s.missing, s.skipped or 0)
+end
+
+-- Drops a finished scan from the saved file (it can be large).
+function B.Clear()
+	B.Stop()
+	if ns.root then
+		ns.root.itemScan = nil
+	end
+	progress("scan data cleared.")
 end

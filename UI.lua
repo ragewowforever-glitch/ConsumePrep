@@ -3927,10 +3927,6 @@ function UI.BuildSettingsPage(outer)
 		L.note("Asks the Auction House for every consumable listed right now and adds the ones ConsumePrep", 16)
 		L.note("doesn't know. The same button is on the ConsumePrep tab at the Auction House. Anything you or Auctionator", 16)
 		L.note("search for there is remembered too.", 16)
-
-		L.heading("For the addon author")
-		L.note("|cff66bbff/cprep builddb|r rebuilds the shipped database from the game (a few minutes),", 16)
-		L.note("|cff66bbff/cprep builddb status|r shows progress, |cff66bbff/cprep builddb stop|r pauses it.", 16)
 	end
 
 	---------------------------------------------------------------- Import / Export
@@ -4971,8 +4967,16 @@ function UI.OpenBrowser(catKey)
 		BR.info = Text(BR, "GameFontDisableSmall", "")
 		BR.info:SetPoint("LEFT", title, "RIGHT", 12, -1)
 
+		-- wait for a short pause in typing: the database can hold thousands of items
+		local typed = 0
 		BR.search = SearchBox(BR, "browser", 220, function()
-			UI.RefreshBrowser()
+			typed = typed + 1
+			local mine = typed
+			C_Timer.After(0.15, function()
+				if mine == typed then
+					UI.RefreshBrowser()
+				end
+			end)
 		end)
 		BR.search:SetPoint("TOPLEFT", 16, -44)
 		BR.type = Button(BR, "", 160, 22)
@@ -5345,33 +5349,68 @@ end
 
 -- Opens the game's own buy page for the item with the amount filled in: you still confirm
 -- the price there.
-function UI.AHBuy(id, name, qty)
+local buyGen = 0
+local keyWaiter -- waits for the AH to learn an item it hadn't seen yet
+
+-- Opens the game's buy page for an item with the amount filled in. Returns true if it tried.
+function UI.AHBuy(id, name, qty, retried)
 	local frame = ahFrame()
 	if not (frame and C_AuctionHouse) then
 		return false
 	end
 	AT.Show(false)
-	local ok = pcall(function()
-		local itemKey = C_AuctionHouse.MakeItemKey(id)
-		-- the game needs to know the item first, or it opens the wrong page
-		local info = C_AuctionHouse.GetItemKeyInfo and C_AuctionHouse.GetItemKeyInfo(itemKey)
-		assert(info or not C_AuctionHouse.GetItemKeyInfo)
-		frame:SelectBrowseResult({ itemKey = itemKey, minPrice = ns.ItemPrice(id) or 0, totalQuantity = 0 })
+	buyGen = buyGen + 1
+	local gen = buyGen
+	local itemKey = C_AuctionHouse.MakeItemKey and C_AuctionHouse.MakeItemKey(id)
+	-- the game needs to know the item first, or it opens the wrong page: wait for it once
+	local known = not C_AuctionHouse.GetItemKeyInfo or (itemKey and C_AuctionHouse.GetItemKeyInfo(itemKey))
+	if itemKey and not known and not retried then
+		if not keyWaiter then
+			keyWaiter = CreateFrame("Frame")
+			pcall(keyWaiter.RegisterEvent, keyWaiter, "ITEM_KEY_ITEM_INFO_RECEIVED")
+		end
+		keyWaiter:SetScript("OnEvent", function(self, _, itemID)
+			if itemID == id and gen == buyGen then
+				self:SetScript("OnEvent", nil)
+				UI.AHBuy(id, name, qty, true)
+			end
+		end)
+		C_Timer.After(2, function()
+			if gen == buyGen and keyWaiter:GetScript("OnEvent") then
+				keyWaiter:SetScript("OnEvent", nil)
+				UI.AHBuy(id, name, qty, true)
+			end
+		end)
+		return true
+	end
+	local ok = itemKey and known and pcall(function()
+		frame:SelectBrowseResult({ itemKey = itemKey, minPrice = 0, totalQuantity = 0 })
 	end)
 	if not ok then
-		-- fallback: a plain search for the name on the Buy tab
+		-- fallback: search for the item's real name on the Buy tab
+		local realName = (C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or name
 		pcall(function()
 			frame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
-			frame.SearchBar:SetSearchText(name)
+			frame.SearchBar:SetSearchText(realName)
 			frame.SearchBar:StartSearch()
 		end)
 		return true
 	end
+	-- fill the amount, only while the buy page still shows this item (a later Buy wins)
 	local function setQty()
+		if gen ~= buyGen then
+			return
+		end
 		local cb = frame.CommoditiesBuyFrame
 		local buy = type(cb) == "table" and cb.BuyDisplay
 		if not (type(buy) == "table" and qty and qty > 0) then
 			return
+		end
+		if type(cb.GetItemID) == "function" then
+			local okID, shown = pcall(cb.GetItemID, cb)
+			if okID and shown and shown ~= id then
+				return
+			end
 		end
 		if buy.SetQuantitySelected then
 			pcall(buy.SetQuantitySelected, buy, qty)
@@ -5381,6 +5420,7 @@ function UI.AHBuy(id, name, qty)
 	end
 	C_Timer.After(0.2, setQty)
 	C_Timer.After(1, setQty)
+	C_Timer.After(2, setQty)
 	return true
 end
 
@@ -5411,6 +5451,8 @@ local function CreateAHRow(parent)
 	local function bumpQty(delta)
 		local e = row.entry
 		AT.qty[e.key] = math.max(1, math.min(1000, (AT.qty[e.key] or row.qty) + delta * (IsShiftKeyDown() and 5 or 1)))
+		AT.qtyFor = AT.qtyFor or {}
+		AT.qtyFor[e.key] = e.short
 		UI.RefreshAHTab()
 	end
 	row.plus:SetScript("OnClick", function()
@@ -5493,6 +5535,11 @@ function UI.RefreshAHTab()
 				if e.short > 0 then
 					unpriced = unpriced + 1
 				end
+			end
+			-- an amount you set lasts until what you're missing changes (you bought some)
+			AT.qtyFor = AT.qtyFor or {}
+			if AT.qty[e.key] and AT.qtyFor[e.key] ~= e.short then
+				AT.qty[e.key] = nil
 			end
 			local n = AT.qty[e.key] or (e.short > 0 and e.short or e.need)
 			row.qty = n

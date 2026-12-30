@@ -7,6 +7,8 @@ local _, ns = ...
 -------------------------------------------------------------------------------------------
 local DB = {}
 ns.Database = DB
+local AH = { open = false } -- Auction House scan (below)
+local searchCache -- lowercase names for the browser search, rebuilt when the database changes
 
 -- record fields (same layout in ItemDB.lua and learned records)
 local NAME, SUB, MINLVL, QUALITY, BIND, ICON, SPELL, DUR, PROF = 1, 2, 3, 4, 5, 6, 7, 8, 9
@@ -151,8 +153,8 @@ local function flush()
 	local added = 0
 	for id, tries in pairs(pending) do
 		local _, _, _, _, icon, _, sub = C_Item.GetItemInfoInstant(id)
-		local rec = ns.DBBuilder.Record(id, sub, icon)
-		if rec or tries >= 5 then
+		local rec = ns.DBBuilder.Record(id, sub, icon) -- false = not a WoW Forever item
+		if rec ~= nil or tries >= 5 then
 			pending[id], pendingCount = nil, pendingCount - 1
 		else
 			pending[id] = tries + 1
@@ -166,6 +168,12 @@ local function flush()
 		end
 	end
 	DB.lastLearned = (DB.lastLearned or 0) + added
+	if added > 0 then
+		searchCache = nil
+		if AH.onChange then
+			AH.onChange()
+		end
+	end
 	if pendingCount > 0 then
 		flushQueued = true
 		C_Timer.After(2, flush)
@@ -202,12 +210,20 @@ function DB.Search(opts)
 	local text = strlower(strtrim(opts.text or ""))
 	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
 	local results, seen = {}, {}
+	searchCache = searchCache or {}
+	local lowerOf = searchCache
 	local function consider(id, name, sub, minLevel, quality, bind, icon, source)
 		if seen[id] or not name or name == "" then
 			return
 		end
 		seen[id] = true
-		if text ~= "" and not strlower(name):find(text, 1, true) and tostring(id) ~= text then
+		local lname = lowerOf[name]
+		if not lname then
+			lname = strlower(name)
+			lowerOf[name] = lname
+		end
+		local at = text ~= "" and lname:find(text, 1, true)
+		if text ~= "" and not at and tostring(id) ~= text then
 			return
 		end
 		if opts.sub and sub ~= opts.sub then
@@ -221,7 +237,7 @@ function DB.Search(opts)
 			return
 		end
 		results[#results + 1] = { id = id, name = name, sub = sub, minLevel = minLevel or 0, quality = quality or 1,
-			soulbound = soulbound, bindKnown = bind ~= nil, icon = icon, source = source }
+			soulbound = soulbound, bindKnown = bind ~= nil, icon = icon, source = source, starts = at == 1 }
 	end
 	for id, r in pairs(ns.ITEMDB) do
 		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db")
@@ -248,11 +264,8 @@ function DB.Search(opts)
 	end
 	table.sort(results, function(a, b)
 		-- name matches at the start first, then by name
-		if text ~= "" then
-			local sa, sb = strlower(a.name):find(text, 1, true) == 1, strlower(b.name):find(text, 1, true) == 1
-			if sa ~= sb then
-				return sa
-			end
+		if a.starts ~= b.starts then
+			return a.starts
 		end
 		if a.name ~= b.name then
 			return a.name < b.name
@@ -266,7 +279,6 @@ end
 -- Auction House: remember consumables from every browse result (yours or Auctionator's),
 -- and "Scan consumables" asks the AH for every consumable listed right now.
 -------------------------------------------------------------------------------------------
-local AH = { open = false }
 ns.AHScan = AH
 
 function AH.IsOpen()
@@ -290,6 +302,53 @@ local function browseItemIDs()
 	return out
 end
 
+-- the AH accepts a new query (it drops them quietly while throttled)
+local function ahReady()
+	if C_AuctionHouse.IsThrottledMessageSystemReady then
+		local ok, ready = pcall(C_AuctionHouse.IsThrottledMessageSystemReady)
+		return not ok or ready ~= false
+	end
+	return true
+end
+
+local WATCHDOG, MAX_SCAN = 15, 120
+
+-- Asks for the next page of results once the AH is ready; gives up after a while.
+local function requestMore(token)
+	if not (AH.scanning and AH.token == token) then
+		return
+	end
+	if not ahReady() then
+		if GetTime() - AH.lastEvent > WATCHDOG then
+			AH.Finish("the Auction House stopped answering")
+		else
+			C_Timer.After(0.5, function()
+				requestMore(token)
+			end)
+		end
+		return
+	end
+	if C_AuctionHouse.RequestMoreBrowseResults then
+		pcall(C_AuctionHouse.RequestMoreBrowseResults)
+	end
+end
+
+-- Ends a scan that hears nothing back (a dropped request sends no event).
+local function watchdog(token)
+	if not (AH.scanning and AH.token == token) then
+		return
+	end
+	if GetTime() - AH.lastEvent > WATCHDOG then
+		AH.Finish("the Auction House stopped answering")
+	elseif GetTime() - AH.startedAt > MAX_SCAN then
+		AH.Finish()
+	else
+		C_Timer.After(3, function()
+			watchdog(token)
+		end)
+	end
+end
+
 function AH.OnBrowseResults()
 	local new = 0
 	for _, id in ipairs(browseItemIDs()) do
@@ -301,18 +360,27 @@ function AH.OnBrowseResults()
 		end
 	end
 	if AH.scanning then
+		AH.lastEvent = GetTime()
 		AH.newCount = AH.newCount + new
 		local full = C_AuctionHouse.HasFullBrowseResults and C_AuctionHouse.HasFullBrowseResults()
-		if full or GetTime() - AH.startedAt > 120 then
+		if full or GetTime() - AH.startedAt > MAX_SCAN then
 			AH.Finish()
-		elseif C_AuctionHouse.RequestMoreBrowseResults then
+		else
+			local token = AH.token
 			C_Timer.After(0.3, function()
-				if AH.scanning then
-					pcall(C_AuctionHouse.RequestMoreBrowseResults)
-				end
+				requestMore(token)
 			end)
 		end
 	end
+end
+
+-- Another search (yours or another addon's) replaces ours: stop instead of paging through it.
+if C_AuctionHouse and C_AuctionHouse.SendBrowseQuery and hooksecurefunc then
+	hooksecurefunc(C_AuctionHouse, "SendBrowseQuery", function()
+		if AH.scanning and not AH.sending then
+			AH.Finish("another search started")
+		end
+	end)
 end
 
 -- Returns false and a reason when it can't start.
@@ -326,25 +394,36 @@ function AH.Start()
 	if not (C_AuctionHouse and C_AuctionHouse.SendBrowseQuery) then
 		return false, "This client's Auction House can't be scanned by addons."
 	end
-	AH.scanning, AH.seen, AH.newCount, AH.startedAt = true, {}, 0, GetTime()
+	if not ahReady() then
+		return false, "The Auction House is busy; try again in a moment."
+	end
+	AH.token = (AH.token or 0) + 1
+	AH.scanning, AH.seen, AH.newCount, AH.startedAt, AH.lastEvent = true, {}, 0, GetTime(), GetTime()
+	AH.sending = true
 	local ok, err = pcall(C_AuctionHouse.SendBrowseQuery, {
 		searchString = "",
 		sorts = {},
 		filters = {},
 		itemClassFilters = { { classID = 0 } },
 	})
+	AH.sending = false
 	if not ok then
 		AH.scanning = false
 		return false, "The Auction House didn't accept the search: " .. tostring(err)
 	end
 	ns.Print("Scanning the Auction House for consumables...")
+	local token = AH.token
+	C_Timer.After(3, function()
+		watchdog(token)
+	end)
 	if AH.onChange then
 		AH.onChange()
 	end
 	return true
 end
 
-function AH.Finish()
+-- reason: why it stopped early (nil = finished)
+function AH.Finish(reason)
 	if not AH.scanning then
 		return
 	end
@@ -353,8 +432,12 @@ function AH.Finish()
 	for _ in pairs(AH.seen) do
 		n = n + 1
 	end
-	AH.last = { seen = n, new = AH.newCount, at = date and date("%H:%M") or "" }
-	ns.Print("Auction House scan done: %d consumables listed, %d new to ConsumePrep.", n, AH.newCount)
+	AH.last = { seen = n, new = AH.newCount, at = date and date("%H:%M") or "", stopped = reason }
+	if reason then
+		ns.Print("Auction House scan stopped (%s): %d consumables seen, %d new to ConsumePrep.", reason, n, AH.newCount)
+	else
+		ns.Print("Auction House scan done: %d consumables listed, %d new to ConsumePrep.", n, AH.newCount)
+	end
 	if AH.onChange then
 		AH.onChange()
 	end
@@ -375,7 +458,7 @@ f:SetScript("OnEvent", function(_, event)
 	elseif event == "AUCTION_HOUSE_CLOSED" then
 		AH.open = false
 		if AH.scanning then
-			AH.Finish()
+			AH.Finish("the Auction House was closed")
 		end
 	elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
 		if AH.scanning then

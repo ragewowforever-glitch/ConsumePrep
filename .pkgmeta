@@ -11,3 +11,4 @@ ignore:
   - README.md
   - CHANGELOG.md
   - .gitignore
+  - tools
