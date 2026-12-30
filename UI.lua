@@ -5817,8 +5817,9 @@ function UI.AHTabShow()
 		end
 	end
 	AT.tab:Hide()
-	-- after other addons have put their tabs down
+	-- after other addons have put their tabs down (some add theirs later)
 	C_Timer.After(0.2, placeTab)
+	C_Timer.After(1.5, placeTab)
 end
 
 function UI.OpenEditor(key, catKey, prefill)

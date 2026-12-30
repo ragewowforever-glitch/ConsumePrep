@@ -434,6 +434,17 @@ ns.SetSendChoice(spec, "13457", false)
 cands = ns.SendCandidates(spec, "ONY")
 for _, c in ipairs(cands) do if c.key == "13457" then gfpp = c end end
 check(gfpp and not gfpp.checked, "unticked choice remembered")
+do -- "Subtract what I have" off: send the full amount like the plan shows
+	local c13457
+	ns.bagCounts[13457] = (ns.bagCounts[13457] or 0) + 1
+	ns.db.settings.subtractOwned = false
+	for _, c in ipairs(ns.SendCandidates(spec, "ONY")) do if c.key == "13457" then c13457 = c end end
+	check(c13457 and c13457.short == c13457.need and c13457.need == c13457.def.buy, "subtract off: send the full need")
+	ns.db.settings.subtractOwned = true
+	for _, c in ipairs(ns.SendCandidates(spec, "ONY")) do if c.key == "13457" then c13457 = c end end
+	check(c13457.short == math.max(0, c13457.need - c13457.have), "subtract on: send what's missing")
+	ns.bagCounts[13457] = ns.bagCounts[13457] - 1
+end
 ok, err = pcall(ns.UI.OpenSendDialog, "ONY")
 check(ok, "open send dialog ony: " .. tostring(err))
 local SD = _G.ConsumePrepSendDialog

@@ -3160,8 +3160,10 @@ function ns.SendCandidates(specKey, raidKey)
 	local choices = sendChoices(specKey)
 	local matsChoice = ns.GetSpecState(specKey).sendMats or {}
 	local list = {}
+	-- "Subtract what I have" off: send the full amount, the same as the plan's Buy column
+	local subtract = ns.db.settings.subtractOwned ~= false
 	for _, def in ipairs(source) do
-		local short = math.max(0, def.need - def.have)
+		local short = subtract and math.max(0, def.need - def.have) or def.need
 		local choice = choices[def.key]
 		local soulbound = ns.IsSoulbound(def.id)
 		local recipe = ns.GetRecipe(def.id)
