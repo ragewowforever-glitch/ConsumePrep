@@ -119,6 +119,18 @@ function UI.BuildImportPage(page)
 		GameTooltip:Show()
 	end)
 	exportCSV:SetScript("OnLeave", GameTooltip_Hide)
+	local share = Button(page, "Share in chat", 120, 24)
+	share:SetPoint("LEFT", exportShop, "RIGHT", 4, 0)
+	share:SetScript("OnClick", function()
+		ns.Share.ToChat(UI.GetViewSpec())
+	end)
+	share:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Share in chat", 1, 1, 1)
+		GameTooltip:AddLine("Puts a link to this spec's setup in your chat box. Players with ConsumePrep can click it to import it (you need to be online). Others just see the text. Also |cff66bbff/cprep share|r.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	share:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 -------------------------------------------------------------------------------------------

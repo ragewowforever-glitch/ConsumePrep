@@ -4279,6 +4279,8 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.StartTutorial()
 	elseif msg == "report" then
 		ns.Raid.Report(true)
+	elseif msg == "share" then
+		ns.Share.ToChat(ns.UI and ns.UI.GetViewSpec and ns.UI.GetViewSpec() or ns.GetCurrentSpec())
 	elseif msg == "readycheck" or msg == "rc" then
 		ns.Raid.StartReadyCheck()
 	elseif msg == "usage" then
@@ -4331,6 +4333,7 @@ ns.SLASH_HELP = {
 	{ "where", "the raid instance you're in (and its ID)" },
 	{ "report", "post who's missing flask, elixir or food to raid/party chat" },
 	{ "readycheck", "start a ready check (leader or assist); the buff report follows" },
+	{ "share", "put a link to your setup in chat; others with ConsumePrep click it to import" },
 	{ "usage", "what you used on your last raid nights" },
 	{ "bug", "report a bug (link to a GitHub form)" },
 	{ "idea", "suggest a feature" },

@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "ClassBuffs.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "ClassBuffs.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "Share.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1986,6 +1986,52 @@ do -- setup CSV export / import round trip
 	check(s3.added == 1 and s3.unresolved == 1 and s3.categories == 1 and s3.skipped == 1, "custom rows, new category, unknown list skipped")
 	ns.ResetSpec(other)
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
+end
+
+do -- share a setup as a chat link
+	local Sh = ns.Share
+	local sent = {}
+	local realSend = C_ChatInfo.SendAddonMessage
+	C_ChatInfo.SendAddonMessage = function(prefix, text, ch, target) sent[#sent + 1] = { prefix, text, ch, target } end
+	local text = Sh.Offer("WARRIOR_FURY")
+	local id = tonumber(text:match("#(%d+)%]$"))
+	check(text:find("^%[ConsumePrep: Warrior %- Fury setup #%d+%]$"), "chat text: " .. text)
+	local _, out, author = Sh.Filter(nil, "CHAT_MSG_GUILD", "check this " .. text, "Jaina-Realm")
+	check(out:find("|Haddon:ConsumePrep:share:Jaina%-Realm:" .. id .. "|h", 1) and author == "Jaina-Realm", "filter turns it into a link")
+	local _, plain = Sh.Filter(nil, "CHAT_MSG_GUILD", "hello [ConsumePrep] world", "Jaina")
+	check(plain == "hello [ConsumePrep] world", "other text untouched")
+	-- the sender answers a request with the setup, in parts
+	sent = {}
+	check(Sh.Answer(tostring(id), "Thrall"), "answers for a setup it shared")
+	check(sent[1][2]:find("^sh:" .. id .. ":%d+:WARRIOR_FURY:Warrior %- Fury$") and sent[1][3] == "WHISPER" and sent[1][4] == "Thrall", "header first")
+	local parts = {}
+	for k = 2, #sent do parts[#parts + 1] = sent[k][2] end
+	check(#parts >= 2, "split into parts")
+	for _, p in ipairs(parts) do check(#p <= 255, "each part fits an addon message") end
+	sent = {}
+	check(not Sh.Answer("99999", "Thrall") and sent[1][2] == "sx:99999", "unknown share: says so")
+	-- the receiver: click, then the parts arrive (from "Name-Realm" or plain "Name")
+	sent = {}
+	check(Sh.OnLink("addon:ConsumePrep:share:Thrall-Realm:" .. id), "click handled")
+	check(sent[1][2] == "sreq:" .. id and sent[1][4] == "Thrall-Realm", "asks the sender")
+	local confirmed
+	local realConfirm = ns.UI.Confirm
+	ns.UI.Confirm = function(msg, yes) confirmed = msg; yes() end
+	-- the Fury setup has a recognisable change: Mongoose unticked
+	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = false })
+	local payload = { "sh:" .. id .. ":" .. #parts .. ":WARRIOR_FURY:Fury" }
+	local export = ns.ExportCSV("WARRIOR_FURY")
+	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = true })
+	local k = 0
+	for i = 1, #export, 200 do k = k + 1; payload[#payload + 1] = "sd:" .. id .. ":" .. k .. ":" .. export:sub(i, i + 199) end
+	payload[1] = "sh:" .. id .. ":" .. k .. ":WARRIOR_FURY:Fury"
+	Sh.OnMessage("sd:" .. id .. ":1:junk", "Stranger") -- not asked for: ignored
+	for _, m in ipairs(payload) do Sh.OnMessage(m, "Thrall") end
+	check(confirmed and confirmed:find("Thrall"), "asks before importing")
+	check(ns.GetEffective("WARRIOR_FURY", "13452").on == false, "imported the shared setup")
+	ns.UI.Confirm = realConfirm
+	C_ChatInfo.SendAddonMessage = realSend
+	ns.ResetSpec("WARRIOR_FURY")
 end
 
 do -- class buffs from the group
