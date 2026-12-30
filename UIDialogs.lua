@@ -1316,7 +1316,13 @@ function UI.CoverageTooltip(self)
 			GameTooltip:AddLine("From your list: " .. itemList(sl.items, general), 0.85, 0.85, 0.85, true)
 		end
 		for _, g in ipairs(sl.group) do
-			GameTooltip:AddLine("From your group: " .. g.name .. (g.replaces and " (replaces consumables for this stat)" or " (stacks with consumables)"), 0.4, 0.75, 1, true)
+			if g.replaces then
+				GameTooltip:AddLine("From your group: " .. g.name .. " (replaces consumables for this stat)", 0.4, 0.75, 1, true)
+			elseif #sl.items > 0 then
+				GameTooltip:AddLine("Stacks: " .. g.name .. " adds on top of your consumable. Both count.", 1, 0.82, 0.1, true)
+			else
+				GameTooltip:AddLine("From your group: " .. g.name .. " (a consumable here would stack with it)", 0.4, 0.75, 1, true)
+			end
 		end
 		if #sl.skip > 0 then
 			GameTooltip:AddLine("Not needed, not bought: " .. itemList(sl.skip, general), 0.4, 1, 0.4, true)
@@ -1340,7 +1346,13 @@ function UI.CoverageTooltip(self)
 end
 
 local TILE_W, TILE_H = 60, 58
-local BORDER = { ok = { 0.25, 0.85, 0.3 }, group = { 0.3, 0.65, 1 }, clash = { 1, 0.35, 0.3 }, open = { 0.35, 0.35, 0.35 } }
+local BORDER = { ok = { 0.25, 0.85, 0.3 }, group = { 0.3, 0.65, 1 }, clash = { 1, 0.35, 0.3 }, open = { 0.35, 0.35, 0.35 },
+	stack = { 1, 0.82, 0.1 } }
+
+-- your consumable and a group buff both count in this slot: the best case
+local function stacks(sl)
+	return sl.state == "ok" and #sl.group > 0
+end
 
 local function groupIcon(g)
 	local b = g and ns.ClassBuffs.ByKey(g.key)
@@ -1358,8 +1370,10 @@ local function CreateTile(parent)
 	t.icon:SetPoint("CENTER", t.border, "CENTER")
 	t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 	t.corner = t:CreateTexture(nil, "OVERLAY")
-	t.corner:SetSize(16, 16)
-	t.corner:SetPoint("BOTTOMRIGHT", t.border, "BOTTOMRIGHT", 3, -3)
+	t.corner:SetSize(20, 20)
+	t.corner:SetPoint("BOTTOMRIGHT", t.border, "BOTTOMRIGHT", 5, -5)
+	t.plus = Text(t, "GameFontNormalLarge", "|cffffd100+|r")
+	t.plus:SetPoint("BOTTOMLEFT", t.border, "BOTTOMLEFT", 1, -1)
 	t.badge = Text(t, "NumberFontNormal", "")
 	t.badge:SetPoint("TOPLEFT", t.border, "TOPLEFT", 2, -2)
 	t.label = Text(t, "GameFontHighlightSmall", "")
@@ -1395,8 +1409,10 @@ local function drawTiles(slots, general)
 		t.slot, t.general = sl, general
 		t:ClearAllPoints()
 		t:SetPoint("TOPLEFT", ((i - 1) % perRow) * TILE_W, -math.floor((i - 1) / perRow) * TILE_H)
-		local c = BORDER[sl.state]
+		local stacked = stacks(sl)
+		local c = BORDER[stacked and "stack" or sl.state]
 		t.border:SetColorTexture(c[1], c[2], c[3], 1)
+		t.plus:SetShown(stacked)
 		local mine = sl.items[1] or sl.partial[1]
 		local g = sl.group[1]
 		local sug = sl.options[1] or sl.extra[1]
@@ -1417,7 +1433,7 @@ local function drawTiles(slots, general)
 		t.corner:SetTexture(mine and g and groupIcon(g) or nil)
 		t.corner:SetShown(mine ~= nil and g ~= nil)
 		t.badge:SetText(sl.state == "clash" and ("|cffff7766x" .. #sl.items .. "|r") or "")
-		t.label:SetText((sl.state == "open" and "|cff888888" or "") .. (ns.ClassBuffs.SLOT_SHORT[sl.slot] or sl.label))
+		t.label:SetText((sl.state == "open" and "|cff888888" or stacked and "|cffffd100" or "") .. (ns.ClassBuffs.SLOT_SHORT[sl.slot] or sl.label))
 		t:Show()
 	end
 	for i = #slots + 1, #CV.tiles do
@@ -1522,7 +1538,7 @@ local function CreateCoverage(page)
 	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
 	CV.tileArea:SetHeight(TILE_H)
 	CV.tiles = {}
-	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click to toggle, right-click to choose")
+	local legend = Text(CV, "GameFontDisableSmall", "|cffffd100gold +|r yours and a group buff stack (best)   |cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   click to toggle, right-click to choose")
 	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
 	CV.legend = legend
 
@@ -1796,10 +1812,13 @@ function UI.RefreshCoverage()
 			row.result:SetText("|cffff7766Two ticked, one counts|r")
 		elseif sl.state == "ok" then
 			filled = filled + 1
-			row.result:SetText(#sl.group > 0 and "|cff55ff55Covered (both stack)|r" or "|cff55ff55Covered|r")
+			row.result:SetText(#sl.group > 0 and ("|cffffd100Stacked: yours + " .. sl.group[1].name .. "|r") or "|cff55ff55Covered|r")
 		elseif sl.state == "group" then
 			filled = filled + 1
-			row.result:SetText(#sl.skip > 0 and "|cff55ff55Group covers it: skip yours|r" or "|cff55ff55Group covers it|r")
+			local replaces = sl.group[1] and sl.group[1].replaces
+			row.result:SetText(#sl.skip > 0 and "|cff55ff55Group covers it: skip yours|r"
+				or replaces and "|cff55ff55Group covers it|r"
+				or "|cff66bbffGroup covers it|r |cffffd100- yours would stack|r")
 		else
 			open = open + 1
 			local sug = sl.options[1] or sl.extra[1]
@@ -1832,10 +1851,17 @@ function UI.RefreshCoverage()
 	CV.barFill:SetWidth(math.max(0.01, w * mineN / total))
 	CV.barGroup:SetColorTexture(0.3, 0.65, 1, 1)
 	CV.barGroup:SetWidth(math.max(0.01, w * groupN / total))
+	local stackN = 0
+	for _, sl in ipairs(slots) do
+		if stacks(sl) then
+			stackN = stackN + 1
+		end
+	end
+	local stackText = stackN > 0 and string.format("  |cffffd100+%d stacking|r", stackN) or ""
 	if #slots == 0 then
 		CV.verdict:SetText("")
 	elseif open == 0 and clashes == 0 then
-		CV.verdict:SetText("|cff55ff55Fully covered|r" .. (groupN > 0 and string.format(" |cff888888(%d from your group)|r", groupN) or ""))
+		CV.verdict:SetText("|cff55ff55Fully covered|r" .. (groupN > 0 and string.format(" |cff888888(%d from your group)|r", groupN) or "") .. stackText)
 	else
 		local bits = {}
 		if open > 0 then
@@ -1844,7 +1870,7 @@ function UI.RefreshCoverage()
 		if clashes > 0 then
 			bits[#bits + 1] = string.format("|cffff7766%d wasted|r", clashes)
 		end
-		CV.verdict:SetText(string.format("|cffffffff%d / %d|r covered  ", filled, #slots) .. table.concat(bits, ", "))
+		CV.verdict:SetText(string.format("|cffffffff%d / %d|r covered  ", filled, #slots) .. table.concat(bits, ", ") .. stackText)
 	end
 	UI.RefreshCoverageStats(spec, raid)
 	local skip = ns.ClassBuffs.Skippable(spec, raid)

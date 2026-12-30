@@ -10,8 +10,8 @@
 - **Coverage** tab: a stats panel next to the window (like the character sheet; *Show stats*
   hides it) shows your Strength, Agility, attack power, health, mana, crit, spell damage and more
   without buffs and with your plan. The same panel opens next to the character sheet (C). *Your buffs on the pull* shows the end
-  result as a buff bar (one icon per slot: green your consumable, blue your group, red two that
-  don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
+  result as a buff bar (one icon per slot: gold + where your consumable and a group buff stack,
+  green your consumable, blue your group, red two that don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
   every buff slot your role can fill
   (flask, food, each stat, crit elixir, weapon buffs...), with what your list gives, what your
   group gives and the result. Click a slot to toggle it, right-click to choose its items; flasks show their
