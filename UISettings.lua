@@ -775,7 +775,7 @@ function UI.BuildSettingsPage(outer)
 		tag:SetPoint("TOPLEFT", ver, "BOTTOMLEFT", 0, -4)
 		U.S.updaters[#U.S.updaters + 1] = function()
 			local v = ns.VersionKey(ns.AddonVersion())
-			ver:SetText(v and ("Version " .. v) or "Development copy")
+			ver:SetText(v and ("Version " .. v) or ("Development copy (" .. tostring(ns.CurrentVersionKey()) .. ")"))
 		end
 		L.heading("Links")
 		cur = L.line(30)

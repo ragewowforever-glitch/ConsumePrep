@@ -916,6 +916,21 @@ local function CreateMainFrame()
 	title:SetPoint("TOPLEFT", 14, -12)
 	local sub = Text(U.F, "GameFontDisableSmall", "raid consumable planner")
 	sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
+	-- unread release notes: a small icon after the subtitle, until you've read them
+	local news = IconButton(U.F, "Interface\\GossipFrame\\AvailableQuestIcon", 16)
+	news:SetPoint("LEFT", sub, "RIGHT", 6, 1)
+	news:SetScript("OnClick", function()
+		UI.ShowWhatsNew()
+	end)
+	news:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("What's new", 1, 1, 1)
+		GameTooltip:AddLine("ConsumePrep " .. tostring(ns.CurrentVersionKey()) .. " has new things you haven't read yet. Click to see them.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	news:SetScript("OnLeave", GameTooltip_Hide)
+	news:Hide()
+	U.F.news = news
 
 	local close = CreateFrame("Button", nil, U.F, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
@@ -1187,6 +1202,8 @@ function UI.Toggle()
 			UI.OpenSetup()
 		elseif not ns.db.tutorialDone then
 			UI.StartTutorial()
+		elseif ns.ShouldShowWhatsNew() then
+			UI.ShowWhatsNew()
 		end
 	end
 end
@@ -1219,7 +1236,7 @@ local function whatsNewGroups(view, versionKey)
 end
 
 function UI.ShowWhatsNew(versionKey, view)
-	versionKey = versionKey or ns.VersionKey(ns.AddonVersion()) or ns.WHATS_NEW[1].version
+	versionKey = versionKey or ns.CurrentVersionKey()
 	view = view or "new"
 	local groups, label = whatsNewGroups(view, versionKey)
 	if not groups or #groups == 0 then
@@ -1308,9 +1325,10 @@ function UI.ShowWhatsNew(versionKey, view)
 			if self.versionKey then
 				ns.db.whatsNewSeen = self.versionKey
 			end
+			UI.UpdateNewsIcon()
 		end)
 	end
-	WN.versionKey = ns.VersionKey(ns.AddonVersion()) or nil
+	WN.versionKey = ns.CurrentVersionKey()
 	WN.shownFor, WN.view = versionKey, view
 	WN.title:SetText("What's new in ConsumePrep " .. versionKey)
 	WN.sub:SetText(label)
@@ -1386,6 +1404,12 @@ function UI.OpenFeedback(kind)
 		UI.ShowLink("Report a bug", "Opens a GitHub bug report with your version, spec and addons filled in. A free GitHub account is needed. Please describe what happened and how to make it happen again.", ns.IssueURL("bug"))
 	else
 		UI.ShowLink("Suggest a feature", "Opens a GitHub feature request. Tell what you'd like and the situation behind it.", ns.IssueURL("idea"))
+	end
+end
+
+function UI.UpdateNewsIcon()
+	if U.F and U.F.news then
+		U.F.news:SetShown(ns.HasUnreadNews())
 	end
 end
 
@@ -1610,6 +1634,7 @@ function UI.Refresh()
 	if ns.Tracker then
 		ns.Tracker.Request()
 	end
+	UI.UpdateNewsIcon()
 	UpdateLevelNews()
 	if UI.RefreshAHTab then
 		UI.RefreshAHTab()

@@ -168,8 +168,28 @@ end
 
 -- Decides whether to show the window after login: only after an update, never for a new
 -- player (they get the setup instead) or for a development copy.
-function ns.ShouldShowWhatsNew()
+-- The running version's key. A local copy from git has "@project-version@" (the packager fills
+-- it in), so it counts as the newest release in the notes.
+function ns.CurrentVersionKey()
 	local key = ns.VersionKey(ns.AddonVersion())
+	if not key and ns.WHATS_NEW[1] then
+		key = ns.WHATS_NEW[1].version
+	end
+	return key
+end
+
+-- Release notes you haven't read yet (the "new" icon next to the title).
+function ns.HasUnreadNews()
+	local key = ns.CurrentVersionKey()
+	local seen = ns.db and ns.db.whatsNewSeen
+	if not key or seen == key then
+		return false
+	end
+	return #ns.WhatsNewSince(seen or "0.3.1", key).items > 0
+end
+
+function ns.ShouldShowWhatsNew()
+	local key = ns.CurrentVersionKey()
 	if not key then
 		return false
 	end
@@ -177,8 +197,8 @@ function ns.ShouldShowWhatsNew()
 	if seen == key then
 		return false
 	end
+	-- pop-up off: no window, but the icon next to the title stays until you read them
 	if ns.db.settings and ns.db.settings.whatsNewPopup == false then
-		ns.db.whatsNewSeen = key
 		return false
 	end
 	if not seen and not ns.db.setupDone then

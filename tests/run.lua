@@ -769,7 +769,7 @@ do
 	local real = ns.AddonVersion
 	ns.AddonVersion = function() return "v0.4.1" end
 	ns.db.whatsNewSeen, ns.db.settings.whatsNewPopup = "0.3.0", false
-	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "0.4.1", "what's new popup off")
+	check(not ns.ShouldShowWhatsNew() and ns.HasUnreadNews(), "what's new popup off: no window, the title icon stays")
 	ns.db.settings.whatsNewPopup, ns.AddonVersion = true, real
 	UI.SelectTab(1)
 end
@@ -1984,7 +1984,20 @@ do -- what's new
 	check(ns.VersionKey("v0.4.0-beta") == "0.4.0" and ns.VersionKey("0.4.0") == "0.4.0" and ns.VersionKey("@project-version@") == nil, "version keys")
 	local real = ns.AddonVersion
 	ns.AddonVersion = function() return "@project-version@" end
-	check(not ns.ShouldShowWhatsNew(), "dev copy: no popup")
+	ns.db.whatsNewSeen, ns.db.settings.whatsNewPopup = "0.3.0", nil
+	ns.db.setupDone = true
+	check(ns.CurrentVersionKey() == ns.WHATS_NEW[1].version and ns.ShouldShowWhatsNew(), "dev copy: counts as the newest release")
+	local wasShown = _G.ConsumePrepFrame and _G.ConsumePrepFrame:IsShown()
+	if wasShown then ns.UI.Toggle() end
+	local tut = ns.db.tutorialDone
+	ns.db.tutorialDone = true
+	ns.UI.Toggle()
+	ns.db.tutorialDone = tut
+	check(_G.ConsumePrepWhatsNew and _G.ConsumePrepWhatsNew:IsShown(), "opening the window shows unread notes")
+	_G.ConsumePrepWhatsNew:Hide()
+	_G.ConsumePrepWhatsNew:GetScript("OnHide")(_G.ConsumePrepWhatsNew) -- the fake doesn't run OnHide itself
+	check(not ns.HasUnreadNews() and not _G.ConsumePrepFrame.news:IsShown(), "read: the title icon goes away")
+	if not wasShown then ns.UI.Toggle() end
 	ns.AddonVersion = function() return "v0.4.1" end
 	local setup = ns.db.setupDone
 	ns.db.whatsNewSeen, ns.db.setupDone = nil, nil
