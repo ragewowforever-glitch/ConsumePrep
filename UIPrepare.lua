@@ -636,19 +636,6 @@ function UI.BuildPreparePage(page)
 		end)
 	end)
 
-	local coverage = Button(page, "Coverage", 80, 22)
-	coverage:SetScript("OnClick", function()
-		UI.OpenCoverage()
-	end)
-	coverage:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Coverage", 1, 1, 1)
-		GameTooltip:AddLine("What your ticked list gives, one row per buff slot: what fills it, what clashes, and what's left. Tick the group buffs you can count on (Arcane Intellect, Fortitude, ...) to skip buying consumables they replace.", nil, nil, nil, true)
-		GameTooltip:Show()
-	end)
-	coverage:SetScript("OnLeave", GameTooltip_Hide)
-	U.P.coverage = coverage
-
 	local hide = Check(page, "Hide unticked items", function(on)
 		ns.db.settings.hideDisabled = on
 		UI.Refresh()
@@ -659,7 +646,6 @@ function UI.BuildPreparePage(page)
 
 	local send = Button(page, "Send to Auctionator", 210, 24)
 	send:SetPoint("BOTTOMRIGHT", 0, 3)
-	coverage:SetPoint("RIGHT", send, "LEFT", -6, 0)
 	send:SetScript("OnClick", function()
 		UI.OpenSendDialog(UI.PrepRaid() or UI.ReadyRaid())
 	end)

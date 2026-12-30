@@ -7,10 +7,13 @@
   the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
   and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
   those who use them.
-- **Coverage** (Prepare tab): one row per buff slot your list fills (flask, food, each stat, crit
-  elixir, weapon buffs...), what clashes, and what's unticked. Tick the group buffs you can count
-  on (or *Use my group*): consumables they replace (Intellect, Spirit and Stamina scrolls and
-  elixirs) show *Covered by* and aren't bought.
+- **Coverage** (icon next to the bug icon, on every tab): every buff slot your role can fill
+  (flask, food, each stat, crit elixir, weapon buffs...), with what your list gives, what your
+  group gives and the result. Empty slots suggest an item (click to tick it), flasks show their
+  raid, and two items that don't stack are flagged. Tick the group buffs you'll have, *Copy my
+  group*, or *Follow my group* (reads the classes live, one blessing per paladin): consumables
+  they replace (Intellect, Spirit and Stamina scrolls and elixirs) are listed as not needed, aren't
+  bought, and *Untick them* takes them off your list.
 - **Share in chat** (Settings → Import / Export, or `/cprep share`): a link other ConsumePrep
   users click to import your setup, after a confirm. It's sent only when someone clicks, while
   you're online.

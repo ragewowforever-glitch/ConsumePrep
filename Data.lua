@@ -160,7 +160,7 @@ add(9187, "Elixir of Greater Agility", "ELIXIR", "duration", { dur = 60, stack =
 add(9206, "Elixir of Greater Strength", "ELIXIR", "duration", { dur = 60, stack = "str", note = "+25 Strength (Elixir of Giants in Classic)." })
 add(250350, "Elixir of Ferocity", "ELIXIR", "duration", { dur = 60, stack = "str", alsoStack = { "agi" }, note = "+18 Strength, +18 Agility." })
 add(250328, "Elixir of Cunning", "ELIXIR", "duration", { dur = 60, stack = "agi", alsoStack = { "int" }, note = "+25 Agility, +25 Intellect." })
-add(13453, "Elixir of Brute Force", "ELIXIR", "duration", { dur = 60, stack = "brute", alsoStack = { "str" }, note = "+18 Strength, +18 Stamina. Stacks with Phalanx. Its Strength is lost next to Grizzly or Greater Strength, its Stamina next to a priest's Fortitude." })
+add(13453, "Elixir of Brute Force", "ELIXIR", "duration", { dur = 60, stack = "brute", alsoStack = { "str", "stam" }, note = "+18 Strength, +18 Stamina. Stacks with Phalanx. Its Strength is lost next to Grizzly or Greater Strength, its Stamina next to a priest's Fortitude." })
 add(250329, "Elixir of the Phalanx", "ELIXIR", "duration", { dur = 60, stack = "armor", alsoStack = { "hp" }, note = "+400 max health, +500 armor. Replaces Greater Defense and Greater Fortitude." })
 add(13445, "Elixir of Greater Defense", "ELIXIR", "duration", { dur = 60, stack = "armor", note = "+450 armor." })
 add(250335, "Elixir of Greater Fortitude", "ELIXIR", "duration", { dur = 60, stack = "hp", note = "+400 max health." })

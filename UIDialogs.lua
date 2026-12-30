@@ -1130,56 +1130,119 @@ U.CreateEditor = CreateEditor
 U.onList = onList
 
 -------------------------------------------------------------------------------------------
--- Coverage: one row per buff slot your list fills, and group buffs you count on
+-- Coverage: one row per buff slot. What your list gives, what your group gives, the result.
 -------------------------------------------------------------------------------------------
 local CV
-local CV_TEX = { ok = U.TEX.ready, clash = U.TEX.notReady, covered = U.TEX.ready, open = U.TEX.waiting }
+local CV_TEX = { ok = U.TEX.ready, group = U.TEX.ready, clash = U.TEX.notReady, open = U.TEX.waiting }
+local COL = { slot = 26, list = 170, group = 420, result = 570 }
 
-local function names(defs, max)
+local function raidTag(d, general)
+	if not general or not d.raids or not next(d.raids) then
+		return ""
+	end
 	local t = {}
-	for i, d in ipairs(defs or {}) do
-		if i > (max or 3) then
-			t[#t + 1] = string.format("+%d more", #defs - (max or 3))
-			break
+	for _, r in ipairs(ns.RAIDS) do
+		if d.raids[r.key] then
+			t[#t + 1] = r.short or r.name
 		end
-		t[#t + 1] = d.displayName or d.name
+	end
+	return #t > 0 and (" |cff888888(" .. table.concat(t, ", ") .. ")|r") or ""
+end
+
+local function itemList(defs, general, grey)
+	local t = {}
+	for _, d in ipairs(defs or {}) do
+		local name = d.displayName or d.name
+		t[#t + 1] = (grey and ("|cff888888" .. name .. "|r") or name) .. raidTag(d, general)
 	end
 	return table.concat(t, ", ")
 end
 
+-- Which list the window shows: on Prepare, the list you're editing (General or one raid);
+-- elsewhere the raid you picked.
+function UI.CoverageScope()
+	local spec = UI.GetViewSpec()
+	if (ns.db.lastTab or 1) == 1 then
+		return spec, UI.PrepRaid and UI.PrepRaid() or nil
+	end
+	return spec, UI.ReadyRaid and UI.ReadyRaid() or nil
+end
+
+-- Click an empty slot: tick the item on your list, or add the suggestion.
+local function fillSlot(sl)
+	local spec, raid = UI.CoverageScope()
+	local def = sl.options[1] or sl.extra[1]
+	if not def then
+		return
+	end
+	if not sl.options[1] then
+		ns.AddItemToSpec(spec, def.key, false)
+	end
+	if raid then
+		ns.SetRaidFields(spec, raid, def.key, { on = true })
+	else
+		ns.SetSpecFields(spec, def.key, { on = true })
+	end
+	ns.Print("Ticked %s.", def.displayName or def.name)
+	UI.Refresh()
+end
+
 local function CreateCoverageRow(parent)
-	local row = CreateFrame("Frame", nil, parent)
+	local row = CreateFrame("Button", nil, parent)
+	row:SetScript("OnClick", function(self)
+		if self.slot and self.slot.state == "open" then
+			fillSlot(self.slot)
+		end
+	end)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.05)
 	row.status = row:CreateTexture(nil, "ARTWORK")
 	row.status:SetSize(14, 14)
 	row.status:SetPoint("LEFT", 6, 0)
-	row.label = Text(row, "GameFontHighlight", "")
-	row.label:SetPoint("LEFT", 26, 0)
-	row.label:SetWidth(150)
-	row.label:SetJustifyH("LEFT")
-	row.label:SetWordWrap(false)
-	row.text = Text(row, "GameFontHighlightSmall", "")
-	row.text:SetPoint("LEFT", 182, 0)
-	row.text:SetPoint("RIGHT", -6, 0)
-	row.text:SetJustifyH("LEFT")
-	row.text:SetWordWrap(false)
+	local function cell(x, w, font)
+		local fs = Text(row, font or "GameFontHighlightSmall", "")
+		fs:SetPoint("LEFT", x, 0)
+		fs:SetWidth(w)
+		fs:SetJustifyH("LEFT")
+		fs:SetWordWrap(false)
+		return fs
+	end
+	row.label = cell(COL.slot, COL.list - COL.slot - 6, "GameFontHighlight")
+	row.list = cell(COL.list, COL.group - COL.list - 8)
+	row.group = cell(COL.group, COL.result - COL.group - 8)
+	row.result = cell(COL.result, 170)
 	row:EnableMouse(true)
 	row:SetScript("OnEnter", function(self)
-		local s = self.slot
-		if not s then
+		local sl = self.slot
+		if not sl then
 			return
 		end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(s.label, 1, 1, 1)
-		if #s.items > 0 then
-			GameTooltip:AddLine("Ticked: " .. names(s.items, 8), 0.8, 0.8, 0.8, true)
+		GameTooltip:SetText(sl.label, 1, 1, 1)
+		local general = self.general
+		if #sl.items > 0 then
+			GameTooltip:AddLine("From your list: " .. itemList(sl.items, general), 0.85, 0.85, 0.85, true)
 		end
-		if s.covered then
-			GameTooltip:AddLine("Covered by " .. s.coveredBy .. ", so not bought: " .. names(s.covered, 8), 0.4, 0.75, 1, true)
+		for _, g in ipairs(sl.group) do
+			GameTooltip:AddLine("From your group: " .. g.name .. (g.replaces and " (replaces consumables for this stat)" or " (stacks with consumables)"), 0.4, 0.75, 1, true)
 		end
-		if #s.options > 0 then
-			GameTooltip:AddLine("Unticked on your list: " .. names(s.options, 8), 0.6, 0.6, 0.6, true)
+		if #sl.skip > 0 then
+			GameTooltip:AddLine("Not needed, not bought: " .. itemList(sl.skip, general), 0.4, 1, 0.4, true)
 		end
-		local reason = ns.STACK_REASONS[s.slot]
+		if #sl.partial > 0 then
+			GameTooltip:AddLine("Only this part is replaced (the rest still counts): " .. itemList(sl.partial, general), 0.7, 0.7, 0.7, true)
+		end
+		if #sl.options > 0 then
+			GameTooltip:AddLine("Unticked on your list: " .. itemList(sl.options, general), 0.6, 0.6, 0.6, true)
+		end
+		if #sl.extra > 0 then
+			GameTooltip:AddLine("Not on your list: " .. itemList({ unpack(sl.extra, 1, math.min(#sl.extra, 6)) }, false), 0.6, 0.6, 0.6, true)
+		end
+		if sl.state == "open" and (sl.options[1] or sl.extra[1]) then
+			GameTooltip:AddLine("Click to tick " .. ((sl.options[1] or sl.extra[1]).displayName or "it") .. ".", 0.4, 1, 0.4, true)
+		end
+		local reason = ns.STACK_REASONS[sl.slot]
 		if reason then
 			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
 		end
@@ -1191,7 +1254,7 @@ end
 
 local function CreateCoverage()
 	CV = Panel(UIParent, "ConsumePrepCoverage")
-	CV:SetSize(560, 500)
+	CV:SetSize(760, 580)
 	CV:SetPoint("CENTER", 0, 20)
 	CV:SetFrameStrata("DIALOG")
 	CV:EnableMouse(true)
@@ -1210,10 +1273,18 @@ local function CreateCoverage()
 	CV.sub:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
 	CV.sub:SetJustifyH("LEFT")
 
-	local head = Text(CV, "GameFontNormal", "Group buffs I can count on")
+	-- 1. the group buffs to simulate
+	local head = Text(CV, "GameFontNormal", "1. Group buffs you'll have")
 	head:SetPoint("TOPLEFT", 14, -56)
-	local fromGroup = Button(CV, "Use my group", 110, 20)
-	fromGroup:SetPoint("TOPRIGHT", -14, -52)
+
+	local follow = Check(CV, "Follow my group", function(on)
+		ns.db.settings.assumeFromGroup = on or nil
+		UI.Refresh()
+	end, "Read the classes in your group or raid and count on the buffs they can give you (one blessing per paladin). Updates as people join and leave. Off, or out of a group: your own ticks below.")
+	follow:SetPoint("TOPRIGHT", -330, -52)
+	CV.follow = follow
+	local fromGroup = Button(CV, "Copy my group", 110, 20)
+	fromGroup:SetPoint("TOPRIGHT", -80, -52)
 	fromGroup:SetScript("OnClick", function()
 		if not (IsInGroup and IsInGroup()) then
 			ns.Print("You're not in a group: tick the buffs you expect by hand.")
@@ -1222,32 +1293,79 @@ local function CreateCoverage()
 		ns.ClassBuffs.AssumeFromGroup()
 		UI.Refresh()
 	end)
-	fromGroup:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Use my group", 1, 1, 1)
-		GameTooltip:AddLine("Ticks the buffs the classes in your current group can give you.", nil, nil, nil, true)
-		GameTooltip:Show()
+	local none = Button(CV, "None", 60, 20)
+	none:SetPoint("LEFT", fromGroup, "RIGHT", 4, 0)
+	none:SetScript("OnClick", function()
+		ns.db.settings.assumeBuffs = nil
+		UI.Refresh()
 	end)
-	fromGroup:SetScript("OnLeave", GameTooltip_Hide)
 	CV.checks = {}
 	for i, b in ipairs(ns.ClassBuffs.LIST) do
-		local covers = ns.ClassBuffs.COVERS[b.key]
-		local tip = covers and "In WoW Forever this replaces consumables that give only that stat: they're shown as covered and not bought."
-			or "For the overview; consumables still stack with it."
+		local g = ns.ClassBuffs.GIVES[b.key]
+		local tip = g and g.replaces and "Replaces consumables that give this stat: they're marked not needed and aren't bought."
+			or "Stacks with consumables (shown for the overview)."
 		local c = Check(CV, b.name, function(on)
+			ns.db.settings.assumeFromGroup = nil -- ticking by hand
 			ns.ClassBuffs.SetAssumed(b.key, on)
 			UI.Refresh()
 		end, tip)
-		c:SetPoint("TOPLEFT", 14 + ((i - 1) % 3) * 180, -74 - math.floor((i - 1) / 3) * 22)
+		c:SetPoint("TOPLEFT", 14 + ((i - 1) % 4) * 184, -74 - math.floor((i - 1) / 4) * 22)
 		c.key = b.key
 		CV.checks[#CV.checks + 1] = c
 	end
 
-	local hdr = Text(CV, "GameFontNormal", "What your list gives")
-	hdr:SetPoint("TOPLEFT", 14, -148)
+	-- 2. the table
+	local head2 = Text(CV, "GameFontNormal", "2. What you'll have, slot by slot")
+	head2:SetPoint("TOPLEFT", 14, -126)
+	CV.all = Check(CV, "Show every slot", function(on)
+		ns.db.settings.coverageAll = on or nil
+		UI.RefreshCoverage()
+	end, "Also show slots your role doesn't usually use (e.g. Intellect for a warrior).")
+	CV.all:SetPoint("TOPRIGHT", -130, -122)
+	local cols = CreateFrame("Frame", nil, CV)
+	cols:SetPoint("TOPLEFT", 12, -144)
+	cols:SetPoint("TOPRIGHT", -12, -144)
+	cols:SetHeight(14)
+	for key, label in pairs({ slot = "Slot", list = "From your list", group = "From your group", result = "Result" }) do
+		local fs = Text(cols, "GameFontNormalSmall", label)
+		fs:SetPoint("LEFT", COL[key], 0)
+	end
 	CV.list = CreateList(CV)
-	CV.list:SetPoint("TOPLEFT", 12, -166)
-	CV.list:SetPoint("BOTTOMRIGHT", -12, 40)
+	CV.list:SetPoint("TOPLEFT", 12, -160)
+	CV.list:SetPoint("BOTTOMRIGHT", -12, 92)
+
+	-- 3. what you don't need
+	CV.skipHead = Text(CV, "GameFontNormal", "3. Not needed with these group buffs")
+	CV.skipHead:SetPoint("BOTTOMLEFT", 14, 68)
+	CV.skipText = Text(CV, "GameFontHighlightSmall", "")
+	CV.skipText:SetPoint("BOTTOMLEFT", 14, 44)
+	CV.skipText:SetPoint("RIGHT", CV, "RIGHT", -150, 0)
+	CV.skipText:SetJustifyH("LEFT")
+	CV.skipText:SetHeight(22)
+	CV.untick = Button(CV, "Untick them", 120, 22)
+	CV.untick:SetPoint("BOTTOMRIGHT", -14, 44)
+	CV.untick:SetScript("OnClick", function()
+		local spec, raid = UI.CoverageScope()
+		local n = 0
+		for _, d in ipairs(ns.ClassBuffs.Skippable(spec, raid)) do
+			if raid then
+				ns.SetRaidFields(spec, raid, d.key, { on = false })
+			else
+				ns.SetSpecFields(spec, d.key, { on = false })
+			end
+			n = n + 1
+		end
+		ns.Print("Unticked %d item%s your group buffs replace.", n, n == 1 and "" or "s")
+		UI.Refresh()
+	end)
+	CV.untick:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Untick them", 1, 1, 1)
+		GameTooltip:AddLine("They already aren't bought while these group buffs are ticked. Unticking takes them off your list for good (tick them again on the Prepare tab).", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	CV.untick:SetScript("OnLeave", GameTooltip_Hide)
+
 	CV.summary = Text(CV, "GameFontHighlightSmall", "")
 	CV.summary:SetPoint("BOTTOMLEFT", 14, 16)
 	CV.summary:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
@@ -1267,46 +1385,73 @@ function UI.RefreshCoverage()
 	if not CV or not CV:IsShown() then
 		return
 	end
-	local spec = UI.GetViewSpec()
-	local raid = UI.PrepRaid and UI.PrepRaid() or nil
+	local spec, raid = UI.CoverageScope()
 	local r = raid and ns.RaidByKey(raid)
-	CV.sub:SetText(ns.SpecLabel(spec) .. (r and ("  |cff888888(" .. r.name .. ")|r") or "  |cff888888(General list)|r"))
-	local assumed = ns.ClassBuffs.Assumed()
+	local general = raid == nil
+	CV.sub:SetText(ns.SpecLabel(spec) .. "  |cff888888" .. (r and r.name or "General list (every raid and activity)") .. "|r")
+	local following = ns.ClassBuffs.FollowGroup() and IsInGroup and IsInGroup()
+	CV.follow:SetChecked(ns.ClassBuffs.FollowGroup())
+	local assumed = ns.ClassBuffs.Assumed(spec)
 	for _, c in ipairs(CV.checks) do
 		c:SetChecked(assumed[c.key] == true)
+		c:SetAlpha(following and 0.6 or 1)
 	end
-	local slots = ns.ClassBuffs.Coverage(spec, raid)
+	CV.all:SetChecked(ns.db.settings.coverageAll == true)
+	local slots = ns.ClassBuffs.Coverage(spec, raid, ns.db.settings.coverageAll)
 	local list = CV.list
 	list:Begin()
-	local filled, clashes, saved = 0, 0, 0
-	for _, s in ipairs(slots) do
+	local filled, clashes, open = 0, 0, 0
+	for _, sl in ipairs(slots) do
 		local row = list:Acquire("cv", CreateCoverageRow, 22)
-		row.slot = s
-		row.status:SetTexture(CV_TEX[s.state])
-		row.label:SetText(s.label)
-		if s.state == "ok" then
-			filled = filled + 1
-			row.text:SetText(names(s.items) .. (s.covered and ("  |cff66bbff(" .. s.coveredBy .. " covers the rest)|r") or ""))
-		elseif s.state == "clash" then
-			filled, clashes = filled + 1, clashes + 1
-			row.text:SetText("|cffff7766" .. #s.items .. " ticked, only one counts:|r " .. names(s.items))
-		elseif s.state == "covered" then
-			filled = filled + 1
-			row.text:SetText("|cff66bbffCovered by " .. s.coveredBy .. "|r  |cff888888(not buying " .. names(s.covered) .. ")|r")
-		else
-			row.text:SetText("|cff888888Nothing ticked" .. (#s.options > 0 and (" - on your list: " .. names(s.options)) or "") .. "|r")
+		row.slot, row.general = sl, general
+		row.status:SetTexture(CV_TEX[sl.state])
+		row.label:SetText(sl.label)
+		local parts = {}
+		if #sl.items > 0 then
+			parts[#parts + 1] = itemList(sl.items, general)
 		end
-		saved = saved + #(s.covered or {})
+		if #sl.skip > 0 then
+			parts[#parts + 1] = itemList(sl.skip, general, true) .. " |cff55ff55(not needed)|r"
+		end
+		if #sl.partial > 0 then
+			parts[#parts + 1] = itemList(sl.partial, general, true) .. " |cff888888(part replaced)|r"
+		end
+		row.list:SetText(#parts > 0 and table.concat(parts, ", ") or "|cff666666-|r")
+		local g = {}
+		for _, x in ipairs(sl.group) do
+			g[#g + 1] = "|cff66bbff" .. x.name .. "|r"
+		end
+		row.group:SetText(#g > 0 and table.concat(g, ", ") or "|cff666666-|r")
+		if sl.state == "clash" then
+			clashes, filled = clashes + 1, filled + 1
+			row.result:SetText("|cffff7766Two ticked, one counts|r")
+		elseif sl.state == "ok" then
+			filled = filled + 1
+			row.result:SetText(#sl.group > 0 and "|cff55ff55Covered (both stack)|r" or "|cff55ff55Covered|r")
+		elseif sl.state == "group" then
+			filled = filled + 1
+			row.result:SetText(#sl.skip > 0 and "|cff55ff55Group covers it: skip yours|r" or "|cff55ff55Group covers it|r")
+		else
+			open = open + 1
+			local sug = sl.options[1] or sl.extra[1]
+			row.result:SetText(sug and ("|cffffcc44Empty|r |cff888888- click: " .. (sug.displayName or sug.name) .. "|r") or "|cffffcc44Empty|r")
+		end
 	end
 	if #slots == 0 then
 		local row = list:Acquire("cv", CreateCoverageRow, 22)
 		row.slot = nil
 		row.status:SetTexture(nil)
 		row.label:SetText("")
-		row.text:SetText("|cff888888Nothing on this list gives a buff yet.|r")
+		row.list:SetText("|cff888888Nothing on this list gives a buff yet.|r")
+		row.group:SetText("")
+		row.result:SetText("")
 	end
 	list:Finish()
-	CV.summary:SetText(string.format("%d slots filled%s%s. Hover a row for details.", filled,
-		clashes > 0 and string.format(", |cffff7766%d with two buffs that don't stack|r", clashes) or "",
-		saved > 0 and string.format(", |cff66bbff%d not bought thanks to group buffs|r", saved) or ""))
+	local skip = ns.ClassBuffs.Skippable(spec, raid)
+	CV.skipText:SetText(#skip > 0 and ("|cff55ff55" .. itemList(skip, general) .. "|r  |cff888888- these aren't bought now.|r")
+		or "|cff888888Nothing: tick a group buff above (Arcane Intellect, Divine Spirit, Fortitude replace consumables).|r")
+	CV.untick:SetEnabled(#skip > 0)
+	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Hover a row for details.", filled, #slots,
+		clashes > 0 and string.format(", |cffff7766%d with two items that don't stack|r", clashes) or "",
+		open > 0 and string.format(", |cffffcc44%d empty|r", open) or ""))
 end

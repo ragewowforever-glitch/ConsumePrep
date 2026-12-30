@@ -2399,7 +2399,7 @@ function ns.BuildPlan(specKey, opts)
 			end
 			def.buy = s.subtractOwned and math.max(0, def.need - def.have) or def.need
 			-- a group buff you count on replaces it (Coverage window)
-			def.coveredBy = def.on and ns.ClassBuffs and ns.ClassBuffs.CoveredBy(def) or nil
+			def.coveredBy = def.on and ns.ClassBuffs and ns.ClassBuffs.CoveredBy(def, specKey) or nil
 			if def.coveredBy then
 				def.need, def.buy = 0, 0
 			end

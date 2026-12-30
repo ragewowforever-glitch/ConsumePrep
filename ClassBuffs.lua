@@ -112,6 +112,27 @@ local function usesMana()
 	return true
 end
 
+-- The class buffs a group can give you: { { buff=, from = {names} } }. One blessing per paladin
+-- (three paladins: Kings, Might and Wisdom together), in the order that helps you most.
+function CB.Wanted(byClass, partyWarriors, physical, mana, others)
+	others = others or function(t) return t or {} end
+	local paladins = others(byClass.PALADIN)
+	local blessings = {}
+	local order = physical and CB.BLESSING_ORDER.physical or CB.BLESSING_ORDER.caster
+	for i = 1, math.min(#paladins, 3) do
+		blessings[order[i]] = true
+	end
+	local out = {}
+	for _, buff in ipairs(CB.LIST) do
+		local from = buff.party and others(partyWarriors) or others(byClass[buff.who])
+		if #from > 0 and not (buff.mana and not mana) and not (buff.physical and not physical)
+			and not (buff.blessing and not blessings[buff.key]) then
+			out[#out + 1] = { buff = buff, from = from }
+		end
+	end
+	return out
+end
+
 -- What you should have from your group: { { buff=, from = {names}, status = "active" |
 -- "missing" | "unknown", remaining = sec } }, plus a healthstone line when a warlock is there.
 function CB.Expected(specKey)
@@ -135,19 +156,10 @@ function CB.Expected(specKey)
 		end
 		return t
 	end
-	local paladins = others(byClass.PALADIN)
-	local blessings = {}
-	local order = physical and CB.BLESSING_ORDER.physical or CB.BLESSING_ORDER.caster
-	for i = 1, math.min(#paladins, 3) do
-		blessings[order[i]] = true
-	end
-	for _, buff in ipairs(CB.LIST) do
-		local from = buff.party and others(partyWarriors) or others(byClass[buff.who])
-		local wanted = #from > 0
-			and not (buff.mana and not mana)
-			and not (buff.physical and not physical)
-			and not (buff.blessing and not blessings[buff.key])
-		if wanted then
+	local picks = CB.Wanted(byClass, partyWarriors, physical, mana, others)
+	for _, pick in ipairs(picks) do
+		local buff, from = pick.buff, pick.from
+		do
 			local e = { buff = buff, from = from, status = "unknown" }
 			if auras then
 				local aura
@@ -221,8 +233,39 @@ local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "crit", "int", "spirit
 	"frost", "nature", "holy", "heal", "mageblood", "armor", "hp", "regen", "physdmg", "weapon", "poison", "imbue",
 	"alcohol", "chili", "arthas", "blasted", "juju_res", "brute" }
 
-function CB.Assumed()
+-- The buffs a spec gets from your current group (you included: a priest buffs herself).
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+local groupCache = { at = -10 }
+function CB.GroupBuffKeys(specKey)
+	local now = GetTime and GetTime() or 0
+	if groupCache.spec == specKey and now - groupCache.at < 2 then
+		return groupCache.keys
+	end
+	local keys = {}
+	if IsInGroup and IsInGroup() then
+		local spec = ns.SPECS[specKey]
+		local physical = spec and PHYSICAL_ROLES[spec.role] or false
+		local mana = spec and not NO_MANA[spec.class] and specKey ~= "DRUID_CAT" and specKey ~= "DRUID_BEAR"
+		local byClass, partyWarriors = CB.Classes()
+		for _, pick in ipairs(CB.Wanted(byClass, partyWarriors, physical, mana)) do
+			keys[pick.buff.key] = true
+		end
+	end
+	groupCache.spec, groupCache.at, groupCache.keys = specKey, now, keys
+	return keys
+end
+
+function CB.FollowGroup()
 	local st = ns.db and ns.db.settings
+	return st and st.assumeFromGroup == true
+end
+
+-- The group buffs you count on: ticked by hand, or read from your group ("Follow my group").
+function CB.Assumed(specKey)
+	local st = ns.db and ns.db.settings
+	if CB.FollowGroup() and IsInGroup and IsInGroup() then
+		return CB.GroupBuffKeys(specKey or (ns.UI and ns.UI.GetViewSpec and ns.UI.GetViewSpec()) or ns.GetCurrentSpec())
+	end
 	return st and st.assumeBuffs or {}
 end
 
@@ -242,11 +285,11 @@ end
 
 -- The group buff that makes this item pointless, if you count on one. Only items that give
 -- nothing but that stat (a Scroll of Intellect, not the Elixir of Sages).
-function CB.CoveredBy(def)
+function CB.CoveredBy(def, specKey)
 	if not def or not def.stack or (def.alsoStack and #def.alsoStack > 0) then
 		return nil
 	end
-	local assumed = CB.Assumed()
+	local assumed = CB.Assumed(specKey)
 	for key, stacks in pairs(CB.COVERS) do
 		if assumed[key] and stacks[def.stack] then
 			local b = CB.ByKey(key)
@@ -256,66 +299,166 @@ function CB.CoveredBy(def)
 end
 
 -- Count on the buffs your current group can give you.
-function CB.AssumeFromGroup()
+function CB.AssumeFromGroup(specKey)
 	local st = ns.db.settings
-	st.assumeBuffs = {}
+	st.assumeBuffs, st.assumeFromGroup = {}, nil
+	groupCache.at = -10
 	local n = 0
-	for _, e in ipairs(CB.Expected()) do
-		if e.buff then
-			st.assumeBuffs[e.buff.key] = true
-			n = n + 1
-		end
+	for key in pairs(CB.GroupBuffKeys(specKey or (ns.UI and ns.UI.GetViewSpec and ns.UI.GetViewSpec()) or ns.GetCurrentSpec())) do
+		st.assumeBuffs[key] = true
+		n = n + 1
 	end
 	return n
 end
 
--- { { slot=, label=, items = {defs ticked}, state = "ok" | "clash" | "covered" | "open",
---     coveredBy=, options = {defs listed but unticked} } } for the spec (and a raid or activity).
-function CB.Coverage(specKey, raidKey)
-	local rows = ns.BuildPlan(specKey, { raid = raidKey, light = true })
+-- What each group buff gives, by slot. replaces: in WoW Forever it overwrites consumables for
+-- that stat (they aren't bought); otherwise it stacks with them.
+CB.GIVES = {
+	FORT = { slot = "stam", replaces = true },
+	AI = { slot = "int", replaces = true },
+	SPIRIT = { slot = "spirit", replaces = true },
+	MOTW = { slot = "allstats" },
+	KINGS = { slot = "allstats" },
+	MIGHT = { slot = "ap" },
+	SHOUT = { slot = "ap" },
+	WISDOM = { slot = "mageblood" },
+}
+CB.SLOT_LABELS.allstats = "All stats"
+table.insert(SLOT_ORDER, 3, "allstats")
+
+local function buffName(key)
+	local b = CB.ByKey(key)
+	return b and (spellName(b.spells[#b.spells]) or b.name) or key
+end
+CB.BuffName = buffName
+
+-- Two ticked items in a slot that really clash (for the same raid), as the Prepare tab warns.
+local function clashes(items)
+	local inSlot = {}
+	for _, d in ipairs(items) do
+		inSlot[d.key] = true
+	end
+	for _, d in ipairs(items) do
+		for _, c in ipairs(d.conflicts or {}) do
+			if inSlot[c.key] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- One row per buff slot: { slot=, label=, items = {ticked defs that count}, skip = {ticked defs
+-- a group buff makes pointless}, partial = {ticked defs that lose only this part},
+-- options = {unticked defs on your list}, group = { {key=, name=, replaces=} },
+-- state = "ok" | "group" | "clash" | "open" }.
+-- Slots that matter for a role (others are shown with "Show every slot").
+local PHYS = { "flask", "food", "str", "agi", "ap", "crit", "stam", "physdmg", "weapon", "alcohol", "chili", "blasted", "brute" }
+local CAST = { "flask", "food", "int", "spirit", "stam", "crit", "sp", "shadow", "fire", "frost", "nature", "holy", "mageblood", "weapon", "blasted" }
+local HEAL = { "flask", "food", "int", "spirit", "stam", "crit", "heal", "mageblood", "weapon", "blasted" }
+local ROLE_SLOTS = { MSTR = PHYS, MAGI = PHYS, HUNTER = PHYS, CASTER = CAST, HEALER = HEAL,
+	TANK = { "flask", "food", "str", "agi", "ap", "stam", "armor", "hp", "regen", "arthas", "physdmg", "weapon", "alcohol", "chili", "blasted", "brute", "juju_res" } }
+local function roleSlots(specKey)
+	local spec = ns.SPECS[specKey]
+	local set = {}
+	for _, k in ipairs(spec and ROLE_SLOTS[spec.role] or PHYS) do
+		set[k] = true
+	end
+	if spec and spec.class == "ROGUE" then
+		set.poison = true
+	end
+	if spec and (spec.role == "CASTER" or spec.role == "HEALER") then
+		set.imbue = true
+	end
+	return set
+end
+
+function CB.Coverage(specKey, raidKey, showAll)
+	local rows = ns.BuildPlan(specKey, { raid = raidKey, light = true, all = true })
+	local assumed = CB.Assumed(specKey)
+	local relevant = roleSlots(specKey)
 	local slots = {}
+	local function slotFor(key)
+		local sl = slots[key]
+		if not sl then
+			sl = { slot = key, label = CB.SLOT_LABELS[key] or key, items = {}, skip = {}, partial = {}, options = {}, extra = {}, group = {} }
+			slots[key] = sl
+		end
+		return sl
+	end
+	local replaced = {}
+	for key, g in pairs(CB.GIVES) do
+		if assumed[key] then
+			local sl = slotFor(g.slot)
+			sl.group[#sl.group + 1] = { key = key, name = buffName(key), replaces = g.replaces }
+			if g.replaces then
+				replaced[g.slot] = buffName(key)
+			end
+		end
+	end
 	for _, def in ipairs(rows) do
-		if not def.notListed then
+		if def.notListed then
+			-- not on your list: a suggestion for an empty slot (built-in, usable at your level)
+			for _, stack in ipairs(ns.StacksOf(def)) do
+				if CB.SLOT_LABELS[stack] and (relevant[stack] or showAll) and def.stack == stack then
+					local sl = slotFor(stack)
+					sl.extra[#sl.extra + 1] = def
+				end
+			end
+		else
 			for _, stack in ipairs(ns.StacksOf(def)) do
 				if CB.SLOT_LABELS[stack] then
-					local s = slots[stack] or { slot = stack, label = CB.SLOT_LABELS[stack], items = {}, options = {} }
-					slots[stack] = s
+					local sl = slotFor(stack)
 					if def.on and def.applies then
 						if def.coveredBy then
-							s.coveredBy = def.coveredBy
-							s.covered = s.covered or {}
-							s.covered[#s.covered + 1] = def
+							sl.skip[#sl.skip + 1] = def
+						elseif replaced[stack] then
+							sl.partial[#sl.partial + 1] = def -- only this part is replaced
 						else
-							s.items[#s.items + 1] = def
+							sl.items[#sl.items + 1] = def
 						end
 					elseif def.applies ~= false then
-						s.options[#s.options + 1] = def
+						sl.options[#sl.options + 1] = def
 					end
 				end
 			end
 		end
 	end
+	-- the strongest suggestions first (built-in order: newer/higher items are listed later)
+	for _, sl in pairs(slots) do
+		table.sort(sl.extra, function(a, b) return (tonumber(a.id) or 0) > (tonumber(b.id) or 0) end)
+	end
 	local out = {}
 	for _, key in ipairs(SLOT_ORDER) do
-		local s = slots[key]
-		if s then
-			-- weapon buffs: one per hand on a dual wielder
-			local limit = 1
-			if (key == "weapon" or key == "poison") and s.items[1] and s.items[1].handShared then
-				limit = 2
-			end
-			-- the crit elixirs each give another stat too; only the crit part clashes
-			if #s.items > limit then
-				s.state = "clash"
-			elseif #s.items > 0 then
-				s.state = "ok"
-			elseif s.coveredBy then
-				s.state = "covered"
+		local sl = slots[key]
+		-- shown: what your list or group fills, and the slots your role uses
+		if sl and (showAll or relevant[key] or #sl.items > 0 or #sl.skip > 0 or #sl.partial > 0 or #sl.group > 0) then
+			table.sort(sl.group, function(a, b) return a.name < b.name end)
+			if #sl.items > 1 and clashes(sl.items) then
+				sl.state = "clash"
+			elseif #sl.items > 0 then
+				sl.state = "ok"
+			elseif #sl.group > 0 then
+				sl.state = "group"
 			else
-				s.state = "open"
+				sl.state = "open"
 			end
-			out[#out + 1] = s
+			out[#out + 1] = sl
 		end
 	end
 	return out
+end
+
+-- The ticked items the assumed group buffs make pointless.
+function CB.Skippable(specKey, raidKey)
+	local list, seen = {}, {}
+	for _, sl in ipairs(CB.Coverage(specKey, raidKey)) do
+		for _, d in ipairs(sl.skip) do
+			if not seen[d.key] then
+				seen[d.key] = true
+				list[#list + 1] = d
+			end
+		end
+	end
+	return list
 end

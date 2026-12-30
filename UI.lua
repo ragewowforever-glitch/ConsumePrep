@@ -1039,11 +1039,30 @@ local function CreateMainFrame()
 	bug:SetScript("OnLeave", GameTooltip_Hide)
 	U.F.bug = bug
 
+	-- Coverage: from every tab
+	local cover = CreateFrame("Button", nil, U.F)
+	cover:SetSize(22, 22)
+	cover:SetPoint("RIGHT", bug, "LEFT", -4, 0)
+	cover:SetNormalTexture("Interface\\Icons\\Spell_Holy_WordFortitude")
+	cover:SetPushedTexture("Interface\\Icons\\Spell_Holy_WordFortitude")
+	cover:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	cover:SetScript("OnClick", function()
+		UI.OpenCoverage()
+	end)
+	cover:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:SetText("Coverage", 1, 1, 1)
+		GameTooltip:AddLine("Every buff slot you can fill (flask, food, each stat...): what your list gives, what your group gives, and what's still empty. Tick the group buffs you'll have, or follow your group, and skip consumables they replace.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	cover:SetScript("OnLeave", GameTooltip_Hide)
+	U.F.cover = cover
+
 	local tabNames = { "Prepare", "Readiness", "Check" }
-	local prev = bug
+	local prev = cover
 	for i = #tabNames, 1, -1 do
 		local b = Button(U.F, tabNames[i], 104, 22)
-		b:SetPoint("RIGHT", prev, "LEFT", prev == bug and -8 or -2, 0)
+		b:SetPoint("RIGHT", prev, "LEFT", prev == cover and -8 or -2, 0)
 		b:SetScript("OnClick", function()
 			UI.SelectTab(i)
 		end)

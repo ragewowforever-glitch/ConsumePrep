@@ -2023,12 +2023,34 @@ do -- coverage and group buffs you count on
 	check(row("10308").need == 0, "and the scroll")
 	check(not CB.CoveredBy(ns.ITEMS["13447"]), "Elixir of the Sages still counts (crit and spirit)")
 	for _, sl in ipairs(CB.Coverage("MAGE_FIRE")) do if sl.slot == "int" then int = sl end end
-	check(int.state == "covered" and #int.covered == 2, "coverage shows the slot covered")
+	check(int.state == "group" and #int.skip == 2 and int.group[1].replaces, "coverage: the group covers Intellect, both items skipped")
+	check(#CB.Skippable("MAGE_FIRE") == 2, "listed as not needed")
 	local cands = ns.SendCandidates and ns.SendCandidates("MAGE_FIRE") or {}
 	for _, c in ipairs(cands) do check(c.key ~= "9179", "covered items aren't sent to Auctionator") end
 	ns.UI.SelectTab(1)
 	ns.UI.OpenCoverage()
 	check(pcall(ns.UI.RefreshCoverage), "coverage window draws")
+	ns.UI.SelectTab(3)
+	check(pcall(ns.UI.RefreshCoverage), "coverage window draws from the Check tab")
+	ns.UI.SelectTab(1)
+	-- flasks for different raids aren't a clash; every slot your role uses is shown
+	local savedAssumed = ns.db.settings.assumeBuffs
+	ns.db.settings.assumeBuffs = nil
+	ns.ResetSpec("WARRIOR_FURY")
+	local slots = {}
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	check(slots.flask.state == "ok", "Natural flask (Barrow Deeps, Hyjal) and Titans (Onyxia) don't clash")
+	check(slots.stam and slots.stam.state == "open" and slots.stam.extra[1], "Stamina shown for a warrior, with a suggestion")
+	check(not slots.int, "Intellect hidden for a warrior")
+	local all = {}
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end
+	check(all.int, "Show every slot shows it")
+	CB.SetAssumed("FORT", true)
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	check(slots.stam.state == "group", "Fortitude fills the Stamina slot")
+	CB.SetAssumed("FORT", false)
+	ns.ResetSpec("WARRIOR_FURY")
+	ns.db.settings.assumeBuffs = savedAssumed
 	CB.SetAssumed("AI", false)
 	check(row("9179").need > 0, "unticking the group buff buys it again")
 	ns.ResetSpec("MAGE_FIRE")
@@ -2147,6 +2169,17 @@ do -- class buffs from the group
 	got = {}
 	for _, e in ipairs(ns.ClassBuffs.Expected("MAGE_FIRE")) do got[e.healthstone and "HS" or e.buff.key] = e end
 	check(got.AI.status == "active", "found by name when the ID differs")
+	-- three paladins: all three blessings; Follow my group reads the classes
+	party = { player = { "Tester", "WARRIOR" }, party1 = { "Uther", "PALADIN" }, party2 = { "Tirion", "PALADIN" }, party3 = { "Turalyon", "PALADIN" }, party4 = { "Anduin", "PRIEST" } }
+	local keys = ns.ClassBuffs.GroupBuffKeys("WARRIOR_FURY")
+	check(keys.KINGS and keys.MIGHT and keys.WISDOM == nil, "a warrior: Kings and Might (Wisdom is for mana users)")
+	keys = ns.ClassBuffs.GroupBuffKeys("PALADIN_HOLY")
+	check(keys.KINGS and keys.MIGHT == nil and keys.WISDOM, "a holy paladin: Kings and Wisdom")
+	ns.db.settings.assumeFromGroup = true
+	check(ns.ClassBuffs.Assumed("PALADIN_HOLY").FORT and ns.ClassBuffs.Assumed("PALADIN_HOLY").KINGS, "Follow my group: the group's buffs are assumed")
+	ns.db.settings.assumeFromGroup = nil
+	check(ns.ClassBuffs.AssumeFromGroup("WARRIOR_FURY") >= 3 and ns.ClassBuffs.Assumed().FORT, "Copy my group ticks them")
+	ns.db.settings.assumeBuffs = nil
 	ns.UI.SelectTab(3)
 	check(pcall(ns.UI.RefreshCheck), "check tab draws the class buffs")
 	UnitClass, UnitName, IsInGroup, IsInRaid, UnitPowerType, GetRaidRosterInfo = rC, rN, rG, rR, rP, rRoster
