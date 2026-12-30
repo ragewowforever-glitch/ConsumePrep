@@ -493,6 +493,8 @@ out of the total (the Send window says how many).
 The Auction House gets a **ConsumePrep** tab next to Buy and Sell (turn it off in *Settings → Item
 database*).
 
+<p align="center"><img src="docs/screenshots/auction-house-tab.png" alt="ConsumePrep tab at the Auction House" width="760"></p>
+
 - **For:** pick the raid, activity or General list. It starts on what Readiness shows.
 - Every item shows `have / need`, the price (with Auctionator) and a **Buy N** button. Buy opens
   the game's own buy page for that item with the amount filled in; you confirm the price there.

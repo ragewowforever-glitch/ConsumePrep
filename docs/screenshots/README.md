@@ -11,6 +11,7 @@ players' names or guild tags are left out.
 | `editor.png` | Edit mode and the item editor | Editing and adding items |
 | `send.png` | Send to Auctionator window next to Auctionator's shopping list | Sending to Auctionator |
 | `auctionator-list.png` | The sent list in Auctionator's Shopping tab, with results | Sending to Auctionator |
+| `auction-house-tab.png` | ConsumePrep tab at the Auction House: shopping list, prices, Buy | At the Auction House |
 | `raid-ready.png` | Readiness, Barrow Deeps 51% ready, gold totals, search | The Readiness tab |
 | `check.png` | Check tab, Me view, Use button, search | The Check tab |
 | `tracker-tooltip.png` | Hovering the Weapon icon on the tracker | Buff tracker and quick check |

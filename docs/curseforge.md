@@ -31,10 +31,13 @@ or *Nothing yet*, item by item.
 
 ![Readiness for Barrow Deeps](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/raid-ready.png)
 
-**4. Buy everything in one click.** *Send to Auctionator* turns what you're missing into a
-shopping list with quantities. Untick what you'll farm yourself, or buy extra for next week.
+**4. Buy everything in one click.** The **ConsumePrep tab at the Auction House** lists what
+you're missing with prices and a **Buy** button that fills in the amount. Or *Send to Auctionator*
+turns it into a shopping list with quantities. Untick what you'll farm yourself, or buy extra for next week.
 With Auctionator's price scans you also see **what the night will cost**: *about 140g to use,
 35g to buy*.
+
+![The ConsumePrep tab at the Auction House](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/auction-house-tab.png)
 
 ![The shopping list in Auctionator](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/auctionator-list.png)
 
@@ -77,7 +80,7 @@ so you don't plan more than you can drink.
 2. On **Prepare**, untick what you don't want and tick the alternatives you prefer.
 3. On **Readiness**, pick your raid and set its length and expected deaths.
 4. Open your bank once so it's counted.
-5. At the auction house, click **Send to Auctionator** and open its *Shopping* tab.
+5. At the auction house, open the **ConsumePrep** tab and click **Buy**, or use **Send to Auctionator**.
 
 `/cprep help` lists every command.
 
