@@ -1168,30 +1168,70 @@ function UI.CoverageScope()
 	return spec, UI.ReadyRaid and UI.ReadyRaid() or nil
 end
 
--- Click an empty slot: tick the item on your list, or add the suggestion.
-local function fillSlot(sl)
+-- Tick or untick an item from the Coverage window (in the list it shows: General or a raid).
+local function setTicked(def, on)
 	local spec, raid = UI.CoverageScope()
-	local def = sl.options[1] or sl.extra[1]
-	if not def then
-		return
-	end
-	if not sl.options[1] then
+	if on and def.notListed then
 		ns.AddItemToSpec(spec, def.key, false)
 	end
 	if raid then
-		ns.SetRaidFields(spec, raid, def.key, { on = true })
+		ns.SetRaidFields(spec, raid, def.key, { on = on })
 	else
-		ns.SetSpecFields(spec, def.key, { on = true })
+		ns.SetSpecFields(spec, def.key, { on = on })
 	end
-	ns.Print("Ticked %s.", def.displayName or def.name)
 	UI.Refresh()
+end
+UI.CoverageSetTicked = setTicked
+
+-- Click a slot: a menu of its items to tick and untick.
+local function slotMenu(owner, sl)
+	OpenMenu(owner, function(_, root)
+		root:CreateTitle(sl.label)
+		local seen = {}
+		local function entry(d, note)
+			if seen[d.key] then
+				return
+			end
+			seen[d.key] = true
+			root:CreateCheckbox((d.displayName or d.name) .. (note and (" |cff888888" .. note .. "|r") or ""), function()
+				return d.on == true and not d.notListed
+			end, function()
+				setTicked(d, not (d.on == true and not d.notListed))
+			end)
+		end
+		for _, d in ipairs(sl.items) do
+			entry(d)
+		end
+		for _, d in ipairs(sl.skip) do
+			entry(d, "(not needed)")
+		end
+		for _, d in ipairs(sl.partial) do
+			entry(d, "(part replaced)")
+		end
+		for _, d in ipairs(sl.options) do
+			entry(d)
+		end
+		if #sl.extra > 0 then
+			root:CreateTitle("Not on your list")
+			for i = 1, math.min(#sl.extra, 8) do
+				entry(sl.extra[i])
+			end
+		end
+		if not next(seen) then
+			root:CreateTitle("|cff888888Only a group buff fills this slot.|r")
+		end
+	end)
+end
+
+local function fillSlot(sl, owner)
+	slotMenu(owner, sl)
 end
 
 local function CreateCoverageRow(parent)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetScript("OnClick", function(self)
-		if self.slot and self.slot.state == "open" then
-			fillSlot(self.slot)
+		if self.slot then
+			fillSlot(self.slot, self)
 		end
 	end)
 	local hl = row:CreateTexture(nil, "HIGHLIGHT")
@@ -1247,9 +1287,7 @@ function UI.CoverageTooltip(self)
 		if #sl.extra > 0 then
 			GameTooltip:AddLine("Not on your list: " .. itemList({ unpack(sl.extra, 1, math.min(#sl.extra, 6)) }, false), 0.6, 0.6, 0.6, true)
 		end
-		if sl.state == "open" and (sl.options[1] or sl.extra[1]) then
-			GameTooltip:AddLine("Click to tick " .. ((sl.options[1] or sl.extra[1]).displayName or "it") .. ".", 0.4, 1, 0.4, true)
-		end
+		GameTooltip:AddLine("Click to tick or untick this slot's items.", 0.4, 1, 0.4, true)
 		local reason = ns.STACK_REASONS[sl.slot]
 		if reason then
 			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
@@ -1297,8 +1335,8 @@ local function CreateTile(parent)
 	end)
 	t:SetScript("OnLeave", GameTooltip_Hide)
 	t:SetScript("OnClick", function(self)
-		if self.slot and self.slot.state == "open" then
-			CV.fill(self.slot)
+		if self.slot then
+			CV.fill(self.slot, self)
 		end
 	end)
 	return t
@@ -1434,7 +1472,7 @@ local function CreateCoverage()
 	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
 	CV.tileArea:SetHeight(TILE_H)
 	CV.tiles = {}
-	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty (click to fill)   corner icon: a group buff on top")
+	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click a slot to change it")
 	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
 	CV.legend = legend
 
@@ -1555,7 +1593,7 @@ function UI.RefreshCoverage()
 		else
 			open = open + 1
 			local sug = sl.options[1] or sl.extra[1]
-			row.result:SetText(sug and ("|cffffcc44Empty|r |cff888888- click: " .. (sug.displayName or sug.name) .. "|r") or "|cffffcc44Empty|r")
+			row.result:SetText(sug and ("|cffffcc44Empty|r |cff888888- e.g. " .. (sug.displayName or sug.name) .. "|r") or "|cffffcc44Empty|r")
 		end
 	end
 	if #slots == 0 then

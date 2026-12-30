@@ -2042,6 +2042,14 @@ do -- coverage and group buffs you count on
 	check(slots.flask.state == "ok", "Natural flask (Barrow Deeps, Hyjal) and Titans (Onyxia) don't clash")
 	check(slots.stam and slots.stam.state == "open" and slots.stam.extra[1], "Stamina shown for a warrior, with a suggestion")
 	check(not slots.int, "Intellect hidden for a warrior")
+	-- tick a suggestion from Coverage, then untick it again
+	local sug = slots.stam.extra[1]
+	ns.UI.CoverageSetTicked(sug, true)
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	check(slots.stam.state == "ok" and slots.stam.items[1].key == sug.key, "ticked from Coverage")
+	ns.UI.CoverageSetTicked(slots.stam.items[1], false)
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	check(slots.stam.state == "open", "and unticked again")
 	local all = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end
 	check(all.int, "Show every slot shows it")
