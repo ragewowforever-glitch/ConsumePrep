@@ -4,6 +4,22 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.8.0",
+		date = "30 Dec 2026",
+		items = {
+			{ "Class buffs",
+				"|cffffd100Check|r shows the buffs your group can give you (Fortitude, Arcane Intellect, blessings...) and who to ask, and the ready check names what's missing." },
+			{ "Coverage",
+				"|cffffd100Coverage|r on the Prepare tab shows what each buff slot gets from your list. Tick the group buffs you can count on and ConsumePrep stops buying what they replace, like Intellect scrolls when there's a mage." },
+			{ "Share in chat",
+				"|cffffd100Share in chat|r puts a link to your setup in chat. Friends with ConsumePrep click it to import it." },
+			{ "WoWSims builds",
+				"Survival melee hunters and pre-BiS tanks get their own WoWSims picks (Prepare list menu), and you can paste a WoWSims export into Import." },
+			{ "Alts and mail",
+				"Your other characters' bags, bank and mail count without any other addon, and |cffffd100Send|r warns when your bags are too full." },
+		},
+	},
+	{
 		version = "0.7.0",
 		date = "30 Dec 2026",
 		items = {

@@ -1988,6 +1988,38 @@ do -- setup CSV export / import round trip
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
 end
 
+do -- coverage and group buffs you count on
+	local CB = ns.ClassBuffs
+	ns.ResetSpec("MAGE_FIRE")
+	ns.AddItemToSpec("MAGE_FIRE", "9179", true)
+	ns.SetSpecFields("MAGE_FIRE", "9179", { on = true })
+	ns.AddItemToSpec("MAGE_FIRE", "10308", true)
+	ns.SetSpecFields("MAGE_FIRE", "10308", { on = true })
+	local function row(key)
+		for _, d in ipairs(ns.BuildPlan("MAGE_FIRE")) do if d.key == key then return d end end
+	end
+	check(row("9179").need > 0 and not row("9179").coveredBy, "bought without a group buff")
+	local int
+	for _, sl in ipairs(CB.Coverage("MAGE_FIRE")) do if sl.slot == "int" then int = sl end end
+	check(int and int.state == "clash", "two Intellect items: only one counts")
+	CB.SetAssumed("AI", true)
+	local d = row("9179")
+	check(d.coveredBy and d.coveredBy:find("Arcane Intellect") and d.need == 0 and d.buy == 0, "Arcane Intellect covers the Intellect elixir")
+	check(row("10308").need == 0, "and the scroll")
+	check(not CB.CoveredBy(ns.ITEMS["13447"]), "Elixir of the Sages still counts (crit and spirit)")
+	for _, sl in ipairs(CB.Coverage("MAGE_FIRE")) do if sl.slot == "int" then int = sl end end
+	check(int.state == "covered" and #int.covered == 2, "coverage shows the slot covered")
+	local cands = ns.SendCandidates and ns.SendCandidates("MAGE_FIRE") or {}
+	for _, c in ipairs(cands) do check(c.key ~= "9179", "covered items aren't sent to Auctionator") end
+	ns.UI.SelectTab(1)
+	ns.UI.OpenCoverage()
+	check(pcall(ns.UI.RefreshCoverage), "coverage window draws")
+	CB.SetAssumed("AI", false)
+	check(row("9179").need > 0, "unticking the group buff buys it again")
+	ns.ResetSpec("MAGE_FIRE")
+	ns.db.settings.assumeBuffs = nil
+end
+
 do -- WoWSims builds and exports
 	local function onList(spec, key) local e = ns.GetSpecState(spec).items[key]; return e ~= nil and e.on ~= false end
 	local json = '{"raid":{},"player":{"name":"x","consumables":{"flaskId":274275,"foodId":250072,"mhImbueId":12404,"ohImbueId":12404,"extraIds":[10646,12460,99999999],"elixirIds":[13452]},"equipment":{"items":[{"id":19019}]}}}'

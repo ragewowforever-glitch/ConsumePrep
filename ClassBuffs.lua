@@ -198,3 +198,123 @@ function CB.MissingText(specKey)
 	end
 	return table.concat(parts, ", ")
 end
+
+-------------------------------------------------------------------------------------------
+-- Coverage: what your ticked list gives, one slot per stacking group, and which consumables
+-- a group buff makes pointless (in WoW Forever, Arcane Intellect, Divine Spirit and Fortitude
+-- replace Intellect, Spirit and Stamina from consumables). Group buffs you count on are set
+-- in the Coverage window; items they replace aren't bought.
+-------------------------------------------------------------------------------------------
+CB.COVERS = { AI = { int = true }, SPIRIT = { spirit = true }, FORT = { stam = true } }
+
+CB.SLOT_LABELS = {
+	flask = "Flask", food = "Well Fed food", agi = "Agility", str = "Strength", int = "Intellect",
+	spirit = "Spirit", stam = "Stamina", crit = "Elixir crit (+2%)", armor = "Armor", hp = "Max health",
+	regen = "Health regeneration", sp = "Spell damage", ap = "Attack power", weapon = "Weapon oil or stone",
+	poison = "Poison", mageblood = "Mana regeneration", alcohol = "Alcohol", physdmg = "+1 physical damage",
+	imbue = "Scroll imbue", heal = "Healing", juju_res = "Resistance (Juju)", blasted = "Blasted Lands buff",
+	shadow = "Shadow damage", fire = "Fire damage", frost = "Frost damage", nature = "Nature damage",
+	holy = "Holy damage", chili = "Dragonbreath Chili", arthas = "Gift of Arthas", brute = "Brute Force",
+}
+local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "crit", "int", "spirit", "stam", "sp", "shadow", "fire",
+	"frost", "nature", "holy", "heal", "mageblood", "armor", "hp", "regen", "physdmg", "weapon", "poison", "imbue",
+	"alcohol", "chili", "arthas", "blasted", "juju_res", "brute" }
+
+function CB.Assumed()
+	local st = ns.db and ns.db.settings
+	return st and st.assumeBuffs or {}
+end
+
+function CB.SetAssumed(key, on)
+	local st = ns.db.settings
+	st.assumeBuffs = st.assumeBuffs or {}
+	st.assumeBuffs[key] = on or nil
+end
+
+function CB.ByKey(key)
+	for _, b in ipairs(CB.LIST) do
+		if b.key == key then
+			return b
+		end
+	end
+end
+
+-- The group buff that makes this item pointless, if you count on one. Only items that give
+-- nothing but that stat (a Scroll of Intellect, not the Elixir of Sages).
+function CB.CoveredBy(def)
+	if not def or not def.stack or (def.alsoStack and #def.alsoStack > 0) then
+		return nil
+	end
+	local assumed = CB.Assumed()
+	for key, stacks in pairs(CB.COVERS) do
+		if assumed[key] and stacks[def.stack] then
+			local b = CB.ByKey(key)
+			return b and (spellName(b.spells[#b.spells]) or b.name)
+		end
+	end
+end
+
+-- Count on the buffs your current group can give you.
+function CB.AssumeFromGroup()
+	local st = ns.db.settings
+	st.assumeBuffs = {}
+	local n = 0
+	for _, e in ipairs(CB.Expected()) do
+		if e.buff then
+			st.assumeBuffs[e.buff.key] = true
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- { { slot=, label=, items = {defs ticked}, state = "ok" | "clash" | "covered" | "open",
+--     coveredBy=, options = {defs listed but unticked} } } for the spec (and a raid or activity).
+function CB.Coverage(specKey, raidKey)
+	local rows = ns.BuildPlan(specKey, { raid = raidKey, light = true })
+	local slots = {}
+	for _, def in ipairs(rows) do
+		if not def.notListed then
+			for _, stack in ipairs(ns.StacksOf(def)) do
+				if CB.SLOT_LABELS[stack] then
+					local s = slots[stack] or { slot = stack, label = CB.SLOT_LABELS[stack], items = {}, options = {} }
+					slots[stack] = s
+					if def.on and def.applies then
+						if def.coveredBy then
+							s.coveredBy = def.coveredBy
+							s.covered = s.covered or {}
+							s.covered[#s.covered + 1] = def
+						else
+							s.items[#s.items + 1] = def
+						end
+					elseif def.applies ~= false then
+						s.options[#s.options + 1] = def
+					end
+				end
+			end
+		end
+	end
+	local out = {}
+	for _, key in ipairs(SLOT_ORDER) do
+		local s = slots[key]
+		if s then
+			-- weapon buffs: one per hand on a dual wielder
+			local limit = 1
+			if (key == "weapon" or key == "poison") and s.items[1] and s.items[1].handShared then
+				limit = 2
+			end
+			-- the crit elixirs each give another stat too; only the crit part clashes
+			if #s.items > limit then
+				s.state = "clash"
+			elseif #s.items > 0 then
+				s.state = "ok"
+			elseif s.coveredBy then
+				s.state = "covered"
+			else
+				s.state = "open"
+			end
+			out[#out + 1] = s
+		end
+	end
+	return out
+end

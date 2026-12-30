@@ -1668,6 +1668,9 @@ function UI.Refresh()
 	if UI.RefreshAHTab then
 		UI.RefreshAHTab()
 	end
+	if UI.RefreshCoverage then
+		UI.RefreshCoverage()
+	end
 	if not U.F or not U.F:IsShown() then
 		return
 	end

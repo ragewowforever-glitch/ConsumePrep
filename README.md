@@ -13,7 +13,7 @@ your buffs before the pull.
 - A General list plus changes per raid: **Barrow Deeps**, **Hyjal Summit**, **Onyxia's Lair**
 - Lists for dungeons, open world and PvP too, and leveling rows with the best item for your level
 - Amounts from raid length and expected deaths, using the game's real buff durations
-- Bag, bank and alt counts (alts through Syndicator / Baganator)
+- Bag, bank, mailbox and alt counts (no bag addon needed)
 - One-click Auctionator shopping list, and a ConsumePrep tab at the Auction House
 - Buff check for you and your raid, with **Use** buttons, and a small on-screen tracker
 - Warnings for elixirs that don't stack and potions that share a cooldown
@@ -30,8 +30,9 @@ Game version: WoW Forever 1.60.x (Interface 16001).
 `World of Warcraft/_forever_/Interface/AddOns/` and restart the game.
 
 Optional: [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (shopping lists, prices)
-and [Syndicator](https://www.curseforge.com/wow/addons/syndicator) (alt counts, comes with Baganator).
-Without them ConsumePrep scans your own bags and bank, and you can copy the shopping list as text.
+and [Syndicator](https://www.curseforge.com/wow/addons/syndicator) (its alt data is used when it's installed).
+Without them ConsumePrep counts your bags, bank, mailbox and other characters itself, and you can
+copy the shopping list as text.
 
 ## Quick start
 
@@ -67,6 +68,11 @@ it sends for.
   told when you level into something new.
 - **Class reagents** (Ankh, Arcane Powder, Symbol of Kings, candles...) are on each class's list.
 - **Camp** (campfires and camp objects) is on; switch it off in Settings > General if you don't camp.
+- **Coverage** shows each buff slot your list fills (flask, food, each stat, crit elixir, weapon
+  buffs), what clashes and what's left. Tick the group buffs you can count on (or *Use my group*):
+  consumables they replace (Intellect, Spirit, Stamina scrolls and elixirs) aren't bought.
+- **WoWSims picks** (list menu): defaults follow the WoW Forever simulator; some specs have more
+  than one build (Survival melee, pre-BiS tank). Paste a WoWSims export into Import to use yours.
 
 ## How amounts are calculated
 
@@ -100,7 +106,7 @@ guide: what to bring by role, with sources.
 ## Sending and buying
 
 **Send to Auctionator** opens a window with every item ticked or not, amounts you can change
-(buy extra), and **As materials** for items with a known recipe (soulbound quest rewards are
+(buy extra), the bag slots it needs, and **As materials** for items with a known recipe (soulbound quest rewards are
 sent as their hand-in items). **Buy the cheapest version** sends whichever version of an item is
 cheapest right now (Great instead of Mighty Rage Potion). It creates the Auctionator shopping list
 *ConsumePrep* (name in Settings).
@@ -117,7 +123,9 @@ in. **Scan** asks the Auction House for every listed consumable to grow the item
 button that uses the item from your bags (out of combat). Weapon buffs go on the hand that needs
 them; with two weapons each hand has its own row. If you're out of the ticked item, a weaker
 version you carry is offered. **Check → Raid**: everyone's flask, elixirs and food, and a report
-you can post in group chat (`/cprep report`).
+you can post in group chat (`/cprep report`). In a group, **Check → Me** also lists the class
+buffs your group can give you (Fortitude, Arcane Intellect, blessings, a warlock's healthstone)
+and who to ask.
 
 ## Raid night
 
@@ -143,13 +151,14 @@ lock it.
 Settings → Import / Export. **Export setup** writes your whole list for the spec (categories,
 ticks, amounts, raid changes, your own items) as text others can paste. **Import** takes a shared
 setup or a plain list, one item per line (`12x Major Mana Potion`, `Flask of the Titans, 2`,
-`item:13457 5`, shift-clicked links, `[Category]`). **Copy shopping list** gives plain text for
-anything else.
+`item:13457 5`, shift-clicked links, `[Category]`), or a WoWSims export (JSON or .siml).
+**Copy shopping list** gives plain text for anything else. **Share in chat** (or `/cprep share`)
+posts a link that other ConsumePrep users click to import your setup.
 
 ## Settings
 
-General (what you prepare for, Camp, profile and resets), Planning (buffer, subtract owned, bank
-and alts, level and profession filters), Look & feel (window size 70–200 %, tracker, minimap
+General (what you prepare for, Camp, profile and resets), Planning (buffer, subtract owned, bank,
+mail and other characters, level and profession filters), Look & feel (window size 70–200 %, tracker, minimap
 button), Notifications (ready check, expiry warnings, update notice), Usage log, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
 remembers its profile. **Reset** can reset one raid, one category, one spec or everything.
 

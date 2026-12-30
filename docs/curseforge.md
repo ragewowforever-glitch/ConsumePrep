@@ -28,8 +28,8 @@ items, or plan for an alt's spec.
 ConsumePrep works out the rest from the game's real buff durations: flasks that survive death,
 elixirs and food you re-apply after a wipe, potions per pull, oil charges, stones for two weapons.
 
-**3. It knows what you already own.** Bags and bank are counted automatically (no bag addon
-needed), and your alts through Syndicator / Baganator. Each raid shows *Raid ready*, *62% ready*
+**3. It knows what you already own.** Bags, bank, mailbox and your other characters
+are counted automatically (no bag addon needed). Each raid shows *Raid ready*, *62% ready*
 or *Nothing yet*, item by item.
 
 ![Readiness for Barrow Deeps](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/raid-ready.png)
@@ -106,7 +106,7 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 ## Works with
 
 - **Auctionator** (optional): shopping lists with quantities, and gold costs from its price scans.
-- **Syndicator / Baganator** (optional): counts on your alts.
+- **Syndicator / Baganator** (optional): its alt data is used when installed.
 
 ConsumePrep works fine without either: bags and bank are always counted, and the shopping list
 can be exported as text.

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+- **Class buffs from your group** in Check → Me and the ready-check chat line: Fortitude, Mark of
+  the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
+  and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
+  those who use them.
+- **Coverage** (Prepare tab): one row per buff slot your list fills (flask, food, each stat, crit
+  elixir, weapon buffs...), what clashes, and what's unticked. Tick the group buffs you can count
+  on (or *Use my group*): consumables they replace (Intellect, Spirit and Stamina scrolls and
+  elixirs) show *Covered by* and aren't bought.
+- **Share in chat** (Settings → Import / Export, or `/cprep share`): a link other ConsumePrep
+  users click to import your setup, after a confirm. It's sent only when someone clicks, while
+  you're online.
+- **WoWSims builds** in the Prepare list menu (Survival melee hunter, pre-BiS protection warrior),
+  and **pasting a WoWSims export** (JSON or .siml) into Import applies its consumables.
+- **Your other characters without Syndicator**: their bags, bank and mailbox as ConsumePrep last
+  saw them, mail sent to one of your characters included. **Bag space** in the Send window.
+
 ### Changed
 - **Default lists follow WoWSims**, the WoW Forever simulator: each spec's ticked flasks,
   elixirs, food, Juju and zone buffs, weapon buffs, combat potions and explosives are what its

@@ -1128,3 +1128,185 @@ end
 U.parseNum = parseNum
 U.CreateEditor = CreateEditor
 U.onList = onList
+
+-------------------------------------------------------------------------------------------
+-- Coverage: one row per buff slot your list fills, and group buffs you count on
+-------------------------------------------------------------------------------------------
+local CV
+local CV_TEX = { ok = U.TEX.ready, clash = U.TEX.notReady, covered = U.TEX.ready, open = U.TEX.waiting }
+
+local function names(defs, max)
+	local t = {}
+	for i, d in ipairs(defs or {}) do
+		if i > (max or 3) then
+			t[#t + 1] = string.format("+%d more", #defs - (max or 3))
+			break
+		end
+		t[#t + 1] = d.displayName or d.name
+	end
+	return table.concat(t, ", ")
+end
+
+local function CreateCoverageRow(parent)
+	local row = CreateFrame("Frame", nil, parent)
+	row.status = row:CreateTexture(nil, "ARTWORK")
+	row.status:SetSize(14, 14)
+	row.status:SetPoint("LEFT", 6, 0)
+	row.label = Text(row, "GameFontHighlight", "")
+	row.label:SetPoint("LEFT", 26, 0)
+	row.label:SetWidth(150)
+	row.label:SetJustifyH("LEFT")
+	row.label:SetWordWrap(false)
+	row.text = Text(row, "GameFontHighlightSmall", "")
+	row.text:SetPoint("LEFT", 182, 0)
+	row.text:SetPoint("RIGHT", -6, 0)
+	row.text:SetJustifyH("LEFT")
+	row.text:SetWordWrap(false)
+	row:EnableMouse(true)
+	row:SetScript("OnEnter", function(self)
+		local s = self.slot
+		if not s then
+			return
+		end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(s.label, 1, 1, 1)
+		if #s.items > 0 then
+			GameTooltip:AddLine("Ticked: " .. names(s.items, 8), 0.8, 0.8, 0.8, true)
+		end
+		if s.covered then
+			GameTooltip:AddLine("Covered by " .. s.coveredBy .. ", so not bought: " .. names(s.covered, 8), 0.4, 0.75, 1, true)
+		end
+		if #s.options > 0 then
+			GameTooltip:AddLine("Unticked on your list: " .. names(s.options, 8), 0.6, 0.6, 0.6, true)
+		end
+		local reason = ns.STACK_REASONS[s.slot]
+		if reason then
+			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
+		end
+		GameTooltip:Show()
+	end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+	return row
+end
+
+local function CreateCoverage()
+	CV = Panel(UIParent, "ConsumePrepCoverage")
+	CV:SetSize(560, 500)
+	CV:SetPoint("CENTER", 0, 20)
+	CV:SetFrameStrata("DIALOG")
+	CV:EnableMouse(true)
+	CV:SetMovable(true)
+	CV:RegisterForDrag("LeftButton")
+	CV:SetScript("OnDragStart", CV.StartMoving)
+	CV:SetScript("OnDragStop", CV.StopMovingOrSizing)
+	CV:Hide()
+	tinsert(UISpecialFrames, "ConsumePrepCoverage")
+	CV.title = Text(CV, "GameFontNormalLarge", "Coverage")
+	CV.title:SetPoint("TOPLEFT", 14, -12)
+	local close = CreateFrame("Button", nil, CV, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+	CV.sub = Text(CV, "GameFontHighlightSmall", "")
+	CV.sub:SetPoint("TOPLEFT", 14, -34)
+	CV.sub:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
+	CV.sub:SetJustifyH("LEFT")
+
+	local head = Text(CV, "GameFontNormal", "Group buffs I can count on")
+	head:SetPoint("TOPLEFT", 14, -56)
+	local fromGroup = Button(CV, "Use my group", 110, 20)
+	fromGroup:SetPoint("TOPRIGHT", -14, -52)
+	fromGroup:SetScript("OnClick", function()
+		if not (IsInGroup and IsInGroup()) then
+			ns.Print("You're not in a group: tick the buffs you expect by hand.")
+			return
+		end
+		ns.ClassBuffs.AssumeFromGroup()
+		UI.Refresh()
+	end)
+	fromGroup:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Use my group", 1, 1, 1)
+		GameTooltip:AddLine("Ticks the buffs the classes in your current group can give you.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	fromGroup:SetScript("OnLeave", GameTooltip_Hide)
+	CV.checks = {}
+	for i, b in ipairs(ns.ClassBuffs.LIST) do
+		local covers = ns.ClassBuffs.COVERS[b.key]
+		local tip = covers and "In WoW Forever this replaces consumables that give only that stat: they're shown as covered and not bought."
+			or "For the overview; consumables still stack with it."
+		local c = Check(CV, b.name, function(on)
+			ns.ClassBuffs.SetAssumed(b.key, on)
+			UI.Refresh()
+		end, tip)
+		c:SetPoint("TOPLEFT", 14 + ((i - 1) % 3) * 180, -74 - math.floor((i - 1) / 3) * 22)
+		c.key = b.key
+		CV.checks[#CV.checks + 1] = c
+	end
+
+	local hdr = Text(CV, "GameFontNormal", "What your list gives")
+	hdr:SetPoint("TOPLEFT", 14, -148)
+	CV.list = CreateList(CV)
+	CV.list:SetPoint("TOPLEFT", 12, -166)
+	CV.list:SetPoint("BOTTOMRIGHT", -12, 40)
+	CV.summary = Text(CV, "GameFontHighlightSmall", "")
+	CV.summary:SetPoint("BOTTOMLEFT", 14, 16)
+	CV.summary:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
+	CV.summary:SetJustifyH("LEFT")
+end
+
+function UI.OpenCoverage()
+	if not CV then
+		CreateCoverage()
+	end
+	CV:Show()
+	CV:Raise()
+	UI.RefreshCoverage()
+end
+
+function UI.RefreshCoverage()
+	if not CV or not CV:IsShown() then
+		return
+	end
+	local spec = UI.GetViewSpec()
+	local raid = UI.PrepRaid and UI.PrepRaid() or nil
+	local r = raid and ns.RaidByKey(raid)
+	CV.sub:SetText(ns.SpecLabel(spec) .. (r and ("  |cff888888(" .. r.name .. ")|r") or "  |cff888888(General list)|r"))
+	local assumed = ns.ClassBuffs.Assumed()
+	for _, c in ipairs(CV.checks) do
+		c:SetChecked(assumed[c.key] == true)
+	end
+	local slots = ns.ClassBuffs.Coverage(spec, raid)
+	local list = CV.list
+	list:Begin()
+	local filled, clashes, saved = 0, 0, 0
+	for _, s in ipairs(slots) do
+		local row = list:Acquire("cv", CreateCoverageRow, 22)
+		row.slot = s
+		row.status:SetTexture(CV_TEX[s.state])
+		row.label:SetText(s.label)
+		if s.state == "ok" then
+			filled = filled + 1
+			row.text:SetText(names(s.items) .. (s.covered and ("  |cff66bbff(" .. s.coveredBy .. " covers the rest)|r") or ""))
+		elseif s.state == "clash" then
+			filled, clashes = filled + 1, clashes + 1
+			row.text:SetText("|cffff7766" .. #s.items .. " ticked, only one counts:|r " .. names(s.items))
+		elseif s.state == "covered" then
+			filled = filled + 1
+			row.text:SetText("|cff66bbffCovered by " .. s.coveredBy .. "|r  |cff888888(not buying " .. names(s.covered) .. ")|r")
+		else
+			row.text:SetText("|cff888888Nothing ticked" .. (#s.options > 0 and (" - on your list: " .. names(s.options)) or "") .. "|r")
+		end
+		saved = saved + #(s.covered or {})
+	end
+	if #slots == 0 then
+		local row = list:Acquire("cv", CreateCoverageRow, 22)
+		row.slot = nil
+		row.status:SetTexture(nil)
+		row.label:SetText("")
+		row.text:SetText("|cff888888Nothing on this list gives a buff yet.|r")
+	end
+	list:Finish()
+	CV.summary:SetText(string.format("%d slots filled%s%s. Hover a row for details.", filled,
+		clashes > 0 and string.format(", |cffff7766%d with two buffs that don't stack|r", clashes) or "",
+		saved > 0 and string.format(", |cff66bbff%d not bought thanks to group buffs|r", saved) or ""))
+end
