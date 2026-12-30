@@ -18,7 +18,7 @@ ns.WHATS_NEW = {
 			{ "Smoother Auction House",
 				"|cffffd100Buy|r fills in the right item and amount every time, and scanning no longer gets stuck or clashes with your own searches." },
 			{ "Ready check help",
-				"When a ready check starts you're told what's missing, with Use buttons. Start one yourself and you see who has no flask, elixir or food." },
+				"When a ready check starts you're told what's missing. Start one yourself and you see who has no flask, elixir or food." },
 			{ "Never run out by surprise",
 				"A warning 3 minutes before a flask, elixir, food or weapon buff ends, and a |cffffd100usage log|r of what you used each raid night." },
 			{ "Cheapest version",

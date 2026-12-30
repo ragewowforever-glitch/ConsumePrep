@@ -15,8 +15,8 @@
   tooltip and profession names.
 - **Export setup** (CSV) keeps per-hour amounts, raid limits and your own items. Import takes a
   setup or a plain list.
-- **Ready check**: when one starts, you're told what you're missing and the quick check opens
-  with Use buttons. When you start it, you see who has no flask, elixir or food (or post it to
+- **Ready check**: when one starts, a chat line tells you what you're missing (click the
+  tracker for Use buttons). When you start it, you see who has no flask, elixir or food (or post it to
   the group: Settings > Notifications). `/cprep report` posts it any time.
 - **Ready check button** in Check > Raid (leader or assist; `/cprep readycheck` for macros). The
   buff report follows it and is posted to the group by default; the checkbox *Post the buff

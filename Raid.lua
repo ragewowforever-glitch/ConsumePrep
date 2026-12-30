@@ -54,7 +54,7 @@ function Raid.OnReadyCheck(initiator)
 	if not ns.db then
 		return
 	end
-	-- you: what you're missing, and the quick check with Use buttons
+	-- you: what you're missing (a chat line; the tracker stays as it is)
 	if st().readyCheckSelf ~= false and ns.AurasReadable() then
 		local missing, expiring = Raid.SelfMissing()
 		if #missing > 0 or #expiring > 0 then
@@ -65,10 +65,7 @@ function Raid.OnReadyCheck(initiator)
 			if #expiring > 0 then
 				parts[#parts + 1] = "running out |cffffcc44" .. table.concat(expiring, ", ") .. "|r"
 			end
-			ns.Print("Ready check: %s.", table.concat(parts, "; "))
-			if ns.Tracker and st().showTracker and not ns.inCombat then
-				ns.Tracker.TogglePanel(true)
-			end
+			ns.Print("Ready check: %s. Click the tracker to use them.", table.concat(parts, "; "))
 		end
 	end
 	-- you started it: who in the group has no flask, elixir or food

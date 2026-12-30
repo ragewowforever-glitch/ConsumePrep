@@ -578,7 +578,7 @@ function UI.BuildSettingsPage(outer)
 		L.heading("In chat")
 		L.check("Print readiness when I enter a raid", setting("readyAlert"), "When you enter a raid, a short summary of what you're missing is printed in chat.")
 		L.heading("Raid night")
-		L.check("On a ready check, tell me what I'm missing", setting("readyCheckSelf"), "Prints what's missing or running out, and opens the quick check with Use buttons (when the tracker is on).")
+		L.check("On a ready check, tell me what I'm missing", setting("readyCheckSelf"), "Prints what's missing or running out in chat. Click the tracker for Use buttons.")
 		L.check("Warn me 3 minutes before a buff runs out", setting("expiryWarn"), "Flasks, elixirs, food and weapon buffs, in instances and groups, out of combat. Once per buff.")
 		do -- when I start a ready check
 			local c2 = L.line(28)

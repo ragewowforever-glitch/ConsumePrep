@@ -2457,6 +2457,7 @@ do -- raid night: ready check, expiry warnings, usage log
 	local n = #printed
 	R.OnReadyCheck("Someone")
 	check(#printed > n and lastPrint():find("Ready check: missing"), "ready check: missing buffs printed")
+	check(not ns.Tracker.PanelShown(), "ready check doesn't open the quick check")
 	-- you started it: the group report is printed for you ("me"), or posted (default)
 	ns.db.settings.readyCheckReport = "me"
 	n = #printed

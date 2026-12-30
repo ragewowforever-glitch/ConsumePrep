@@ -118,7 +118,7 @@ you can post in group chat (`/cprep report`).
 
 ## Raid night
 
-- **Ready check**: you're told what you're missing and the quick check opens with Use buttons.
+- **Ready check**: a chat line tells you what you're missing (click the tracker for Use buttons).
   Start one from **Check → Raid → Ready check** (leader or assist, or `/cprep readycheck`) and a
   second later who has no flask, elixir or food is posted to the group. Untick *Post the buff
   report after my ready check* to see it just yourself (or switch it off in Settings →
