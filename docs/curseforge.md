@@ -49,8 +49,20 @@ flasks, elixirs and food for your whole group.
 ![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/quick-check.png)
 
 **6. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
-a warning icon tells you which ones clash and why. Potions that share a cooldown are marked too,
-so you don't plan more than you can drink.
+a warning icon tells you which ones clash and why (following Wowhead's WoW Forever stacking
+guide: one crit elixir, one per stat, one Blasted Lands buff). Potions and runes that share a
+cooldown are marked too, so you don't plan more than you can drink. Dual wield is handled:
+stones and oils share your two hands, poisons stack with a stone, oils go on the main hand only.
+
+## Raid night
+
+- **Ready check**: a chat line tells you what you're missing. Leading? Hit **Ready check** in
+  Check > Raid and a second later the group sees who has no flask, elixir or food.
+- **Expiry warnings**: a message and sound 3 minutes before a flask, elixir, food or weapon buff
+  runs out.
+- **Usage log**: what you actually used each raid night, so next week's amounts are right.
+- **Buy the cheapest version**: Send can pick whichever version is cheapest right now (Great
+  instead of Mighty Rage Potion).
 
 ---
 
@@ -67,12 +79,16 @@ so you don't plan more than you can drink.
 
 ## Make it yours
 
+- **781 WoW Forever consumables built in**: Add item finds any of them straight away, with the
+  junk (plain food, enchants, writs, fishing gear) left out.
 - Create, rename and reorder categories; change any amount, duration or the raids an item is for.
 - Search and category filters on every tab.
 - Profiles, and a resizable window you can scale up to 200 %.
 - Import a plain-text list (`12x Major Mana Potion`, item links, `[Category]` headers) or export
   yours to share with your guild.
-- A short **guided tutorial** walks you through it the first time.
+- A short **guided tutorial** walks you through it the first time, and a **What's new** note
+  after each update.
+- Works in **every client language**.
 
 ## Getting started
 

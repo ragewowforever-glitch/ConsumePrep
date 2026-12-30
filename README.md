@@ -196,14 +196,17 @@ widget methods.
 | `UI.lua` | Shared widgets, main window, setup, What's new, tutorial |
 | `UIPrepare.lua`, `UIReadiness.lua`, `UICheck.lua` | The three tabs |
 | `UISettings.lua`, `UIDialogs.lua`, `UIGuide.lua`, `UIAuctionHouse.lua` | Settings and Import/Export · send, editor, browser · raid guide · AH tab |
-| `Widgets.lua`, `Raid.lua` | Tracker, quick check, minimap button · ready check, expiry warnings, usage log |
+| `Widgets.lua`, `Raid.lua`, `Update.lua` | Tracker, quick check, minimap button · ready check, expiry warnings, usage log · update notice |
 
 **Release:** add a `CHANGELOG.md` entry (and a `WhatsNew.lua` entry for features), then push a tag
 `vX.Y.Z`. The BigWigs packager uploads to CurseForge and creates a GitHub release.
 
 **Item database:** WoW Forever items only (no later-expansion items, nothing above level 60), and
-only real consumables: items without a use effect, and quest items, containers, keys, engraving
-runes, pets, toys and placeholders listed in `Junk.lua`, are left out.
+only real consumables. `ns.NotAConsumable` in `Junk.lua` leaves out items without a use effect,
+plain food and drink with no buff, permanent upgrades (enchants, armor kits, scopes), and the
+quest items, containers, keys, fishing gear, pets, toys and placeholders listed there. The same
+filter runs in the scan, on items learned in game, and in the build tool. Items on a built-in
+list are never dropped.
 Sources, merged: `/cprep builddb` (scans the client's items; `status`, `stop`, `clear`) and every
 consumable learned in game from bags, bank and Auction House scans. After either, log out and run
 
