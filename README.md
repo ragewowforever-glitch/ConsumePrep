@@ -63,7 +63,7 @@ it sends for.
 - **Leveling rows** show the right rank for your level (Healing Potion → Greater at 21), and you're
   told when you level into something new.
 - **Class reagents** (Ankh, Arcane Powder, Symbol of Kings, candles...) are on each class's list.
-- **Camp** (campfires and camp objects) is off unless you switch it on in Settings or pick Leveling.
+- **Camp** (campfires and camp objects) is on; switch it off in Settings > General if you don't camp.
 
 ## How amounts are calculated
 
@@ -75,8 +75,9 @@ it sends for.
 | Fixed | protection potions, utility | the same every raid |
 
 - Bosses: Barrow Deeps 8, Hyjal Summit 13, Onyxia 1 (Dungeons 5, PvP 10 fights).
-- Flasks and weapon enchants survive death. Stones and poisons count both hands when the spec dual
-  wields (Fury, rogues, or your own character holding two weapons); a multiplier you set wins.
+- Flasks and weapon enchants survive death. When the spec dual wields (Fury, rogues, or your own
+  character holding two weapons) stones and poisons share the two hands: one ticked item counts
+  x2, two count x1 each. A multiplier you set wins.
 - Durations come from the game: measured from your buff the first time you use an item, else
   read from its tooltip, else the built-in value. Your own value always wins.
 
@@ -94,8 +95,9 @@ guide: what to bring by role, with sources.
 
 **Send to Auctionator** opens a window with every item ticked or not, amounts you can change
 (buy extra), and **As materials** for items with a known recipe (soulbound quest rewards are
-sent as their hand-in items). It creates the Auctionator shopping list *ConsumePrep* (name in
-Settings).
+sent as their hand-in items). **Buy the cheapest version** sends whichever version of an item is
+cheapest right now (Great instead of Mighty Rage Potion). It creates the Auctionator shopping list
+*ConsumePrep* (name in Settings).
 
 **At the Auction House**, the **ConsumePrep** tab lists what you're short of with prices, raid
 length and deaths, and − / + per item. **Buy** opens the game's buy page with the amount filled
@@ -109,7 +111,17 @@ in. **Scan** asks the Auction House for every listed consumable to grow the item
 button that uses the item from your bags (out of combat). Weapon buffs go on the hand that needs
 them; with two weapons each hand has its own row. If you're out of the ticked item, a weaker
 version you carry is offered. **Check → Raid**: everyone's flask, elixirs and food, and a report
-you can post in group chat.
+you can post in group chat (`/cprep report`).
+
+## Raid night
+
+- **Ready check**: you're told what you're missing and the quick check opens with Use buttons.
+  When you start the ready check, you also see who has no flask, elixir or food, or post it to
+  the group (Settings → Notifications).
+- **Expiry warnings**: a message and sound 3 minutes before a buff runs out (in instances and
+  groups, out of combat).
+- **Usage log**: what left your bags inside a raid or dungeon, per night (not while trading or at
+  a vendor). Settings → Usage log or `/cprep usage`; item tooltips show your average.
 
 The **tracker** is a small bar (Flask 1/1, Elixirs 2/3, Food...). Hover for what's missing, click
 for a quick check with Use buttons, right-click for options, drag to move. Settings → Look & feel:
@@ -130,7 +142,7 @@ anything else.
 
 General (what you prepare for, Camp, profile and resets), Planning (buffer, subtract owned, bank
 and alts, level and profession filters), Look & feel (window size 70–200 %, tracker, minimap
-button), Notifications, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
+button), Notifications (ready check, expiry warnings), Usage log, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
 remembers its profile. **Reset** can reset one raid, one category, one spec or everything.
 
 ## Slash commands
@@ -142,6 +154,7 @@ remembers its profile. **Reset** can reset one raid, one category, one spec or e
 | `/cprep tracker` · `minimap` | Show / hide the tracker · minimap button |
 | `/cprep setup` · `tutorial` · `news` | What you play · tutorial · what's new |
 | `/cprep where` | The raid instance you're in and its ID |
+| `/cprep report` · `usage` | Post who's missing buffs · what you used on your last nights |
 | `/cprep bug` · `idea` | Report a bug · suggest a feature |
 | `/cprep reset` | Reset the current spec's list |
 | `/cprep debug` · `tooltip <item>` | What the buff check sees · an item's tooltip as read |
@@ -178,7 +191,7 @@ widget methods.
 | `UI.lua` | Shared widgets, main window, setup, What's new, tutorial |
 | `UIPrepare.lua`, `UIReadiness.lua`, `UICheck.lua` | The three tabs |
 | `UISettings.lua`, `UIDialogs.lua`, `UIGuide.lua`, `UIAuctionHouse.lua` | Settings and Import/Export · send, editor, browser · raid guide · AH tab |
-| `Widgets.lua` | Tracker, quick check, minimap button |
+| `Widgets.lua`, `Raid.lua` | Tracker, quick check, minimap button · ready check, expiry warnings, usage log |
 
 **Release:** add a `CHANGELOG.md` entry (and a `WhatsNew.lua` entry for features), then push a tag
 `vX.Y.Z`. The BigWigs packager uploads to CurseForge and creates a GitHub release.

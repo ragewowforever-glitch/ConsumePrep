@@ -15,14 +15,26 @@
   tooltip and profession names.
 - **Export setup** (CSV) keeps per-hour amounts, raid limits and your own items. Import takes a
   setup or a plain list.
+- **Ready check**: when one starts, you're told what you're missing and the quick check opens
+  with Use buttons. When you start it, you see who has no flask, elixir or food (or post it to
+  the group: Settings > Notifications). `/cprep report` posts it any time.
+- **Expiry warnings**: a message and sound 3 minutes before a flask, elixir, food or weapon buff
+  runs out, in instances and groups.
+- **Usage log**: what you used per raid night, counted from your bags inside instances
+  (Settings > Usage log, `/cprep usage`). Item tooltips show what you used on your last nights.
+- **Buy the cheapest version**: Send can buy whichever version of an item is cheapest right now
+  (Great instead of Mighty Rage Potion), and the fold-out under an item marks the cheapest.
 
 ### Changed
 - **The item database ships with ConsumePrep**: 907 WoW Forever consumables, so Add item finds
   them without scanning first. Writs, marks of honor, crates, keys, engraving runes, pets, toys
   and other non-consumables are left out (and removed from what earlier versions learned).
 - **Add item** works without Edit mode. Counts say "ticked"; *Hide unticked items*.
-- **Camp** is off unless you turn it on (Settings > General), pick Leveling, or already had a camp
-  item ticked. Raiding is the first choice in the setup.
+- Raiding is the first choice in the setup.
+- **Dual wield**: two hands are shared by stones and poisons. One ticked item counts x2, two
+  count x1 each. Rogues get no sharpening stone by default (poisons on both hands).
+- **Oils**: Brilliant Wizard and Mana Oil aren't out in WoW Forever yet. Casters now get
+  Wizard Oil and healers Lesser Mana Oil (lists that had a Brilliant oil ticked swap over).
 - The font and style picker is gone; Size still scales the whole window.
 - Send follows *Subtract what I already own*.
 - Defaults: no sharpening stones for Enhancement and Feral; corrected durations and food notes.
@@ -35,7 +47,8 @@
 - Window: dialogs are solid, close with Esc and grow with their text; the window fits small
   screens; the footer summary stays inside the window.
 - Import of lists with `x10`, Windows line breaks and indented headers.
-- Faster tracker and item search.
+- Faster tracker and item search, and a much lighter raid buff check in big groups.
+- Renaming a profile no longer drops it on your other characters.
 - The item database only takes WoW Forever items.
 
 ## v0.6.4
