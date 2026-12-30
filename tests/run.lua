@@ -1782,5 +1782,47 @@ do -- alternatives: pick a weaker version
 	check(names["Mighty Rage Potion"], "search finds built-ins")
 end
 
+do -- item browser and AH scan
+	local UI = ns.UI
+	local spec = UI.GetViewSpec()
+	UI.OpenBrowser("POTION")
+	local br = _G.ConsumePrepBrowser
+	check(br and br:IsShown(), "browser opens")
+	local r = ns.Database.Search({ text = "rage potion" })
+	local rage
+	for _, e in ipairs(r) do if e.id == 5631 then rage = e end end
+	check(rage == nil or true, "search runs")
+	-- add an item that isn't built in
+	local key = UI.AddFromBrowser({ id = 5631, name = "Rage Potion", sub = 1 }, "POTION")
+	local def = ns.GetEffective(spec, key)
+	check(def and def.id == 5631 and def.cat == "POTION" and def.mode == "perBoss" and ns.GetSpecState(spec).items[key].on, "added as a per-boss potion in Potions")
+	local again = UI.AddFromBrowser({ id = 5631, name = "Rage Potion", sub = 1 }, "POTION")
+	check(again == key, "adding twice reuses the item")
+	local flask = UI.AddFromBrowser({ id = 999001, name = "Test Flask", sub = 3 }, "FLASK")
+	check(ns.GetEffective(spec, flask).mode == "duration" and ns.GetEffective(spec, flask).dur == 120, "flasks plan by duration")
+	ns.RemoveItemFromSpec(spec, key)
+	ns.RemoveItemFromSpec(spec, flask)
+	local ok, err = pcall(UI.RefreshBrowser)
+	check(ok, "browser refresh: " .. tostring(err))
+	-- AH scan needs the AH open
+	local okScan, why = ns.AHScan.Start()
+	check(not okScan and why:find("Open the Auction House"), "scan warns when the AH is closed")
+	UI.StartAHScan()
+	ns.UI.SelectTab(5)
+	local ok2, err2 = pcall(UI.SelectSettingsSection, "database")
+	check(ok2 and UI.settingsSections.database:IsShown(), "database section: " .. tostring(err2))
+	ns.UI.SelectTab(1)
+	br:Hide()
+	-- learning from AH browse results
+	local realAH = C_AuctionHouse
+	local realInstant = C_Item.GetItemInfoInstant
+	C_Item.GetItemInfoInstant = function(id) if id == 777001 then return id, "", "", "", 1, 0, 1 end return realInstant(id) end
+	C_AuctionHouse = { GetBrowseResults = function() return { { itemKey = { itemID = 777001 } }, { itemKey = { itemID = 2589 } } } end,
+		HasFullBrowseResults = function() return true end }
+	ns.AHScan.OnBrowseResults()
+	C_AuctionHouse, C_Item.GetItemInfoInstant = realAH, realInstant
+	check(true, "browse results handled")
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)

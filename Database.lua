@@ -149,11 +149,16 @@ end
 local function flush()
 	flushQueued = false
 	local added = 0
-	for id in pairs(pending) do
-		local rec = ns.DBBuilder.Record(id, select(7, C_Item.GetItemInfoInstant(id)), select(5, C_Item.GetItemInfoInstant(id)))
+	for id, tries in pairs(pending) do
+		local _, _, _, _, icon, _, sub = C_Item.GetItemInfoInstant(id)
+		local rec = ns.DBBuilder.Record(id, sub, icon)
+		if rec or tries >= 5 then
+			pending[id], pendingCount = nil, pendingCount - 1
+		else
+			pending[id] = tries + 1
+		end
 		if rec then
 			learned()[id] = rec
-			pending[id], pendingCount = nil, pendingCount - 1
 			added = added + 1
 			if nameIndex then
 				nameIndex[strlower(rec[NAME])] = nameIndex[strlower(rec[NAME])] or id
@@ -176,7 +181,7 @@ function DB.Learn(id)
 	if not isConsumable(id) then
 		return false
 	end
-	pending[id], pendingCount = true, pendingCount + 1
+	pending[id], pendingCount = 1, pendingCount + 1
 	if C_Item.RequestLoadItemDataByID then
 		pcall(C_Item.RequestLoadItemDataByID, id)
 	end

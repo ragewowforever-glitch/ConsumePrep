@@ -1601,7 +1601,7 @@ local function CreateHeaderRow(parent)
 		UI.Refresh()
 	end)
 	row.add:SetScript("OnClick", function(self)
-		UI.OpenEditor(nil, self:GetParent().catKey)
+		UI.OpenBrowser(self:GetParent().catKey)
 	end)
 	row.rename:SetScript("OnClick", function(self)
 		local key = self:GetParent().catKey
@@ -2111,7 +2111,7 @@ function UI.BuildPreparePage(page)
 	local addItem = Button(page, "Add item", 90, 22)
 	addItem:SetPoint("LEFT", editBtn, "RIGHT", 4, 0)
 	addItem:SetScript("OnClick", function()
-		UI.OpenEditor(nil)
+		UI.OpenBrowser()
 	end)
 	addItem:SetScript("OnReceiveDrag", function()
 		UI.HandleCursorItemDrop()
@@ -2119,7 +2119,8 @@ function UI.BuildPreparePage(page)
 	addItem:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Add item", 1, 1, 1)
-		GameTooltip:AddLine("Tip: you can also drag an item from your bags onto the list.", nil, nil, nil, true)
+		GameTooltip:AddLine("Search every known consumable by name and add it. You can also add one by hand from there.", nil, nil, nil, true)
+		GameTooltip:AddLine("Tip: you can also drag an item from your bags onto the list.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	addItem:SetScript("OnLeave", GameTooltip_Hide)
@@ -3310,6 +3311,8 @@ UI.SETTINGS_SECTIONS = {
 		desc = "Size, font and style of the window, the buff tracker and the minimap button." },
 	{ key = "alerts", name = "Notifications", icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight",
 		desc = "What ConsumePrep tells you, and when." },
+	{ key = "database", name = "Item database", icon = "Interface\\Icons\\INV_Misc_Book_11",
+		desc = "Every consumable ConsumePrep knows, and how to find new ones." },
 	{ key = "import", name = "Import / Export", icon = "Interface\\Icons\\INV_Letter_15",
 		desc = "Paste items in, or copy your list, shopping list or whole setup out to share." },
 	{ key = "help", name = "Help & feedback", icon = "Interface\\Icons\\INV_Misc_QuestionMark",
@@ -3749,6 +3752,56 @@ function UI.BuildSettingsPage(outer)
 		end, "A short guided tour of the window.")
 	end
 
+	---------------------------------------------------------------- Item database
+	do
+		local L = SettingsBody(section("database").area)
+		L.heading("What's in it")
+		local cur = L.line(66)
+		local stats = Text(L.body, "GameFontHighlight", "")
+		stats:SetPoint("TOPLEFT", 6, cur - 2)
+		stats:SetPoint("RIGHT", L.body, "RIGHT", -6, 0)
+		stats:SetJustifyH("LEFT")
+		stats:SetSpacing(4)
+		S.updaters[#S.updaters + 1] = function()
+			local shipped, learned = ns.Database.Count()
+			local info = ns.ITEMDB_INFO or {}
+			stats:SetText(string.format("|cffffffff%d|r consumables came with ConsumePrep%s.\n|cffffffff%d|r more learned on this account (bags, bank, Auction House).",
+				shipped, (info.built or "") ~= "" and string.format(" |cff888888(scanned %s, game %s)|r", info.built, info.client or "?") or "", learned))
+		end
+		cur = L.line(30)
+		local browse = Button(L.body, "Open the item browser", 170, 22)
+		browse:SetPoint("TOPLEFT", 4, cur)
+		browse:SetScript("OnClick", function()
+			UI.OpenBrowser()
+		end)
+
+		L.heading("Find new consumables on the Auction House")
+		cur = L.line(30)
+		local scan = Button(L.body, "Scan the Auction House", 180, 22)
+		scan:SetPoint("TOPLEFT", 4, cur)
+		scan:SetScript("OnClick", function()
+			UI.StartAHScan()
+		end)
+		local last = Text(L.body, "GameFontDisableSmall", "")
+		last:SetPoint("LEFT", scan, "RIGHT", 10, 0)
+		S.updaters[#S.updaters + 1] = function()
+			local AH = ns.AHScan
+			scan:SetText(AH.scanning and "Scanning..." or "Scan the Auction House")
+			if AH.last then
+				last:SetText(string.format("Last scan %s: %d listed, %d new.", AH.last.at, AH.last.seen, AH.last.new))
+			else
+				last:SetText(AH.IsOpen() and "|cff55ff55The Auction House is open.|r" or "Open the Auction House first.")
+			end
+		end
+		L.note("Asks the Auction House for every consumable listed right now and adds the ones ConsumePrep", 16)
+		L.note("doesn't know. The same button is on the Auction House window. Anything you or Auctionator", 16)
+		L.note("search for there is remembered too.", 16)
+
+		L.heading("For the addon author")
+		L.note("|cff66bbff/cprep builddb|r rebuilds the shipped database from the game (a few minutes),", 16)
+		L.note("|cff66bbff/cprep builddb status|r shows progress, |cff66bbff/cprep builddb stop|r pauses it.", 16)
+	end
+
 	---------------------------------------------------------------- Import / Export
 	UI.BuildImportPage(section("import").area)
 
@@ -4094,12 +4147,13 @@ function UI.AskText(title, initial, onOk)
 end
 
 local confirm
-function UI.Confirm(message, onYes)
+-- okOnly: a notice with a single OK button.
+function UI.Confirm(message, onYes, okOnly)
 	if not confirm then
 		confirm = Panel(UIParent)
 		confirm:SetSize(340, 110)
 		confirm:SetPoint("CENTER", 0, 120)
-		confirm:SetFrameStrata("DIALOG")
+		confirm:SetFrameStrata("FULLSCREEN_DIALOG")
 		confirm:EnableMouse(true)
 		confirm.text = Text(confirm, "GameFontHighlight", "")
 		confirm.text:SetPoint("TOPLEFT", 14, -14)
@@ -4121,6 +4175,15 @@ function UI.Confirm(message, onYes)
 	end
 	confirm.text:SetText(message)
 	confirm.onYes = onYes
+	confirm.no:SetShown(not okOnly)
+	confirm.yes:ClearAllPoints()
+	if okOnly then
+		confirm.yes:SetText(OKAY or "OK")
+		confirm.yes:SetPoint("BOTTOM", confirm, "BOTTOM", 0, 12)
+	else
+		confirm.yes:SetText(YES or "Yes")
+		confirm.yes:SetPoint("BOTTOMRIGHT", confirm, "BOTTOM", -4, 12)
+	end
 	confirm:Show()
 end
 
@@ -4678,6 +4741,248 @@ local function CreateEditor()
 end
 
 -- Opens the editor. key=nil creates a new item (optionally in category catKey).
+-------------------------------------------------------------------------------------------
+-- Item browser: search every known consumable and add it to your list
+-------------------------------------------------------------------------------------------
+local BR
+local BROWSER_LIMIT = 250
+
+-- How a newly added item is planned, from its type.
+local function defaultsFor(sub, id)
+	local dur = ns.Database.Duration(id)
+	if sub == 3 then
+		return { mode = "duration", dur = dur or 120 }
+	elseif sub == 2 or sub == 5 or sub == 6 or sub == 4 then
+		return { mode = "duration", dur = dur or 60 }
+	elseif sub == 1 or sub == 0 or sub == 7 then
+		return { mode = "perBoss", perBoss = 1 }
+	end
+	return { mode = "fixed", fixed = 1 }
+end
+
+-- Adds an item (built-in or not) to the current spec's list, in a category. Returns its key.
+function UI.AddFromBrowser(result, catKey)
+	local spec = UI.GetViewSpec()
+	local key = ns.FindItemKey(result.id, nil)
+	if not key then
+		local fields = defaultsFor(result.sub, result.id)
+		fields.name, fields.id, fields.cat = result.name, result.id, catKey or "OTHER"
+		key = ns.CreateCustomItem(fields)
+	elseif catKey and ns.GetDef(key).cat ~= catKey and not ns.GetSpecState(spec).items[key] then
+		ns.SetDefFields(key, { cat = catKey })
+	end
+	local entry = ns.AddItemToSpec(spec, key, true)
+	entry.on = true
+	ns.db.collapsed[ns.GetDef(key).cat] = nil
+	UI.Refresh()
+	return key
+end
+
+local function onList(id)
+	local key = ns.FindItemKey(id, nil)
+	return key and ns.GetSpecState(UI.GetViewSpec()).items[key] ~= nil
+end
+
+local function CreateBrowserRow(parent)
+	local row = CreateFrame("Button", nil, parent)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(20, 20)
+	row.icon:SetPoint("LEFT", 6, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
+	row.name = Text(row, "GameFontHighlight", "")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -300, 0)
+	row.name:SetWordWrap(false)
+	row.kind = Text(row, "GameFontDisableSmall", "")
+	row.kind:SetPoint("LEFT", row, "RIGHT", -296, 0)
+	row.kind:SetWidth(120)
+	row.kind:SetWordWrap(false)
+	row.price = Text(row, "GameFontHighlightSmall", "")
+	row.price:SetPoint("LEFT", row, "RIGHT", -172, 0)
+	row.price:SetWidth(80)
+	row.price:SetJustifyH("RIGHT")
+	row.add = Button(row, "Add", 70, 20)
+	row.add:SetPoint("RIGHT", -6, 0)
+	row.add:SetScript("OnClick", function()
+		UI.AddFromBrowser(row.result, BR.cat)
+		UI.RefreshBrowser()
+	end)
+	AddItemHover(row, function(r)
+		return r.result and { id = r.result.id, name = r.result.name }
+	end)
+	row:SetScript("OnClick", function(self)
+		if IsShiftKeyDown() and self.result then
+			InsertLink({ id = self.result.id, name = self.result.name })
+		end
+	end)
+	return row
+end
+
+function UI.OpenBrowser(catKey)
+	if not BR then
+		BR = Panel(UIParent, "ConsumePrepBrowser")
+		BR:SetSize(680, 540)
+		BR:SetPoint("CENTER", 40, 0)
+		BR:SetFrameStrata("DIALOG")
+		BR:EnableMouse(true)
+		BR:SetMovable(true)
+		BR:RegisterForDrag("LeftButton")
+		BR:SetScript("OnDragStart", BR.StartMoving)
+		BR:SetScript("OnDragStop", BR.StopMovingOrSizing)
+		tinsert(UISpecialFrames, "ConsumePrepBrowser")
+		local title = Text(BR, "GameFontNormalLarge", "Find a consumable")
+		title:SetPoint("TOPLEFT", 14, -12)
+		local close = CreateFrame("Button", nil, BR, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		BR.info = Text(BR, "GameFontDisableSmall", "")
+		BR.info:SetPoint("LEFT", title, "RIGHT", 12, -1)
+
+		BR.search = SearchBox(BR, "browser", 220, function()
+			UI.RefreshBrowser()
+		end)
+		BR.search:SetPoint("TOPLEFT", 16, -44)
+		BR.type = Button(BR, "", 160, 22)
+		BR.type:SetPoint("LEFT", BR.search, "RIGHT", 10, 0)
+		BR.type:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				root:CreateRadio("All types", function() return BR.sub == nil end, function()
+					BR.sub = nil
+					UI.RefreshBrowser()
+				end)
+				for _, sub in ipairs({ 3, 2, 1, 5, 6, 4, 7, 0, 8 }) do
+					root:CreateRadio(ns.SubclassName(sub), function() return BR.sub == sub end, function()
+						BR.sub = sub
+						UI.RefreshBrowser()
+					end)
+				end
+			end)
+		end)
+		BR.catBtn = Button(BR, "", 200, 22)
+		BR.catBtn:SetPoint("TOPRIGHT", -16, -44)
+		BR.catBtn:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				root:CreateTitle("Add to category")
+				for _, c in ipairs(ns.db.categories) do
+					root:CreateRadio(c.name, function() return BR.cat == c.key end, function()
+						BR.cat = c.key
+						UI.RefreshBrowser()
+					end)
+				end
+			end)
+		end)
+		local addTo = Text(BR, "GameFontHighlightSmall", "Add to")
+		addTo:SetPoint("RIGHT", BR.catBtn, "LEFT", -6, 0)
+
+		BR.usable = Check(BR, "Usable at my level", function(on)
+			BR.onlyUsable = on
+			UI.RefreshBrowser()
+		end, "Hide items that need a higher level than yours.")
+		BR.usable:SetPoint("TOPLEFT", 12, -70)
+		BR.buyable = Check(BR, "Buyable only (no soulbound)", function(on)
+			BR.onlyBuyable = on
+			UI.RefreshBrowser()
+		end, "Hide soulbound items, which can't be bought on the Auction House.")
+		BR.buyable:SetPoint("LEFT", BR.usable.label, "RIGHT", 16, -1)
+
+		local head = BR:CreateTexture(nil, "ARTWORK")
+		head:SetColorTexture(1, 0.82, 0, 0.3)
+		head:SetHeight(1)
+		head:SetPoint("TOPLEFT", 12, -98)
+		head:SetPoint("TOPRIGHT", -12, -98)
+		BR.list = CreateList(BR)
+		BR.list:SetPoint("TOPLEFT", 10, -102)
+		BR.list:SetPoint("BOTTOMRIGHT", -10, 44)
+
+		BR.count = Text(BR, "GameFontDisableSmall", "")
+		BR.count:SetPoint("BOTTOMLEFT", 16, 18)
+		BR.manual = Button(BR, "Add manually...", 120, 22)
+		BR.manual:SetPoint("BOTTOMRIGHT", -14, 12)
+		BR.manual:SetScript("OnClick", function()
+			BR:Hide()
+			UI.OpenEditor(nil, BR.cat)
+		end)
+		BR.scan = Button(BR, "Scan the Auction House", 170, 22)
+		BR.scan:SetPoint("RIGHT", BR.manual, "LEFT", -6, 0)
+		BR.scan:SetScript("OnClick", function()
+			UI.StartAHScan()
+		end)
+		ns.AHScan.onChange = function()
+			if BR and BR:IsShown() then
+				UI.RefreshBrowser()
+			end
+			UI.RefreshSettings()
+		end
+	end
+	BR.cat = catKey or BR.cat or "OTHER"
+	BR.usable:SetChecked(BR.onlyUsable and true or false)
+	BR.buyable:SetChecked(BR.onlyBuyable and true or false)
+	BR:Show()
+	BR.search:SetFocus()
+	UI.RefreshBrowser()
+end
+
+function UI.RefreshBrowser()
+	if not BR or not BR:IsShown() then
+		return
+	end
+	local cat = ns.GetCategory(BR.cat)
+	BR.catBtn:SetText((cat and cat.name or "Other") .. "  v")
+	BR.type:SetText((BR.sub and ns.SubclassName(BR.sub) or "All types") .. "  v")
+	local shipped, learned = ns.Database.Count()
+	BR.info:SetText(string.format("%d consumables in the database%s", shipped + learned,
+		learned > 0 and string.format(" (%d learned)", learned) or ""))
+	local text = filterState("browser").text or ""
+	local results = ns.Database.Search({ text = text, sub = BR.sub, usable = BR.onlyUsable, buyable = BR.onlyBuyable })
+	local list = BR.list
+	list:Begin()
+	local prices = ns.PricesAvailable()
+	for i = 1, math.min(#results, BROWSER_LIMIT) do
+		local r = results[i]
+		local row = list:Acquire("result", CreateBrowserRow, ROW_H + 2)
+		row.result = r
+		local def = { id = r.id, name = r.name }
+		row.icon:SetTexture(r.icon or ns.ItemIcon(def))
+		row.lock:SetShown(r.soulbound or (not r.bindKnown and ns.IsSoulbound(r.id)) or false)
+		row.name:SetText(ns.ItemQualityColor(def) .. r.name .. "|r")
+		local kind = r.sub and ns.SubclassName(r.sub) or ""
+		if (r.minLevel or 0) > 1 then
+			kind = kind .. string.format("  |cff%sLv %d|r", r.minLevel > (ns.PlayerLevel() or 60) and "ff5555" or "888888", r.minLevel)
+		end
+		row.kind:SetText(kind)
+		local price = prices and ns.ItemPrice(r.id)
+		row.price:SetText(price and ns.FormatMoney(price) or "")
+		local listed = onList(r.id)
+		row.add:SetText(listed and "On list" or "Add")
+		row.add:SetEnabled(not listed)
+	end
+	if #results == 0 then
+		local row = list:Acquire("empty", function(parent)
+			local f = CreateFrame("Frame", nil, parent)
+			f.text = Text(f, "GameFontDisableSmall", "")
+			f.text:SetPoint("LEFT", 12, 0)
+			return f
+		end, 24)
+		row.text:SetText(shipped + learned == 0 and "The item database is empty. Scan the Auction House, or add the item manually." or "Nothing matches. Try fewer letters, another type, or Add manually.")
+	end
+	list:Finish()
+	BR.count:SetText(#results > BROWSER_LIMIT and string.format("Showing %d of %d. Type more to narrow it down.", BROWSER_LIMIT, #results)
+		or string.format("%d found", #results))
+	local scanning = ns.AHScan.scanning
+	BR.scan:SetText(scanning and "Scanning..." or "Scan the Auction House")
+	BR.scan:SetEnabled(not scanning)
+end
+
+-- From Settings or the browser: warns when the Auction House isn't open.
+function UI.StartAHScan()
+	local ok, why = ns.AHScan.Start()
+	if not ok then
+		UI.Confirm(why, nil, true)
+	end
+end
+
 function UI.OpenEditor(key, catKey, prefill)
 	if not E then
 		CreateEditor()
