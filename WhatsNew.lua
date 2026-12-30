@@ -4,6 +4,19 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.5.0",
+		items = {
+			{ "Find any consumable",
+				"|cffffd100Add item|r now opens a searchable browser of every consumable. Type a few letters (\"rage\"), filter by type or level, and click Add." },
+			{ "Cheaper versions",
+				"Items like Mighty Rage Potion have a small |cffffd100+|r: expand it to pick Great Rage Potion or Rage Potion instead, for everything or one raid." },
+			{ "What to bring",
+				"The |cffffd100i|r next to a raid's name in Readiness shows what to bring for your role, with the guides it's based on." },
+			{ "Soulbound at a glance",
+				"A small lock on an icon means you can't buy it on the Auction House. Scan the Auction House from its window to teach ConsumePrep new items." },
+		},
+	},
+	{
 		version = "0.4.2",
 		items = {
 			{ "Bigger text that fits",

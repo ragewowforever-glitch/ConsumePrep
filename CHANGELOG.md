@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Item browser**: *Add item* opens a searchable window of every consumable ConsumePrep knows,
+  with type, level and buyable filters and one-click **Add**.
+- **Own item database**: ConsumePrep ships its own Forever consumable list and learns new items
+  from your bags, bank and the Auction House. No other addon needed.
+- **Auction House scan**: a *ConsumePrep scan* button on the Auction House window, also in
+  Settings > Item database (it tells you to open the Auction House first).
+- **Weaker versions**: items like Mighty Rage Potion have a **+** to pick a cheaper version
+  (Great Rage Potion, Rage Potion), for the General list or one raid.
+- **Soulbound lock** on item icons everywhere, so you can see what the Auction House won't have.
+- **Raid guides**: an ⓘ next to each raid in Readiness shows what to bring by role, with the
+  Forever guides it's based on and an **Add** button for each item.
+
 ## v0.4.2
 
 v0.4.0, v0.4.1 and v0.4.2 came out together, so this lists everything in all three.

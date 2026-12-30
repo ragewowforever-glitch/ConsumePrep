@@ -167,7 +167,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1675,6 +1675,7 @@ do -- what's new
 	check(ns.VersionLess("0.4.2", "0.4.10") and not ns.VersionLess("0.4.2", "0.4.2") and ns.VersionLess("0.3.9", "0.4"), "version compare")
 	ns.AddonVersion = function() return "v0.4.1" end
 	ns.AddonVersion = function() return "v9.9.9" end
+	ns.db.whatsNewSeen = ns.WHATS_NEW[1].version
 	check(not ns.ShouldShowWhatsNew() and ns.db.whatsNewSeen == "9.9.9", "version without notes: silent")
 	SlashCmdList.CONSUMEPREP("news")
 	check(wn:IsShown(), "/cprep news opens it")
@@ -1822,6 +1823,30 @@ do -- item browser and AH scan
 	ns.AHScan.OnBrowseResults()
 	C_AuctionHouse, C_Item.GetItemInfoInstant = realAH, realInstant
 	check(true, "browse results handled")
+end
+
+do -- raid guides
+	for key, g in pairs(ns.RAID_GUIDES) do
+		check(ns.RaidByKey(key) ~= nil, "guide raid exists: " .. key)
+		for _, s in ipairs(g.sources) do check(ns.GUIDE_SOURCES[s], "guide source " .. s) end
+		for _, p in ipairs(g.extras or {}) do check(ns.GUIDE_SOURCES[p.src] and (ns.FindItemKey(p[1], nil) or ns.Database.Name(p[1])), "guide extra " .. p[1]) end
+	end
+	for role, picks in pairs(ns.GUIDE_ROLE_PICKS) do
+		for _, p in ipairs(picks) do
+			check(ns.GUIDE_SOURCES[p.src] and (ns.FindItemKey(p[1], nil) or ns.Database.Name(p[1])), "guide pick known: " .. role .. " " .. p[1])
+		end
+	end
+	local function has(list, id) for _, p in ipairs(list) do if p.id == id then return true end end end
+	check(has(ns.GuidePicks("BD", "TANK"), 274275) and not has(ns.GuidePicks("ONY", "TANK"), 274275), "Natural flask only for Hyjal/Barrow")
+	check(has(ns.GuidePicks("ONY", "TANK"), 13510) and not has(ns.GuidePicks("BD", "TANK"), 13510), "Titans only for Onyxia")
+	check(ns.SpecRole("WARRIOR_PROT") == "TANK", "spec role")
+	local ok, err = pcall(ns.UI.OpenRaidGuide, "BD")
+	check(ok and _G.ConsumePrepGuide:IsShown(), "guide opens: " .. tostring(err))
+	ns.db.guideRole = "CASTER"
+	ok, err = pcall(ns.UI.RefreshGuide)
+	check(ok, "guide refresh: " .. tostring(err))
+	ns.db.guideRole = nil
+	_G.ConsumePrepGuide:Hide()
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

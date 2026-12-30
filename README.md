@@ -351,10 +351,26 @@ raid only.
 
 **Ways to add an item**
 
+- **Add item** (or **+** on a category header in edit mode) opens the **item browser**: search every
+  consumable ConsumePrep knows by name, filter by type, *usable at my level* and *buyable only*,
+  and click **Add**. It picks a sensible way to count it (flasks and elixirs by duration, potions
+  per attempt). **Add manually...** opens the editor for anything that isn't there.
 - Drag an item from your bags onto the list or onto *Add item*.
-- In edit mode, click **+** on a category header to add an item straight into that category.
-- *Add item* → **Database** to choose from built-in consumables.
 - Paste a list in **Import / Export** (cogwheel, top right).
+
+**Weaker versions (alternatives).** Items with cheaper versions, like Mighty Rage Potion → Great
+Rage Potion → Rage Potion, have a small **+** to the left. Expand it and pick the version you
+want; the list, counts and Auctionator use that one. In a raid view the pick is for that raid only.
+
+**Soulbound items** have a small lock on their icon: you can't buy them on the Auction House.
+
+### The item database
+
+ConsumePrep ships its own list of Forever consumables (`ItemDB.lua`, built from the game with
+`/cprep builddb`) and learns new ones by itself: anything that passes through your bags or bank,
+and everything listed on the Auction House when you press **ConsumePrep scan** on the Auction House
+window (or *Settings → Item database → Scan the Auction House*, with the Auction House open). The
+Forever item catalog from SharedForeverUI2 is used too if you have it, but it isn't needed.
 
 ---
 
@@ -442,6 +458,10 @@ Shows **how much you need** for what you're about to do, and whether you have it
     (Barrow Deeps 2 h, Hyjal Summit 3 h, Onyxia's Lair 1 h, and 0 deaths).
   - **Send to Auctionator** for this raid. It's greyed out only when Auctionator isn't loaded or
     nothing is planned.
+- The **ⓘ** next to the raid's name opens the **raid guide**: what the raid throws at you, what to
+  bring for your role (switch roles from the menu), raid-specific items like protection potions,
+  and the Forever guides it's based on. **Add** puts an item on your list. Forever's raids are new,
+  so these are early recommendations; the sources are listed so you can check them.
 - Below the header, every planned item shows `have / need` (green = enough, yellow = some,
   red = none) and how many more you need.
 
@@ -615,6 +635,7 @@ the one you used last.
 | **Planning** | **Safety buffer** (extra % on every amount, default 0 %). **Subtract what I already own** (on), **Count my bank** (on, uses your last bank visit), **Count items on my alts** (off, needs Syndicator / Baganator). **Hide items that need a profession I don't have** (on) and **Hide items above my level** (on). **Read buff duration and charges from tooltips** (on) with **Re-read tooltips**. **Auctionator list name** (`%s` = class and spec). |
 | **Look & feel** | **Size** of the windows, 70 % to 200 %, text and layout together. **Font** and **Style** (plain, outline, thick outline), with a live **preview**. **Show buff tracker**, **Lock** it, **Reset position**, and **Show minimap button**. |
 | **Notifications** | Readiness in chat when you enter a raid; a note when you level into new consumables; *What's new* after an update; the tutorial on next open. |
+| **Item database** | How many consumables ConsumePrep knows (shipped and learned), **Open the item browser**, and **Scan the Auction House** (warns you if the Auction House isn't open). |
 | **Import / Export** | See [Import / Export](#import--export). |
 | **Help & feedback** | **Start tutorial**, **Setup...**, **What's new**, **Report a bug**, **Suggest a feature**, a link to this guide, and every chat command. |
 | **About** | Version, GitHub and CurseForge links, and which helper addons (Auctionator, Syndicator, the Forever item catalog) were found, plus your professions. |
@@ -669,6 +690,7 @@ The bottom of the page shows which optional addons were found and your professio
 | `/cprep reset` | Reset the current spec's list to defaults |
 | `/cprep debug` | Print what the buff check sees (for bug reports) |
 | `/cprep tooltip <item>` | Print an item's tooltip and the durations ConsumePrep reads from it (ID or shift-click link) |
+| `/cprep builddb` | Rebuild the item database from the game (for the addon author; `status`, `stop`, `fresh`) |
 | `/cprep help` | List the commands |
 
 ---
@@ -733,7 +755,11 @@ git clone https://github.com/<you>/ConsumePrep.git
 
 | File | Contents |
 |---|---|
-| `Data.lua` | Classes/specs, raids, categories, item database (Forever item IDs), default lists per role and spec |
+| `Data.lua` | Classes/specs, raids, categories, built-in items (Forever item IDs), default lists per role and spec |
+| `Guides.lua` | Raid guides: per-raid notes, per-role picks and their sources |
+| `ItemDB.lua` | The shipped item database (generated, don't edit by hand) |
+| `Database.lua` | Item search, learning from bags and the Auction House, alternatives |
+| `DBBuilder.lua` | `/cprep builddb`: scans the game's items into saved variables |
 | `Core.lua` | Saved data and profiles, spec detection, bag/bank/alt counts, amount calculation, buff check, Auctionator, import/export, events, slash commands |
 | `UI.lua` | Main window, tabs, item editor, send window, dialogs |
 | `Widgets.lua` | Buff tracker, quick check panel, minimap button |
@@ -766,6 +792,13 @@ One-time setup:
 2. Add `## X-Curse-Project-ID: <id>` to `ConsumePrep.toc`.
 3. Create a CurseForge API token and add it as the repository secret **`CF_API_KEY`**
    (*Settings → Secrets and variables → Actions*).
+
+**Update the item database** after a Forever patch: log in, type `/cprep builddb` and wait for
+*done* (a few minutes), then log out so the game saves it, and run
+
+```
+luajit tools/build_itemdb.lua "World of Warcraft/_forever_/WTF/Account/<ACCOUNT>/SavedVariables/ConsumePrep.lua" ItemDB.lua
+```
 
 Notes for contributors: Forever runs the retail engine. Use namespaced APIs (`C_Item`,
 `C_Container`, `C_Traits`...); classic globals like `GetItemInfo` don't exist there.

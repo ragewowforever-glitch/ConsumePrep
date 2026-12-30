@@ -13,6 +13,7 @@
 ## ExcludeLoadGameType: standard, classic
 
 Data.lua
+Guides.lua
 Recipes.lua
 ItemDB.lua
 WhatsNew.lua
