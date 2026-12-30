@@ -18,6 +18,7 @@ function strtrim(s, chars)
 	return (s:gsub("^" .. set .. "+", ""):gsub(set .. "+$", ""))
 end
 strlower = string.lower
+strupper = string.upper
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 tinsert = table.insert
 function issecretvalue() return false end
@@ -1516,6 +1517,30 @@ do -- out of the ticked item: a weaker version you carry is offered, unticked it
 	check(e and e.use and e.use.id == 7964 and e.useIsAlt and e.status == "missing", "weaker version (Solid stone) offered, not the unticked Dense stone")
 	wipe(ns.bagCounts)
 	for k, v in pairs(saved) do ns.bagCounts[k] = v end
+end
+
+do -- setup CSV keeps per-hour amounts, "Onyxia only" and your own items' definitions
+	local spec, other = "MAGE_ARCANE", "MAGE_FROST"
+	ns.ResetSpec(spec)
+	ns.SetSpecFields(spec, "17020", { on = true })
+	local ck = ns.CreateCustomItem({ name = "Homebrew Tonic", id = 88001, mode = "perHour", rate = 2 })
+	ns.AddItemToSpec(spec, ck, true)
+	local csv = ns.ExportCSV(spec)
+	check(csv:find("perHour", 1, true), "per-hour mode exported")
+	check(csv:find(",ONY", 1, true) or csv:find("ONY", 1, true), "raid limits exported")
+	ns.ImportCSV(other, csv, true)
+	local function row(sp, key)
+		for _, d in ipairs(ns.BuildPlan(sp, { hours = 2 })) do if d.key == key then return d end end
+	end
+	local ap = row(other, "17020")
+	check(ap and ap.mode == "perHour", "Arcane Powder stays per hour after import")
+	local supreme = row(other, "13512")
+	check(supreme and supreme.raids and supreme.raids.ONY and not supreme.raids.HS, "Supreme Power stays Onyxia only")
+	local found
+	for _, d in ipairs(ns.BuildPlan(other, { hours = 2 })) do if d.name == "Homebrew Tonic" or d.id == 88001 then found = d end end
+	check(found and found.mode == "perHour" and found.need == 4, "your own item keeps its amount: " .. tostring(found and found.need))
+	ns.ResetSpec(spec)
+	ns.ResetSpec(other)
 end
 
 do -- tracker: when it shows

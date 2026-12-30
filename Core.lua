@@ -3344,7 +3344,7 @@ end
 -- hold only what that one changes (empty cells = same as General).
 -------------------------------------------------------------------------------------------
 local CSV_MAGIC = "ConsumePrep setup"
-local CSV_FIELDS = { "mode", "dur", "fixed", "perBoss", "trash", "rate", "mult", "charges", "persist", "pick" }
+local CSV_FIELDS = { "mode", "dur", "fixed", "perBoss", "trash", "rate", "mult", "charges", "persist", "pick", "raids" }
 local CSV_HEADER = { "list", "category", "item_id", "item", "use" }
 for _, f in ipairs(CSV_FIELDS) do
 	CSV_HEADER[#CSV_HEADER + 1] = f
@@ -3353,6 +3353,17 @@ end
 local function csvCell(v)
 	if v == nil then
 		return ""
+	end
+	-- raids: "BD;ONY" (an empty set means every raid)
+	if type(v) == "table" then
+		local keys = {}
+		for k, on in pairs(v) do
+			if on then
+				keys[#keys + 1] = k
+			end
+		end
+		table.sort(keys)
+		return table.concat(keys, ";")
 	end
 	if type(v) == "boolean" then
 		return v and "1" or "0"
@@ -3442,8 +3453,13 @@ function ns.ExportCSV(specKey)
 	for _, key in ipairs(keys) do
 		local e = state.items[key]
 		local values = { on = e.on ~= false }
+		-- your own items carry their whole definition, so they arrive the same on another PC
+		local custom = not ns.ITEMS[key] and ns.GetDef(key)
 		for _, f in ipairs(CSV_FIELDS) do
 			values[f] = e[f]
+			if values[f] == nil and custom then
+				values[f] = custom[f]
+			end
 		end
 		row("General", key, values)
 	end
@@ -3483,7 +3499,16 @@ local function csvValue(f, v)
 		return nil
 	end
 	if f == "mode" then
-		return (v == "duration" or v == "fixed" or v == "perBoss") and v or nil
+		return (v == "duration" or v == "fixed" or v == "perBoss" or v == "perHour") and v or nil
+	elseif f == "raids" then
+		local set
+		for k in v:gmatch("[^;%s]+") do
+			if ns.RaidByKey(strupper(k)) then
+				set = set or {}
+				set[strupper(k)] = true
+			end
+		end
+		return set
 	elseif f == "persist" or f == "on" then
 		return v == "1" or strlower(v) == "true" or strlower(v) == "yes"
 	end
