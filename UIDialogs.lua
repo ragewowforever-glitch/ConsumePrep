@@ -1214,6 +1214,14 @@ local function CreateCoverageRow(parent)
 	row.result = cell(COL.result, 170)
 	row:EnableMouse(true)
 	row:SetScript("OnEnter", function(self)
+		UI.CoverageTooltip(self)
+	end)
+	row:SetScript("OnLeave", GameTooltip_Hide)
+	return row
+end
+
+function UI.CoverageTooltip(self)
+	do
 		local sl = self.slot
 		if not sl then
 			return
@@ -1247,14 +1255,99 @@ local function CreateCoverageRow(parent)
 			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
 		end
 		GameTooltip:Show()
+	end
+end
+
+local TILE_W, TILE_H = 60, 58
+local BORDER = { ok = { 0.25, 0.85, 0.3 }, group = { 0.3, 0.65, 1 }, clash = { 1, 0.35, 0.3 }, open = { 0.35, 0.35, 0.35 } }
+
+local function groupIcon(g)
+	local b = g and ns.ClassBuffs.ByKey(g.key)
+	return b and ns.ClassBuffs.Icon(b)
+end
+
+local function CreateTile(parent)
+	local t = CreateFrame("Button", nil, parent)
+	t:SetSize(TILE_W, TILE_H)
+	t.border = t:CreateTexture(nil, "BACKGROUND")
+	t.border:SetSize(40, 40)
+	t.border:SetPoint("TOP", 0, -1)
+	t.icon = t:CreateTexture(nil, "ARTWORK")
+	t.icon:SetSize(36, 36)
+	t.icon:SetPoint("CENTER", t.border, "CENTER")
+	t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	t.corner = t:CreateTexture(nil, "OVERLAY")
+	t.corner:SetSize(16, 16)
+	t.corner:SetPoint("BOTTOMRIGHT", t.border, "BOTTOMRIGHT", 3, -3)
+	t.badge = Text(t, "NumberFontNormal", "")
+	t.badge:SetPoint("TOPLEFT", t.border, "TOPLEFT", 2, -2)
+	t.label = Text(t, "GameFontHighlightSmall", "")
+	t.label:SetPoint("TOP", t.border, "BOTTOM", 0, -2)
+	t.label:SetWidth(TILE_W)
+	t.label:SetWordWrap(false)
+	local hl = t:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints(t.border)
+	hl:SetColorTexture(1, 1, 1, 0.15)
+	-- the table row's tooltip and click
+	t:SetScript("OnEnter", function(self)
+		local onEnter = CV.rowEnter
+		if onEnter then
+			onEnter(self)
+		end
 	end)
-	row:SetScript("OnLeave", GameTooltip_Hide)
-	return row
+	t:SetScript("OnLeave", GameTooltip_Hide)
+	t:SetScript("OnClick", function(self)
+		if self.slot and self.slot.state == "open" then
+			CV.fill(self.slot)
+		end
+	end)
+	return t
+end
+
+local function drawTiles(slots, general)
+	local area = CV.tileArea
+	local perRow = math.max(1, math.floor((CV:GetWidth() - 24) / TILE_W))
+	for i, sl in ipairs(slots) do
+		local t = CV.tiles[i] or CreateTile(area)
+		CV.tiles[i] = t
+		t.slot, t.general = sl, general
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", ((i - 1) % perRow) * TILE_W, -math.floor((i - 1) / perRow) * TILE_H)
+		local c = BORDER[sl.state]
+		t.border:SetColorTexture(c[1], c[2], c[3], 1)
+		local mine = sl.items[1] or sl.partial[1]
+		local g = sl.group[1]
+		local sug = sl.options[1] or sl.extra[1]
+		local icon
+		if mine then
+			icon = ns.ItemIcon(mine)
+		elseif g then
+			icon = groupIcon(g)
+		elseif sug then
+			icon = ns.ItemIcon(sug)
+		else
+			icon = "Interface\\Icons\\INV_Misc_QuestionMark"
+		end
+		t.icon:SetTexture(icon)
+		t.icon:SetDesaturated(sl.state == "open")
+		t.icon:SetAlpha(sl.state == "open" and 0.45 or 1)
+		-- a group buff on top of your own consumable (stacking), shown in the corner
+		t.corner:SetTexture(mine and g and groupIcon(g) or nil)
+		t.corner:SetShown(mine ~= nil and g ~= nil)
+		t.badge:SetText(sl.state == "clash" and ("|cffff7766x" .. #sl.items .. "|r") or "")
+		t.label:SetText((sl.state == "open" and "|cff888888" or "") .. (ns.ClassBuffs.SLOT_SHORT[sl.slot] or sl.label))
+		t:Show()
+	end
+	for i = #slots + 1, #CV.tiles do
+		CV.tiles[i]:Hide()
+	end
+	local rows = math.max(1, math.ceil(#slots / perRow))
+	area:SetHeight(rows * TILE_H)
 end
 
 local function CreateCoverage()
 	CV = Panel(UIParent, "ConsumePrepCoverage")
-	CV:SetSize(760, 580)
+	CV:SetSize(760, 700)
 	CV:SetPoint("CENTER", 0, 20)
 	CV:SetFrameStrata("DIALOG")
 	CV:EnableMouse(true)
@@ -1314,28 +1407,54 @@ local function CreateCoverage()
 		CV.checks[#CV.checks + 1] = c
 	end
 
-	-- 2. the table
-	local head2 = Text(CV, "GameFontNormal", "2. What you'll have, slot by slot")
+	-- 2. the end result: your buff bar on the pull
+	local head2 = Text(CV, "GameFontNormal", "2. Your buffs on the pull")
 	head2:SetPoint("TOPLEFT", 14, -126)
+	CV.verdict = Text(CV, "GameFontNormal", "")
+	CV.verdict:SetPoint("LEFT", head2, "RIGHT", 12, 0)
 	CV.all = Check(CV, "Show every slot", function(on)
 		ns.db.settings.coverageAll = on or nil
 		UI.RefreshCoverage()
 	end, "Also show slots your role doesn't usually use (e.g. Intellect for a warrior).")
 	CV.all:SetPoint("TOPRIGHT", -130, -122)
+	local barBg = CV:CreateTexture(nil, "ARTWORK")
+	barBg:SetColorTexture(0.15, 0.15, 0.15, 1)
+	barBg:SetPoint("TOPLEFT", 14, -146)
+	barBg:SetPoint("TOPRIGHT", -14, -146)
+	barBg:SetHeight(8)
+	CV.barW = 760 - 28
+	CV.barFill = CV:CreateTexture(nil, "OVERLAY")
+	CV.barFill:SetPoint("TOPLEFT", barBg, "TOPLEFT")
+	CV.barFill:SetHeight(8)
+	CV.barGroup = CV:CreateTexture(nil, "OVERLAY")
+	CV.barGroup:SetPoint("TOPLEFT", CV.barFill, "TOPRIGHT")
+	CV.barGroup:SetHeight(8)
+	CV.tileArea = CreateFrame("Frame", nil, CV)
+	CV.tileArea:SetPoint("TOPLEFT", 12, -160)
+	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
+	CV.tileArea:SetHeight(TILE_H)
+	CV.tiles = {}
+	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty (click to fill)   corner icon: a group buff on top")
+	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
+	CV.legend = legend
+
+	-- 3. the details
+	local head3 = Text(CV, "GameFontNormal", "3. Slot by slot")
+	head3:SetPoint("TOPLEFT", legend, "BOTTOMLEFT", 0, -8)
 	local cols = CreateFrame("Frame", nil, CV)
-	cols:SetPoint("TOPLEFT", 12, -144)
-	cols:SetPoint("TOPRIGHT", -12, -144)
+	cols:SetPoint("TOPLEFT", head3, "BOTTOMLEFT", -2, -4)
+	cols:SetPoint("RIGHT", CV, "RIGHT", -12, 0)
 	cols:SetHeight(14)
 	for key, label in pairs({ slot = "Slot", list = "From your list", group = "From your group", result = "Result" }) do
 		local fs = Text(cols, "GameFontNormalSmall", label)
 		fs:SetPoint("LEFT", COL[key], 0)
 	end
 	CV.list = CreateList(CV)
-	CV.list:SetPoint("TOPLEFT", 12, -160)
+	CV.list:SetPoint("TOPLEFT", cols, "BOTTOMLEFT", 0, -2)
 	CV.list:SetPoint("BOTTOMRIGHT", -12, 92)
 
-	-- 3. what you don't need
-	CV.skipHead = Text(CV, "GameFontNormal", "3. Not needed with these group buffs")
+	-- 4. what you don't need
+	CV.skipHead = Text(CV, "GameFontNormal", "4. Not needed with these group buffs")
 	CV.skipHead:SetPoint("BOTTOMLEFT", 14, 68)
 	CV.skipText = Text(CV, "GameFontHighlightSmall", "")
 	CV.skipText:SetPoint("BOTTOMLEFT", 14, 44)
@@ -1366,6 +1485,8 @@ local function CreateCoverage()
 	end)
 	CV.untick:SetScript("OnLeave", GameTooltip_Hide)
 
+	CV.fill = fillSlot
+	CV.rowEnter = UI.CoverageTooltip
 	CV.summary = Text(CV, "GameFontHighlightSmall", "")
 	CV.summary:SetPoint("BOTTOMLEFT", 14, 16)
 	CV.summary:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
@@ -1447,6 +1568,36 @@ function UI.RefreshCoverage()
 		row.result:SetText("")
 	end
 	list:Finish()
+	drawTiles(#slots > 0 and slots or {}, general)
+	-- the bar: your consumables, then the group's share
+	local mineN, groupN = 0, 0
+	for _, sl in ipairs(slots) do
+		if sl.state == "ok" or sl.state == "clash" then
+			mineN = mineN + 1
+		elseif sl.state == "group" then
+			groupN = groupN + 1
+		end
+	end
+	local total = math.max(1, #slots)
+	local w = CV:GetWidth() - 28
+	CV.barFill:SetColorTexture(0.25, 0.85, 0.3, 1)
+	CV.barFill:SetWidth(math.max(0.01, w * mineN / total))
+	CV.barGroup:SetColorTexture(0.3, 0.65, 1, 1)
+	CV.barGroup:SetWidth(math.max(0.01, w * groupN / total))
+	if #slots == 0 then
+		CV.verdict:SetText("")
+	elseif open == 0 and clashes == 0 then
+		CV.verdict:SetText("|cff55ff55Fully covered|r" .. (groupN > 0 and string.format(" |cff888888(%d from your group)|r", groupN) or ""))
+	else
+		local bits = {}
+		if open > 0 then
+			bits[#bits + 1] = string.format("|cffffcc44%d empty|r", open)
+		end
+		if clashes > 0 then
+			bits[#bits + 1] = string.format("|cffff7766%d wasted|r", clashes)
+		end
+		CV.verdict:SetText(string.format("|cffffffff%d / %d|r covered  ", filled, #slots) .. table.concat(bits, ", "))
+	end
 	local skip = ns.ClassBuffs.Skippable(spec, raid)
 	CV.skipText:SetText(#skip > 0 and ("|cff55ff55" .. itemList(skip, general) .. "|r  |cff888888- these aren't bought now.|r")
 		or "|cff888888Nothing: tick a group buff above (Arcane Intellect, Divine Spirit, Fortitude replace consumables).|r")

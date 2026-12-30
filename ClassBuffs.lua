@@ -324,6 +324,15 @@ CB.GIVES = {
 	WISDOM = { slot = "mageblood" },
 }
 CB.SLOT_LABELS.allstats = "All stats"
+-- short names for the Coverage tiles
+CB.SLOT_SHORT = {
+	flask = "Flask", food = "Food", agi = "Agility", str = "Strength", int = "Intellect", spirit = "Spirit",
+	stam = "Stamina", crit = "Crit", armor = "Armor", hp = "Health", regen = "Regen", sp = "Spell dmg",
+	ap = "Attack pwr", weapon = "Weapon", poison = "Poison", mageblood = "Mana regen", alcohol = "Alcohol",
+	physdmg = "+1 dmg", imbue = "Imbue", heal = "Healing", juju_res = "Resist", blasted = "Blasted L.",
+	shadow = "Shadow", fire = "Fire", frost = "Frost", nature = "Nature", holy = "Holy", chili = "Chili",
+	arthas = "Arthas", brute = "Brute F.", allstats = "All stats",
+}
 table.insert(SLOT_ORDER, 3, "allstats")
 
 local function buffName(key)

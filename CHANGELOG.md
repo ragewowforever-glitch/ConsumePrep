@@ -7,7 +7,10 @@
   the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
   and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
   those who use them.
-- **Coverage** (icon next to the bug icon, on every tab): every buff slot your role can fill
+- **Coverage** (icon next to the bug icon, on every tab): *Your buffs on the pull* shows the end
+  result as a buff bar (one icon per slot: green your consumable, blue your group, red two that
+  don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
+  every buff slot your role can fill
   (flask, food, each stat, crit elixir, weapon buffs...), with what your list gives, what your
   group gives and the result. Empty slots suggest an item (click to tick it), flasks show their
   raid, and two items that don't stack are flagged. Tick the group buffs you'll have, *Copy my
