@@ -1347,6 +1347,7 @@ function ns.LearnFromTooltip(id)
 	local prof, rank = ns.ParseProfessionRequirement(lines)
 	ns.db.learned.prof[id] = prof and { prof, rank } or nil
 	ns.db.learned.bop[id] = ns.ParseSoulbound(lines) or nil
+	return true
 end
 
 -------------------------------------------------------------------------------------------
@@ -1951,8 +1952,8 @@ function ns.BuildPlan(specKey, opts)
 	end
 	for key in pairs(keys) do
 		local def = ns.GetEffective(specKey, key, raid)
-		if def and def.id then
-			ns.LearnFromTooltip(def.id)
+		-- the tooltip is read once per session; only then does the item need building again
+		if def and def.id and ns.LearnFromTooltip(def.id) then
 			def = ns.GetEffective(specKey, key, raid)
 		end
 		if def and not state.items[key] then
@@ -1970,7 +1971,12 @@ function ns.BuildPlan(specKey, opts)
 			def.needProf, def.needProfRank = ns.ItemProfession(def)
 			def.applies = raid and true or ns.AppliesToRaids(def, raidSet)
 			def.need = (def.on and def.applies) and ns.ComputeNeed(def, hours, wipes, s.buffer, bosses) or 0
-			def.have, def.haveDetail = ns.GetHave(def)
+			-- the buff check (tracker) doesn't need owned counts across bank and alts
+			if opts and opts.light then
+				def.have = ns.bagCounts[def.id or 0] or 0
+			else
+				def.have, def.haveDetail = ns.GetHave(def)
+			end
 			def.buy = s.subtractOwned and math.max(0, def.need - def.have) or def.need
 			def.displayName = ns.ItemName(def)
 			rows[#rows + 1] = def
@@ -2566,7 +2572,7 @@ local EXPIRING = 5 * 60
 -- One row per buff "slot" for the player. Items on the list that share a stack group are
 -- alternatives for the same slot. status: "active" | "expiring" | "missing" | "none"
 function ns.BuildSelfCheck(specKey, raidKey)
-	local rows = raidKey and ns.BuildPlan(specKey, { hours = 1, raid = raidKey }) or ns.BuildPlan(specKey, { hours = 1 })
+	local rows = ns.BuildPlan(specKey, { hours = 1, raid = raidKey, light = true })
 	local auras = ns.ReadAuras("player")
 	local weapons = ns.ReadWeaponEnchants()
 	local groups, order = {}, {}
@@ -3697,11 +3703,11 @@ function ns.RequestRefresh()
 	refreshPending = true
 	C_Timer.After(0.3, function()
 		refreshPending = false
+		-- UI.Refresh asks the tracker to update too (once, throttled)
 		if ns.UI and ns.UI.Refresh then
 			ns.UI.Refresh()
-		end
-		if ns.Tracker then
-			ns.Tracker.Update()
+		elseif ns.Tracker then
+			ns.Tracker.Request()
 		end
 	end)
 end
@@ -3787,9 +3793,12 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 		if ns.UI.OnBuffsChanged then
 			ns.UI.OnBuffsChanged(arg1)
 		end
-		if ns.Tracker and (arg1 == "player" or event == "GROUP_ROSTER_UPDATE") then
+		-- the tracker checks only you: roster changes matter only when you join or leave a group
+		local grouped = IsInGroup and IsInGroup() or false
+		if ns.Tracker and (arg1 == "player" or (event == "GROUP_ROSTER_UPDATE" and grouped ~= ns.wasGrouped)) then
 			ns.Tracker.Request()
 		end
+		ns.wasGrouped = grouped
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		if arg1 == "player" then
 			ns.OnPlayerSpellcast(select(2, ...))
