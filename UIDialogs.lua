@@ -1632,7 +1632,10 @@ function UI.RefreshCoverageStats(spec, raid)
 		or (cmp.readable and "|cff888888without buffs  ->  with your plan (hover for details)|r"
 			or "|cff888888In combat: buffs can't be read, so 'without buffs' may include some.|r"))
 	local area = CV.statArea
-	local perRow = math.max(1, math.floor((CV:GetWidth() - 28) / 184))
+	-- cells as wide as fits: label, then "1,200 -> 1,773 +573" without running into the next
+	local avail = CV:GetWidth() - 28
+	local perRow = math.max(1, math.floor(avail / 250))
+	local cellW = math.floor(avail / perRow)
 	for i, c in ipairs(CV.statCells) do
 		local stat = list[i]
 		if stat then
@@ -1647,7 +1650,12 @@ function UI.RefreshCoverageStats(spec, raid)
 			end
 			c.value:SetText("|cffaaaaaa" .. fmt(c.unbuffed) .. "|r -> |cffffffff" .. fmt(c.planned) .. "|r" .. diffText)
 			c:ClearAllPoints()
-			c:SetPoint("TOPLEFT", ((i - 1) % perRow) * 184, -math.floor((i - 1) / perRow) * 18)
+			c:SetSize(cellW, 18)
+			c.label:SetWidth(92)
+			c.value:ClearAllPoints()
+			c.value:SetPoint("LEFT", c.label, "RIGHT", 4, 0)
+			c.value:SetWidth(cellW - 92 - 12)
+			c:SetPoint("TOPLEFT", ((i - 1) % perRow) * cellW, -math.floor((i - 1) / perRow) * 18)
 			c:Show()
 		else
 			c:Hide()
