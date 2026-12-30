@@ -1423,6 +1423,22 @@ do -- weapon enchants: the right stone, per hand
 	GetWeaponEnchantInfo = nil
 end
 
+do -- learning an item's buff ignores other players' buffs landing at the same time
+	local t = GetTime()
+	wipe(playerAuras)
+	ns.SnapshotPlayerAuras()
+	ns.ResetConsumableIndex()
+	playerAuras[1] = { spellId = 21564, name = "Prayer of Fortitude", sourceUnit = "raid3", duration = 3600, expirationTime = t + 3600 }
+	playerAuras[2] = { spellId = 99555, name = "Old Buff", sourceUnit = "player", duration = 3600, expirationTime = t + 1800 }
+	playerAuras[3] = { spellId = 99556, name = "Mongoose", sourceUnit = "player", duration = 1800, expirationTime = t + 1800 }
+	ns.db.learned.aura = {}
+	ns.OnPlayerSpellcast(17538)
+	check(ns.db.learned.aura[13452] == 99556, "learns the fresh self-cast buff, got " .. tostring(ns.db.learned.aura[13452]))
+	wipe(playerAuras)
+	ns.db.learned.aura = {}
+	ns.SnapshotPlayerAuras()
+end
+
 do -- raids by instance ID, any language
 	local real = GetInstanceInfo
 	GetInstanceInfo = function() return "Hort von Onyxia", "raid", 9, "", 40, 0, false, 249 end

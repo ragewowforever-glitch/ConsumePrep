@@ -2953,6 +2953,26 @@ function ns.SnapshotPlayerAuras()
 	end
 end
 
+-- A buff you just gave yourself: cast by you (not a priest's Fortitude landing at the same time)
+-- and started in the last few seconds.
+local function freshOwnAura(aura)
+	if not aura then
+		return false
+	end
+	local src = aura.sourceUnit
+	if src ~= nil and not issecretvalue(src) and src ~= "player" then
+		return false
+	end
+	local d, exp = aura.duration, aura.expirationTime
+	if type(d) == "number" and type(exp) == "number" and not issecretvalue(d) and not issecretvalue(exp) and d > 0 and exp > 0 then
+		local elapsed = d - (exp - GetTime())
+		if elapsed > 5 then
+			return false
+		end
+	end
+	return true
+end
+
 function ns.OnPlayerSpellcast(spellID)
 	if not spellID or issecretvalue(spellID) then
 		return
@@ -2984,7 +3004,7 @@ function ns.OnPlayerSpellcast(spellID)
 		local auras = ns.ReadAuras("player")
 		local newest, best
 		for _, id in ipairs(auras.ids) do
-			if not before[id] and not ns.NON_ITEM_AURAS[id] then
+			if not before[id] and not ns.NON_ITEM_AURAS[id] and freshOwnAura(auras.bySpell[id]) then
 				local rem = ns.AuraRemaining(auras.bySpell[id]) or 0
 				if not best or rem > best then
 					newest, best = id, rem
