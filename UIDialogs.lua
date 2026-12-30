@@ -349,6 +349,11 @@ function UI.RefreshSendDialog(keepRows)
 				unpriced > 0 and string.format(" |cff888888(%d not priced)|r", unpriced) or "")
 		end
 	end
+	local need, free = ns.BagSpace(entries)
+	if need > 0 then
+		text = text .. (need > free and string.format("\n|cffff6655Needs about %d bag slots, you have %d free|r", need, free)
+			or string.format("\n|cff888888About %d bag slots (%d free)|r", need, free))
+	end
 	SD.total:SetText(text)
 	SD.send:SetEnabled(count > 0)
 	local swaps = 0

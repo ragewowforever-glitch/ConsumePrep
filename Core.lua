@@ -1839,7 +1839,118 @@ local function charRecord()
 	end
 	local _, classFile = UnitClass("player")
 	rec.class = classFile
+	if GetRealmName then
+		rec.realm = GetRealmName()
+	end
+	if UnitFactionGroup then
+		rec.faction = UnitFactionGroup("player")
+	end
 	return rec
+end
+ns.CharRecord = charRecord
+
+-- The mailbox: what's attached to the mail waiting for you (read when the mailbox is open).
+local ATTACH_MAX = 12
+function ns.ScanMail()
+	if not (GetInboxNumItems and GetInboxItem) then
+		return
+	end
+	local counts = {}
+	local n = GetInboxNumItems() or 0
+	for i = 1, n do
+		for j = 1, (ATTACHMENTS_MAX_RECEIVE or ATTACH_MAX) do
+			local ok, _, itemID, _, count = pcall(GetInboxItem, i, j)
+			if ok and itemID then
+				counts[itemID] = (counts[itemID] or 0) + (count or 1)
+			end
+		end
+	end
+	local rec = charRecord()
+	if rec then
+		rec.mail, rec.mailTime = counts, time()
+	end
+end
+
+-- Mail you send to one of your own characters counts in its mailbox until it opens it.
+local pendingMail
+function ns.OnSendMail(recipient)
+	pendingMail = nil
+	if type(recipient) ~= "string" or recipient == "" or not GetSendMailItem then
+		return
+	end
+	local items = {}
+	for i = 1, (ATTACHMENTS_MAX_SEND or ATTACH_MAX) do
+		local ok, _, itemID, _, count = pcall(GetSendMailItem, i)
+		if ok and itemID then
+			items[itemID] = (items[itemID] or 0) + (count or 1)
+		end
+	end
+	if next(items) then
+		pendingMail = { to = strlower((recipient:gsub("%-.*$", ""))), items = items }
+	end
+end
+
+function ns.OnMailSent()
+	local p = pendingMail
+	pendingMail = nil
+	if not p then
+		return
+	end
+	local me = charRecord()
+	for _, rec in pairs(ns.db.chars) do
+		if rec ~= me and rec.name and strlower(rec.name) == p.to and (not me or not rec.realm or rec.realm == me.realm) then
+			rec.mail = rec.mail or {}
+			for id, n in pairs(p.items) do
+				rec.mail[id] = (rec.mail[id] or 0) + n
+			end
+			return
+		end
+	end
+end
+
+-- Your other characters, from what ConsumePrep saw when you played them (bags, bank, mail).
+local function ownAlts(id)
+	local me = charRecord()
+	local total, who = 0, {}
+	for _, rec in pairs(ns.db.chars) do
+		if rec ~= me then
+			local n = (rec.bags and rec.bags[id] or 0) + (rec.bank and rec.bank[id] or 0) + (rec.mail and rec.mail[id] or 0)
+			if n > 0 then
+				total = total + n
+				who[#who + 1] = { name = rec.name or "?", count = n }
+			end
+		end
+	end
+	table.sort(who, function(a, b) return a.count > b.count end)
+	return total, who
+end
+ns.OwnAlts = ownAlts
+
+-- Bag space a purchase needs: entries { id=, qty= }. Returns slots needed, free slots in your
+-- ordinary bags (not herb, soul or ammo bags).
+function ns.BagSpace(entries)
+	local need = 0
+	for _, e in ipairs(entries or {}) do
+		if e.id and (e.qty or 0) > 0 then
+			local r = ns.Database and ns.Database.Record(e.id)
+			local stack = r and tonumber(r[10]) or nil
+			if not stack or stack < 1 then
+				local ok, _, _, _, _, _, _, _, maxStack = pcall(C_Item.GetItemInfo, e.id)
+				stack = ok and tonumber(maxStack) or 20
+			end
+			stack = math.max(1, stack)
+			local now = ns.bagCounts[e.id] or 0
+			need = need + math.ceil((now + e.qty) / stack) - math.ceil(now / stack)
+		end
+	end
+	local free = 0
+	for _, bag in ipairs(CARRIED) do
+		local ok, n, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+		if ok and n and (family == nil or family == 0) then
+			free = free + n
+		end
+	end
+	return need, free
 end
 
 function ns.ScanBags()
@@ -1904,7 +2015,7 @@ end
 -- Returns total, {bags=, bank=, alts=, altList=}
 function ns.GetHave(def)
 	local s = ns.db.settings
-	local detail = { bags = 0, bank = 0, alts = 0 }
+	local detail = { bags = 0, bank = 0, mail = 0, alts = 0 }
 	local rec = charRecord()
 	if def.id then
 		detail.bags = ns.bagCounts[def.id] or 0
@@ -1919,8 +2030,15 @@ function ns.GetHave(def)
 			end
 			detail.bank = math.max(cached, live)
 		end
-		if s.countAlts and syndicatorReady() then
-			detail.alts, detail.altList = syndicatorAlts(def.id)
+		if s.countBank and rec and rec.mail then
+			detail.mail = rec.mail[def.id] or 0
+		end
+		if s.countAlts then
+			if syndicatorReady() then
+				detail.alts, detail.altList = syndicatorAlts(def.id)
+			else
+				detail.alts, detail.altList = ownAlts(def.id)
+			end
 		end
 	else
 		local lname = strlower(def.name or "")
@@ -1929,7 +2047,7 @@ function ns.GetHave(def)
 			detail.bank = rec.bankNames[lname] or 0
 		end
 	end
-	return detail.bags + detail.bank + detail.alts, detail
+	return detail.bags + detail.bank + detail.mail + detail.alts, detail
 end
 
 -------------------------------------------------------------------------------------------
@@ -4032,6 +4150,11 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 		end)
 	elseif event == "BANKFRAME_CLOSED" then
 		bankOpen = false
+	elseif event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
+		ns.ScanMail()
+		ns.RequestRefresh()
+	elseif event == "MAIL_SEND_SUCCESS" then
+		ns.OnMailSent()
 	elseif event == "ITEM_DATA_LOAD_RESULT" or event == "GET_ITEM_INFO_RECEIVED" then
 		ns.RequestRefresh()
 	elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" or event == "GROUP_ROSTER_UPDATE" then
@@ -4084,9 +4207,15 @@ frame:SetScript("OnEvent", function(_, event, arg1, ...)
 end)
 
 frame:RegisterEvent("ADDON_LOADED")
+if hooksecurefunc and _G.SendMail then
+	hooksecurefunc("SendMail", function(recipient)
+		ns.OnSendMail(recipient)
+	end)
+end
 for _, e in ipairs({
 	"PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
 	"PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+	"MAIL_SHOW", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS",
 	"ITEM_DATA_LOAD_RESULT", "GET_ITEM_INFO_RECEIVED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED",
 	"ACTIVE_PLAYER_SPECIALIZATION_CHANGED", "CHARACTER_POINTS_CHANGED",
 	"UNIT_AURA", "UNIT_INVENTORY_CHANGED", "GROUP_ROSTER_UPDATE", "UNIT_SPELLCAST_SUCCEEDED",

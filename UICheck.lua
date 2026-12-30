@@ -394,6 +394,34 @@ function UI.RefreshCheck()
 				row.state:SetText("|cffff5555Missing - none in your bags|r")
 			end
 		end
+		-- class buffs your group can give you
+		local cbs = ns.ClassBuffs.Expected(specKey)
+		if #cbs > 0 then
+			local head = list:Acquire("cbhead", function(parent)
+				local r = CreateFrame("Frame", nil, parent)
+				r.text = Text(r, "GameFontNormal", "")
+				r.text:SetPoint("BOTTOMLEFT", 8, 3)
+				return r
+			end, 26)
+			head.text:SetText("Class buffs from your group")
+			for _, cb in ipairs(cbs) do
+				local row = list:Acquire("me", CreateMeRow, 26)
+				row.entry = nil
+				row.status:SetTexture(cb.status == "active" and STATUS_TEX.active or cb.status == "missing" and STATUS_TEX.none or STATUS_TEX.expiring)
+				row.icon:SetTexture(cb.healthstone and 135230 or ns.ClassBuffs.Icon(cb.buff))
+				row.name:SetText(ns.ClassBuffs.Label(cb))
+				FitItemHover(row)
+				local who = table.concat(cb.from, ", ")
+				if cb.status == "active" then
+					row.state:SetText("|cff55ff55Active|r" .. (cb.remaining and ("  |cffaaaaaa" .. fmtTime(cb.remaining) .. "|r") or "")
+						.. (cb.count and string.format("  |cffaaaaaa(%d in bags)|r", cb.count) or ""))
+				elseif cb.status == "missing" then
+					row.state:SetText("|cffffcc44Missing|r - ask |cffffffff" .. who .. "|r" .. (cb.buff and cb.buff.talent and " |cff888888(if talented)|r" or ""))
+				else
+					row.state:SetText("|cff888888Can't be read in combat|r")
+				end
+			end
+		end
 		if #entries == 0 then
 			local row = list:Acquire("empty", function(parent)
 				local r = CreateFrame("Frame", nil, parent)

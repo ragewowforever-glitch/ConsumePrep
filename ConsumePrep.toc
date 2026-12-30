@@ -20,6 +20,7 @@ WhatsNew.lua
 Junk.lua
 Core.lua
 Database.lua
+ClassBuffs.lua
 UI.lua
 UIPrepare.lua
 UIReadiness.lua

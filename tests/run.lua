@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "ClassBuffs.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1986,6 +1986,78 @@ do -- setup CSV export / import round trip
 	check(s3.added == 1 and s3.unresolved == 1 and s3.categories == 1 and s3.skipped == 1, "custom rows, new category, unknown list skipped")
 	ns.ResetSpec(other)
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
+end
+
+do -- class buffs from the group
+	local rC, rN, rG, rR, rP, rRoster = UnitClass, UnitName, IsInGroup, IsInRaid, UnitPowerType, GetRaidRosterInfo
+	local saved = playerAuras
+	local party = { player = { "Tester", "WARRIOR" }, party1 = { "Jaina", "MAGE" }, party2 = { "Uther", "PALADIN" }, party3 = { "Anduin", "PRIEST" }, party4 = { "Gul", "WARLOCK" } }
+	UnitClass = function(u) local p = party[u or "player"]; return p and p[2], p and p[2], 1 end
+	UnitName = function(u) local p = party[u or "player"]; return p and p[1] end
+	IsInGroup, IsInRaid = function() return true end, function() return false end
+	UnitPowerType = function() return 1 end -- rage
+	playerAuras = { { spellId = 10938, name = "Power Word: Fortitude", expirationTime = 1000 + 1800 } }
+	local got = {}
+	for _, e in ipairs(ns.ClassBuffs.Expected("WARRIOR_FURY")) do got[e.healthstone and "HS" or e.buff.key] = e end
+	check(got.FORT and got.FORT.status == "active" and got.FORT.from[1] == "Anduin", "Fortitude from the priest, active")
+	check(not got.AI and not got.WISDOM and not got.SPIRIT, "a warrior isn't told about mana buffs")
+	check(got.KINGS and got.KINGS.status == "missing" and not got.MIGHT, "one paladin: Kings expected first")
+	check(not got.MOTW and not got.SHOUT, "no druid, and you're the only warrior")
+	check(got.HS and got.HS.status == "missing" and got.HS.from[1] == "Gul", "warlock in the group: healthstone expected")
+	check(ns.ClassBuffs.MissingText("WARRIOR_FURY"):find("Blessing of Kings %(ask Uther%)"), "missing text names who to ask")
+	UnitPowerType = function() return 0 end
+	party.player = { "Tester", "MAGE" }
+	got = {}
+	for _, e in ipairs(ns.ClassBuffs.Expected("MAGE_FIRE")) do got[e.healthstone and "HS" or e.buff.key] = e end
+	check(got.AI and got.AI.from[1] == "Jaina" and got.SPIRIT, "mana users: Arcane Intellect and Divine Spirit")
+	-- by name when the rank's ID isn't known
+	playerAuras = { { spellId = 999999, name = "Arcane Intellect", expirationTime = 1000 + 600 } }
+	got = {}
+	for _, e in ipairs(ns.ClassBuffs.Expected("MAGE_FIRE")) do got[e.healthstone and "HS" or e.buff.key] = e end
+	check(got.AI.status == "active", "found by name when the ID differs")
+	ns.UI.SelectTab(3)
+	check(pcall(ns.UI.RefreshCheck), "check tab draws the class buffs")
+	UnitClass, UnitName, IsInGroup, IsInRaid, UnitPowerType, GetRaidRosterInfo = rC, rN, rG, rR, rP, rRoster
+	playerAuras = saved
+end
+
+do -- other characters, mailbox, bag space
+	local s = ns.db.settings
+	local me = ns.CharRecord()
+	ns.db.chars["Player-alt-1"] = { name = "Altbank", realm = me.realm, bags = { [13452] = 3 }, bank = { [13452] = 10 } }
+	local realInbox, realItem = GetInboxNumItems, GetInboxItem
+	GetInboxNumItems = function() return 1 end
+	GetInboxItem = function(i, j) if j == 1 then return "Elixir of the Mongoose", 13452, 134400, 2 end end
+	ns.ScanMail()
+	check(me.mail and me.mail[13452] == 2, "mailbox counted")
+	local saveAlts, saveBank = s.countAlts, s.countBank
+	s.countAlts, s.countBank = true, true
+	local before = ns.bagCounts[13452]
+	ns.bagCounts[13452] = 1
+	local total, d = ns.GetHave({ id = 13452 })
+	check(d.mail == 2 and d.alts == 13 and d.altList[1].name == "Altbank", "other characters counted without Syndicator")
+	check(total >= 1 + 2 + 13, "have adds bags, mail and other characters")
+	-- mail to your own character counts in its mailbox
+	local realSendItem = GetSendMailItem
+	GetSendMailItem = function(i) if i == 1 then return "Elixir of the Mongoose", 13452, 134400, 5 end end
+	ns.OnSendMail("Altbank")
+	ns.OnMailSent()
+	check(ns.db.chars["Player-alt-1"].mail[13452] == 5, "mail sent to your own character counted there")
+	ns.OnSendMail("Stranger")
+	ns.OnMailSent()
+	check(ns.db.chars["Player-alt-1"].mail[13452] == 5, "mail to someone else isn't counted")
+	-- bag space
+	local realFree = C_Container.GetContainerNumFreeSlots
+	C_Container.GetContainerNumFreeSlots = function(bag) return bag == 0 and 3 or 0, 0 end
+	ns.bagCounts[13452] = 19
+	local need, free = ns.BagSpace({ { id = 13452, qty = 21 } })
+	check(free == 3 and need == 1, "bag space: 19 + 21 in stacks of 20 takes 1 more slot, got " .. tostring(need))
+	C_Container.GetContainerNumFreeSlots = realFree
+	ns.bagCounts[13452] = before
+	s.countAlts, s.countBank = saveAlts, saveBank
+	me.mail = nil
+	ns.db.chars["Player-alt-1"] = nil
+	GetInboxNumItems, GetInboxItem, GetSendMailItem = realInbox, realItem, realSendItem
 end
 
 do -- WoWSims presets

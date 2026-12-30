@@ -544,7 +544,8 @@ local function ShowItemTooltip(owner, def, rows)
 	end
 	if def.haveDetail then
 		local d = def.haveDetail
-		GameTooltip:AddDoubleLine("Have", string.format("%d  (bags %d, bank %d%s)", def.have, d.bags, d.bank, d.alts > 0 and (", alts " .. d.alts) or ""), 0.8, 0.8, 0.8, 1, 1, 1)
+		GameTooltip:AddDoubleLine("Have", string.format("%d  (bags %d, bank %d%s%s)", def.have, d.bags, d.bank,
+			(d.mail or 0) > 0 and (", mail " .. d.mail) or "", d.alts > 0 and (", other characters " .. d.alts) or ""), 0.8, 0.8, 0.8, 1, 1, 1)
 		if d.altList then
 			for _, a in ipairs(d.altList) do
 				GameTooltip:AddDoubleLine("   " .. a.name, a.count, 0.6, 0.6, 0.6, 0.8, 0.8, 0.8)

@@ -67,6 +67,10 @@ function Raid.OnReadyCheck(initiator)
 			end
 			ns.Print("Ready check: %s. Click the tracker to use them.", table.concat(parts, "; "))
 		end
+		local classMissing = ns.ClassBuffs and ns.ClassBuffs.MissingText()
+		if classMissing and classMissing ~= "" then
+			ns.Print("Class buffs missing: |cffffcc44%s|r.", classMissing)
+		end
 	end
 	-- you started it: who in the group has no flask, elixir or food
 	local mode = st().readyCheckReport or "group"
