@@ -2,13 +2,15 @@
 
 # ConsumePrep
 
-**Raid consumable planner for World of Warcraft: Forever.**
-Pick your spec and raid, and ConsumePrep works out how many flasks, elixirs, potions and food you
-need. It counts what you already own, sends the rest to Auctionator as a shopping list, and checks
+**Consumable planner for World of Warcraft: Forever**: raids first, plus dungeons, PvP, the
+open world and leveling.
+Pick your spec and what you're doing, and ConsumePrep works out how many flasks, elixirs, potions
+and food you need. It counts what you already own, sends the rest to Auctionator as a shopping list, and checks
 your buffs before the pull.
 
 - Ready-made lists for every class and spec, detected from your talents
 - A General list plus changes per raid: **Barrow Deeps**, **Hyjal Summit**, **Onyxia's Lair**
+- Lists for dungeons, open world and PvP too, and leveling rows with the best item for your level
 - Amounts from raid length and expected deaths, using the game's real buff durations
 - Bag, bank and alt counts (alts through Syndicator / Baganator)
 - One-click Auctionator shopping list, and a ConsumePrep tab at the Auction House

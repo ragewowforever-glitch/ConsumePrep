@@ -24,7 +24,7 @@ ns.WHATS_NEW = {
 			{ "Cheapest version",
 				"Send to Auctionator can buy whichever version is cheapest right now, e.g. Great instead of Mighty Rage Potion." },
 			{ "Every consumable built in",
-				"|cffffd100Add item|r knows 781 WoW Forever consumables straight away. Plain food, enchants, writs, fishing gear, toys and other things that aren't raid consumables are gone." },
+				"|cffffd100Add item|r knows 781 WoW Forever consumables straight away. Plain food, enchants, writs, fishing gear, toys and other things that aren't consumables are gone." },
 			{ "Stacking done right",
 				"Warnings follow WoW Forever's rules: one crit elixir, one per stat, one Blasted Lands buff. Poisons stack with stones, oils go on the main hand only, and Feral and Enhancement get their stones back." },
 			{ "Never miss an update",

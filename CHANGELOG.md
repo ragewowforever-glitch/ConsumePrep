@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Described as a **consumable planner** (raids first, plus dungeons, PvP, the open world and
+  leveling) in the window title, addon list and docs.
+
 ## v0.7.0
 
 ### New

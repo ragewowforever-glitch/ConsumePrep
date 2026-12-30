@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: ConsumePrep
-## Notes: Plan raid consumables per class/spec, check raid readiness and send a shopping list with quantities to Auctionator.
+## Notes: Consumable planner for raids, dungeons, PvP and leveling: amounts per class/spec, readiness and buff checks, and a shopping list for Auctionator.
 ## Author: ragewowforever-glitch
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1896425

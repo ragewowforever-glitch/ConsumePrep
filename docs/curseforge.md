@@ -1,6 +1,7 @@
-# ConsumePrep: Raid Consumable Planner for WoW Forever
+# ConsumePrep: Consumable Planner for WoW Forever
 
-**Show up to raid with every flask, elixir and potion you need, without the spreadsheet.**
+**Show up with every flask, elixir, potion and food you need, for raids, dungeons, PvP, the
+open world or leveling, without the spreadsheet.**
 
 It's raid night in 40 minutes. How many Mongoose do you need for a 3-hour Hyjal? Is that Juju
 going to stack with your Firewater? Did you leave the stones on your alt? **ConsumePrep answers
@@ -8,13 +9,15 @@ all of that in one window**, then puts the missing items straight into an **Auct
 list**, with quantities, ready to buy.
 
 Built for **WoW Forever**: Forever item IDs and stacking rules, and the raids **Barrow Deeps**,
-**Hyjal Summit** and **Onyxia's Lair**.
+**Hyjal Summit** and **Onyxia's Lair**. Raids are where it shines, but the same lists, amounts
+and checks work for dungeons, PvP, the open world and leveling (it shows the best potion, elixir
+and stone for your level).
 
 ![The Prepare tab](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/prepare.png)
 
 ---
 
-## Why raiders use it
+## Why players use it
 
 **1. A list made for your spec.** Open it and your class and spec are already detected, with the
 consumables that spec uses. Natural flasks are only counted for Hyjal and Barrow Deeps, fire
@@ -66,7 +69,7 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 
 ---
 
-## Not just raids
+## Not just raids: dungeons, PvP, open world, leveling
 
 - **Leveling**: items above your level are hidden, and leveling rows always show the best
   healing potion, mana potion, elixir and stone for your level. Level up, and a note tells you

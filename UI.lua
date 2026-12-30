@@ -914,7 +914,7 @@ local function CreateMainFrame()
 
 	local title = Text(U.F, "GameFontNormalLarge", "ConsumePrep")
 	title:SetPoint("TOPLEFT", 14, -12)
-	local sub = Text(U.F, "GameFontDisableSmall", "raid consumable planner")
+	local sub = Text(U.F, "GameFontDisableSmall", "consumable planner")
 	sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
 	-- unread release notes: a small icon after the subtitle, until you've read them
 	local news = IconButton(U.F, "Interface\\GossipFrame\\AvailableQuestIcon", 16)
