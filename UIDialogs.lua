@@ -1133,6 +1133,7 @@ U.onList = onList
 -- Coverage: one row per buff slot. What your list gives, what your group gives, the result.
 -------------------------------------------------------------------------------------------
 local CV
+local SP -- the stats side panel
 local CV_TEX = { ok = U.TEX.ready, group = U.TEX.ready, clash = U.TEX.notReady, open = U.TEX.waiting }
 local COL = { slot = 26, list = 170, group = 420, result = 570 }
 
@@ -1434,10 +1435,24 @@ local function CreateCoverage(page)
 	CV:SetScript("OnSizeChanged", function()
 		UI.RefreshCoverage()
 	end)
+	CV:SetScript("OnHide", function()
+		if SP then
+			SP:Hide()
+		end
+	end)
+	CV:SetScript("OnShow", function()
+		UI.RefreshCoverage()
+	end)
 	CV.sub = Text(CV, "GameFontHighlightSmall", "")
 	CV.sub:SetPoint("TOPLEFT", 14, -34)
 	CV.sub:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
 	CV.sub:SetJustifyH("LEFT")
+
+	CV.statsCheck = Check(CV, "Show stats", function(on)
+		ns.db.settings.coverageStats = on and true or false
+		UI.RefreshCoverage()
+	end, "Your stats without buffs and with your plan, in a panel next to the window.")
+	CV.statsCheck:SetPoint("TOPRIGHT", -100, -30)
 
 	-- 1. the group buffs to simulate
 	local head = Text(CV, "GameFontNormal", "1. Group buffs you'll have")
@@ -1511,51 +1526,9 @@ local function CreateCoverage(page)
 	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
 	CV.legend = legend
 
-	-- 3. your stats: unbuffed, and with the plan
-	local headS = Text(CV, "GameFontNormal", "3. Your stats")
-	headS:SetPoint("TOPLEFT", legend, "BOTTOMLEFT", 0, -8)
-	CV.statsNote = Text(CV, "GameFontDisableSmall", "")
-	CV.statsNote:SetPoint("LEFT", headS, "RIGHT", 10, 0)
-	CV.statsNote:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
-	CV.statsNote:SetJustifyH("LEFT")
-	CV.statsNote:SetWordWrap(false)
-	CV.statArea = CreateFrame("Frame", nil, CV)
-	CV.statArea:SetPoint("TOPLEFT", headS, "BOTTOMLEFT", 0, -4)
-	CV.statArea:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
-	CV.statArea:SetHeight(36)
-	CV.statCells = {}
-	for i = 1, 8 do
-		local cell = CreateFrame("Frame", nil, CV.statArea)
-		cell:SetSize(180, 18)
-		cell.label = Text(cell, "GameFontNormalSmall", "")
-		cell.label:SetPoint("LEFT", 0, 0)
-		cell.label:SetWidth(82)
-		cell.label:SetJustifyH("LEFT")
-		cell.value = Text(cell, "GameFontHighlightSmall", "")
-		cell.value:SetPoint("LEFT", 84, 0)
-		cell.value:SetWidth(110)
-		cell.value:SetJustifyH("LEFT")
-		cell.value:SetWordWrap(false)
-		cell:EnableMouse(true)
-		cell:SetScript("OnEnter", function(self)
-			if not self.stat then
-				return
-			end
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(ns.Stats.LABELS[self.stat], 1, 1, 1)
-			GameTooltip:AddDoubleLine("Without buffs", self.fmt(self.unbuffed), 0.8, 0.8, 0.8, 1, 1, 1)
-			GameTooltip:AddDoubleLine("With your plan", self.fmt(self.planned), 0.8, 0.8, 0.8, 0.3, 1, 0.3)
-			GameTooltip:AddDoubleLine("You now", self.fmt(self.now), 0.6, 0.6, 0.6, 0.8, 0.8, 0.8)
-			GameTooltip:AddLine("With your plan = your ticked consumables (one per slot) plus the group buffs you'll have. An estimate: talents and gear bonuses that scale stats aren't counted.", 0.6, 0.6, 0.6, true)
-			GameTooltip:Show()
-		end)
-		cell:SetScript("OnLeave", GameTooltip_Hide)
-		CV.statCells[i] = cell
-	end
-
-	-- 4. the details
-	local head3 = Text(CV, "GameFontNormal", "4. Slot by slot")
-	head3:SetPoint("TOPLEFT", CV.statArea, "BOTTOMLEFT", 0, -6)
+	-- 3. the details
+	local head3 = Text(CV, "GameFontNormal", "3. Slot by slot")
+	head3:SetPoint("TOPLEFT", legend, "BOTTOMLEFT", 0, -8)
 	local cols = CreateFrame("Frame", nil, CV)
 	cols:SetPoint("TOPLEFT", head3, "BOTTOMLEFT", -2, -4)
 	cols:SetPoint("RIGHT", CV, "RIGHT", -12, 0)
@@ -1569,7 +1542,7 @@ local function CreateCoverage(page)
 	CV.list:SetPoint("BOTTOMRIGHT", -12, 92)
 
 	-- 4. what you don't need
-	CV.skipHead = Text(CV, "GameFontNormal", "5. Not needed with these group buffs")
+	CV.skipHead = Text(CV, "GameFontNormal", "4. Not needed with these group buffs")
 	CV.skipHead:SetPoint("BOTTOMLEFT", 14, 68)
 	CV.skipText = Text(CV, "GameFontHighlightSmall", "")
 	CV.skipText:SetPoint("BOTTOMLEFT", 14, 44)
@@ -1615,53 +1588,146 @@ local function fmtStat(stat)
 	return function(v) return BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor((v or 0) + 0.5)) or tostring(math.floor((v or 0) + 0.5)) end
 end
 
+-- The stats side panel: docked to the main window's right (left if there's no room), like the
+-- character sheet. Shown with the Coverage tab; "Show stats" hides it.
+local SP_GROUPS = {
+	{ "Attributes", { "str", "agi", "sta", "int", "spi" } },
+	{ "Melee / ranged", { "ap", "crit" } },
+	{ "Spell", { "sp", "heal", "scrit", "mp5" } },
+	{ "Defense", { "hp", "mana", "armor" } },
+}
+local SP_W, SP_ROW = 236, 16
+
+local function CreateStatsPanel()
+	SP = Panel(CV, "ConsumePrepStatsPanel")
+	SP:SetWidth(SP_W)
+	SP:EnableMouse(true)
+	SP.title = Text(SP, "GameFontNormal", "Your stats")
+	SP.title:SetPoint("TOPLEFT", 12, -10)
+	SP.spec = Text(SP, "GameFontDisableSmall", "")
+	SP.spec:SetPoint("TOPLEFT", 12, -26)
+	SP.spec:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
+	SP.spec:SetJustifyH("LEFT")
+	SP.spec:SetWordWrap(false)
+	local function colHead(text, x)
+		local fs = Text(SP, "GameFontNormalSmall", text)
+		fs:SetPoint("TOPRIGHT", SP, "TOPLEFT", x, -46)
+		fs:SetJustifyH("RIGHT")
+		return fs
+	end
+	colHead("No buffs", 150)
+	colHead("Planned", SP_W - 12)
+	SP.rows, SP.heads = {}, {}
+	local y = -64
+	for _, g in ipairs(SP_GROUPS) do
+		local h = Text(SP, "GameFontNormalSmall", "|cffffd100" .. g[1] .. "|r")
+		h:SetPoint("TOPLEFT", 12, y)
+		SP.heads[#SP.heads + 1] = h
+		y = y - SP_ROW
+		for _, stat in ipairs(g[2]) do
+			local r = CreateFrame("Frame", nil, SP)
+			r:SetPoint("TOPLEFT", 10, y)
+			r:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
+			r:SetHeight(SP_ROW)
+			local hl = r:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints()
+			hl:SetColorTexture(1, 1, 1, 0.06)
+			r.label = Text(r, "GameFontHighlightSmall", ns.Stats.LABELS[stat])
+			r.label:SetPoint("LEFT", 4, 0)
+			r.base = Text(r, "GameFontHighlightSmall", "")
+			r.base:SetPoint("RIGHT", r, "LEFT", 140, 0)
+			r.base:SetJustifyH("RIGHT")
+			r.plan = Text(r, "GameFontHighlightSmall", "")
+			r.plan:SetPoint("RIGHT", 0, 0)
+			r.plan:SetJustifyH("RIGHT")
+			r.stat = stat
+			r:EnableMouse(true)
+			r:SetScript("OnEnter", function(self)
+				if not self.fmt then
+					return
+				end
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(ns.Stats.LABELS[self.stat], 1, 1, 1)
+				GameTooltip:AddDoubleLine("Without buffs", self.fmt(self.unbuffed), 0.8, 0.8, 0.8, 1, 1, 1)
+				GameTooltip:AddDoubleLine("With your plan", self.fmt(self.planned), 0.8, 0.8, 0.8, 0.3, 1, 0.3)
+				GameTooltip:AddDoubleLine("You now", self.fmt(self.now), 0.6, 0.6, 0.6, 0.8, 0.8, 0.8)
+				GameTooltip:AddLine("With your plan = your ticked consumables (one per slot) plus the group buffs you'll have. An estimate: talents and set bonuses that scale stats aren't counted.", 0.6, 0.6, 0.6, true)
+				GameTooltip:Show()
+			end)
+			r:SetScript("OnLeave", GameTooltip_Hide)
+			SP.rows[#SP.rows + 1] = r
+			y = y - SP_ROW
+		end
+		y = y - 6
+	end
+	SP.note = Text(SP, "GameFontDisableSmall", "")
+	SP.note:SetPoint("TOPLEFT", 12, y - 4)
+	SP.note:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
+	SP.note:SetJustifyH("LEFT")
+	SP:SetHeight(-y + 60)
+end
+
+local function placeStatsPanel()
+	SP:ClearAllPoints()
+	local right = U.F:GetRight() or 0
+	local screen = UIParent:GetRight() or 99999
+	local scale = (U.F:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+	if right * scale + SP_W * scale > screen then
+		SP:SetPoint("TOPRIGHT", U.F, "TOPLEFT", 2, 0)
+	else
+		SP:SetPoint("TOPLEFT", U.F, "TOPRIGHT", -2, 0)
+	end
+end
+
+function UI.StatsPanel()
+	return SP
+end
+
 function UI.RefreshCoverageStats(spec, raid)
-	local ok, cmp = pcall(ns.Stats.Compare, spec, raid)
-	local specDef = ns.SPECS[spec]
-	local list = specDef and ns.Stats.ROLE_STATS[specDef.role] or ns.Stats.ROLE_STATS.MSTR
-	local _, myClass = UnitClass("player")
-	if not ok or not cmp then
-		CV.statsNote:SetText("|cff888888Stats aren't available right now.|r")
-		for _, c in ipairs(CV.statCells) do
-			c:Hide()
+	local show = ns.db.settings.coverageStats ~= false
+	if CV.statsCheck then
+		CV.statsCheck:SetChecked(show)
+	end
+	if not show then
+		if SP then
+			SP:Hide()
 		end
 		return
 	end
-	local other = specDef and specDef.class ~= myClass
-	CV.statsNote:SetText(other and "|cffffcc44These are your character's stats, not a " .. ns.SpecLabel(spec) .. "'s.|r"
-		or (cmp.readable and "|cff888888without buffs  ->  with your plan (hover for details)|r"
-			or "|cff888888In combat: buffs can't be read, so 'without buffs' may include some.|r"))
-	local area = CV.statArea
-	-- cells as wide as fits: label, then "1,200 -> 1,773 +573" without running into the next
-	local avail = CV:GetWidth() - 28
-	local perRow = math.max(1, math.floor(avail / 250))
-	local cellW = math.floor(avail / perRow)
-	for i, c in ipairs(CV.statCells) do
-		local stat = list[i]
-		if stat then
-			local fmt = fmtStat(stat)
-			c.stat, c.fmt = stat, fmt
-			c.unbuffed, c.planned, c.now = cmp.unbuffed[stat] or 0, cmp.planned[stat] or 0, cmp.now[stat] or 0
-			local diff = c.planned - c.unbuffed
-			c.label:SetText(ns.Stats.LABELS[stat])
-			local diffText = ""
-			if math.abs(diff) >= (ns.Stats.PERCENT[stat] and 0.05 or 0.5) then
-				diffText = " |cff55ff55+" .. fmt(diff) .. "|r"
-			end
-			c.value:SetText("|cffaaaaaa" .. fmt(c.unbuffed) .. "|r -> |cffffffff" .. fmt(c.planned) .. "|r" .. diffText)
-			c:ClearAllPoints()
-			c:SetSize(cellW, 18)
-			c.label:SetWidth(92)
-			c.value:ClearAllPoints()
-			c.value:SetPoint("LEFT", c.label, "RIGHT", 4, 0)
-			c.value:SetWidth(cellW - 92 - 12)
-			c:SetPoint("TOPLEFT", ((i - 1) % perRow) * cellW, -math.floor((i - 1) / perRow) * 18)
-			c:Show()
-		else
-			c:Hide()
-		end
+	if not SP then
+		CreateStatsPanel()
 	end
-	area:SetHeight(math.max(1, math.ceil(math.min(#list, #CV.statCells) / perRow)) * 18)
+	placeStatsPanel()
+	SP:Show()
+	local ok, cmp = pcall(ns.Stats.Compare, spec, raid)
+	local specDef = ns.SPECS[spec]
+	local _, myClass = UnitClass("player")
+	SP.spec:SetText(ns.SpecLabel(spec) .. (raid and ns.RaidByKey(raid) and ("  -  " .. ns.RaidByKey(raid).name) or ""))
+	if not ok or not cmp then
+		SP.note:SetText("Stats aren't available right now.")
+		return
+	end
+	-- the role's stats bright, the others dim
+	local role = specDef and ns.Stats.ROLE_STATS[specDef.role] or ns.Stats.ROLE_STATS.MSTR
+	local main = {}
+	for _, k in ipairs(role) do
+		main[k] = true
+	end
+	for _, r in ipairs(SP.rows) do
+		local stat = r.stat
+		local fmt = fmtStat(stat)
+		r.fmt = fmt
+		r.unbuffed, r.planned, r.now = cmp.unbuffed[stat] or 0, cmp.planned[stat] or 0, cmp.now[stat] or 0
+		local diff = r.planned - r.unbuffed
+		local up = math.abs(diff) >= (ns.Stats.PERCENT[stat] and 0.05 or 0.5)
+		r.base:SetText(fmt(r.unbuffed))
+		r.plan:SetText(up and ("|cff55ff55" .. fmt(r.planned) .. "|r") or fmt(r.planned))
+		r:SetAlpha(main[stat] and 1 or 0.5)
+	end
+	local other = specDef and specDef.class ~= myClass
+	SP.note:SetText(other and ("|cffffcc44Your character's stats, not a " .. ns.SpecLabel(spec) .. "'s.|r")
+		or (cmp.readable and "Green: higher with your plan. Hover a stat for details."
+			or "In combat buffs can't be read: 'No buffs' may include some."))
 end
 
 function UI.BuildCoveragePage(page)
@@ -1676,7 +1742,11 @@ function UI.OpenCoverage()
 end
 
 function UI.RefreshCoverage()
-	if not CV or not CV:IsVisible() then
+	-- only while the Coverage tab is open
+	if not CV or not (U.F and U.F:IsShown() and ns.db.lastTab == 4) then
+		if SP then
+			SP:Hide()
+		end
 		return
 	end
 	local spec, raid = UI.CoverageScope()

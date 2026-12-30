@@ -2031,6 +2031,12 @@ do -- stats: without buffs and with the plan
 	playerAuras = savedAuras
 	ns.UI.SelectTab(4)
 	check(pcall(ns.UI.RefreshCoverage), "the Coverage tab draws with stats")
+	ns.UI.OpenCoverage()
+	check(ns.UI.StatsPanel() and ns.UI.StatsPanel():IsShown(), "the stats panel is open by default")
+	ns.db.settings.coverageStats = false
+	ns.UI.RefreshCoverage()
+	check(ns.UI.StatsPanel() and not ns.UI.StatsPanel():IsShown(), "Show stats unticked hides it")
+	ns.db.settings.coverageStats = nil
 	ns.UI.SelectTab(1)
 	ns.db.settings.assumeBuffs = saved
 	UnitStat, UnitAttackPower, UnitHealthMax, UnitPowerMax, GetCritChance = real[1], real[2], real[3], real[4], real[5]

@@ -7,8 +7,9 @@
   the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
   and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
   those who use them.
-- **Coverage** tab: *Your stats* shows your Strength, Agility, attack power, health, mana, crit,
-  spell damage and more without buffs and with your plan. *Your buffs on the pull* shows the end
+- **Coverage** tab: a stats panel next to the window (like the character sheet; *Show stats*
+  hides it) shows your Strength, Agility, attack power, health, mana, crit, spell damage and more
+  without buffs and with your plan. *Your buffs on the pull* shows the end
   result as a buff bar (one icon per slot: green your consumable, blue your group, red two that
   don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
   every buff slot your role can fill

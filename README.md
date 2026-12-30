@@ -72,8 +72,9 @@ it sends for.
   - *Your buffs on the pull*: one icon per buff slot (green your consumable, blue your group, red
     two that don't stack, grey empty), a progress bar and a verdict (*Fully covered*, *2 empty*).
     Click a slot to toggle it, right-click to choose its items.
-  - *Your stats*: Strength, Agility, attack power, health, mana, crit, spell damage... without
-    buffs and with your plan (an estimate from your character's current numbers).
+  - *Your stats*: a panel next to the window, like the character sheet: Strength, Agility, attack
+    power, health, mana, crit, spell damage... without buffs and with your plan (an estimate from
+    your character's current numbers). Untick *Show stats* to hide it.
   - Group buffs: tick the ones you'll have, or *Follow my group* to read the classes in your group
     (one blessing per paladin, so three paladins give Kings, Might and Wisdom). Consumables a group
     buff replaces (Intellect, Spirit, Stamina scrolls and elixirs) are marked not needed and aren't
