@@ -11,7 +11,7 @@ local AH = { open = false } -- Auction House scan (below)
 local searchCache -- lowercase names for the browser search, rebuilt when the database changes
 
 -- record fields (same layout in ItemDB.lua and learned records)
-local NAME, SUB, MINLVL, QUALITY, BIND, ICON, DUR = 1, 2, 3, 4, 5, 6, 8
+local NAME, SUB, MINLVL, QUALITY, BIND, ICON, SPELL, DUR = 1, 2, 3, 4, 5, 6, 7, 8
 
 ns.ITEM_SUBCLASSES = {
 	[0] = "Explosives & devices",
@@ -67,22 +67,65 @@ function ns.Alternatives(id)
 	return id and altsByTop[id] or nil
 end
 
+-- Not really consumables: no use effect (marks of honor, writs, rune-word scrolls), or a name
+-- on ns.NOT_CONSUMABLE (Junk.lua). Built-in list items are never filtered.
+local builtinIDs
+function ns.NotAConsumable(name, spellID, id)
+	if not builtinIDs then
+		builtinIDs = {}
+		for _, def in pairs(ns.ITEMS or {}) do
+			if def.id then
+				builtinIDs[def.id] = true
+			end
+		end
+	end
+	if id and builtinIDs[id] then
+		return false
+	end
+	if (tonumber(spellID) or 0) == 0 then
+		return true
+	end
+	if type(name) ~= "string" then
+		return false
+	end
+	if name:match("^Scroll: [%u%s%-']+$") then -- Season of Discovery rune words
+		return true
+	end
+	local lname = strlower(name)
+	for _, p in ipairs(ns.NOT_CONSUMABLE or {}) do
+		if lname:find(p) then
+			return true
+		end
+	end
+	return false
+end
+
 local function learned()
-	ns.root.learned.items = ns.root.learned.items or {}
-	return ns.root.learned.items
+	local items = ns.root.learned.items or {}
+	ns.root.learned.items = items
+	-- drop what earlier versions learned that isn't a consumable (once per session)
+	if not DB.purged then
+		DB.purged = true
+		for id, r in pairs(items) do
+			if type(r) == "table" and ns.NotAConsumable(r[NAME], r[SPELL], id) then
+				items[id] = nil
+			end
+		end
+	end
+	return items
 end
 
 function DB.Record(id)
 	if not id then
 		return nil
 	end
-	return ns.ITEMDB[id] or (ns.root and ns.root.learned and ns.root.learned.items and ns.root.learned.items[id])
+	return ns.ITEMDB[id] or (ns.root and ns.root.learned and learned()[id])
 end
 
 function DB.Count()
 	local shipped = ns.ITEMDB_INFO and ns.ITEMDB_INFO.count or 0
 	local extra = 0
-	for id in pairs(ns.root and ns.root.learned.items or {}) do
+	for id in pairs(ns.root and learned() or {}) do
 		if not ns.ITEMDB[id] then
 			extra = extra + 1
 		end
@@ -212,8 +255,12 @@ function DB.Search(opts)
 	local results, seen = {}, {}
 	searchCache = searchCache or {}
 	local lowerOf = searchCache
-	local function consider(id, name, sub, minLevel, quality, bind, icon, source)
+	local function consider(id, name, sub, minLevel, quality, bind, icon, source, spell)
 		if seen[id] or not name or name == "" then
+			return
+		end
+		if spell ~= nil and ns.NotAConsumable(name, spell, id) then
+			seen[id] = true
 			return
 		end
 		seen[id] = true
@@ -240,10 +287,10 @@ function DB.Search(opts)
 			soulbound = soulbound, bindKnown = bind ~= nil, icon = icon, source = source, starts = at == 1 }
 	end
 	for id, r in pairs(ns.ITEMDB) do
-		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db")
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db", r[SPELL] or 0)
 	end
-	for id, r in pairs(ns.root.learned.items or {}) do
-		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned")
+	for id, r in pairs(learned()) do
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned", r[SPELL] or 0)
 	end
 	-- built-in list items (some aren't consumables in the game's eyes, e.g. camp objects)
 	local myClass

@@ -151,7 +151,8 @@ end
 
 -- One compact record per item: { name, subclass, minLevel, quality, bind, icon, spellID,
 -- duration in minutes, profession, stack size }. nil = details not loaded yet;
--- false = not a WoW Forever item (a later expansion's, or above level 60): skipped.
+-- false = skipped: not a WoW Forever item (a later expansion's, or above level 60), or not
+-- really a consumable (ns.NotAConsumable, containers).
 function B.Record(id, subClassID, icon)
 	local name, _, quality, _, minLevel, _, _, stack, _, tex, _, _, _, bind, expansion = C_Item.GetItemInfo(id)
 	if not name or issecretvalue(name) then
@@ -167,6 +168,14 @@ function B.Record(id, subClassID, icon)
 		spellID = ok and sid or nil
 	end
 	local lines = tooltipLines(id)
+	if ns.NotAConsumable and ns.NotAConsumable(name, spellID, id) then
+		return false
+	end
+	for _, l in ipairs(lines) do
+		if ITEM_OPENABLE and l == ITEM_OPENABLE then -- "<Right Click to Open>": a container
+			return false
+		end
+	end
 	local dur = ns.ParseTooltipLines and ns.ParseTooltipLines(lines) or nil
 	local prof = ns.ParseProfessionRequirement and ns.ParseProfessionRequirement(lines) or nil
 	return { name, subClassID, minLevel or 0, quality or 1, bind or 0, tex or icon, spellID or 0, dur or 0, prof or "", stack or 1 }

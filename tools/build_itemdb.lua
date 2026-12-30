@@ -12,13 +12,16 @@ local db = assert(env.ConsumePrepDB or _G.ConsumePrepDB, "no ConsumePrepDB in th
 -- (no later-expansion items, nothing above level 60).
 local items, fromScan, fromLearned = {}, 0, 0
 local scan = db.itemScan
-if scan and scan.done then
+if scan then
+	-- each record is complete on its own, so a scan stopped part way still counts
 	for id, r in pairs(scan.items or {}) do
 		items[id] = r
 		fromScan = fromScan + 1
 	end
-elseif scan then
-	print("note: the /cprep builddb scan isn't finished (" .. tostring(scan.phase) .. "), using learned items only")
+	if not scan.done then
+		print(string.format("note: the /cprep builddb scan isn't finished (%s, %s of %s); using what it has",
+			tostring(scan.phase), tostring((scan.index or 1) - 1), tostring(scan.ids and #scan.ids or "?")))
+	end
 end
 for id, r in pairs(db.learned and db.learned.items or {}) do
 	if not items[id] then
@@ -41,9 +44,49 @@ if old then
 		end
 	end
 end
-local ids = {}
+-- not really consumables (same rule as ns.NotAConsumable in Database.lua): no use effect,
+-- rune-word scrolls, or a name on the list in Junk.lua
+local junkNs = {}
+local here = (arg[0]:match("^(.*)/tools/") or ".")
+assert(loadfile(here .. "/Junk.lua"))("ConsumePrep", junkNs)
+local builtin = {}
+do
+	local dataNs = {}
+	strlower, strupper = strlower or string.lower, strupper or string.upper
+	strtrim = strtrim or function(x) return (x:gsub("^%s+", ""):gsub("%s+$", "")) end
+	tinsert, wipe = tinsert or table.insert, wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
+	local ok, err = pcall(function() assert(loadfile(here .. "/Data.lua"))("ConsumePrep", dataNs) end)
+	if not ok then
+		print("note: couldn't read Data.lua (" .. tostring(err) .. "); built-in items aren't protected")
+	end
+	for _, def in pairs(ok and dataNs.ITEMS or {}) do
+		if def.id then builtin[def.id] = true end
+	end
+	local n = 0
+	for _ in pairs(builtin) do n = n + 1 end
+	print(string.format("%d built-in items protected", n))
+end
+local function notConsumable(id, r)
+	if builtin[id] then
+		return false
+	end
+	local name = tostring(r[1] or "")
+	if (tonumber(r[7]) or 0) == 0 or name:match("^Scroll: [%u%s%-']+$") then
+		return true
+	end
+	local lname = name:lower()
+	for _, p in ipairs(junkNs.NOT_CONSUMABLE) do
+		if lname:find(p) then
+			return true
+		end
+	end
+	return false
+end
+local ids, dropped = {}, 0
 for id, r in pairs(items) do
-	if (tonumber(r[3]) or 0) <= 60 then
+	if notConsumable(id, r) then
+		dropped = dropped + 1
+	elseif (tonumber(r[3]) or 0) <= 60 then
 		ids[#ids + 1] = id
 	end
 end
@@ -69,4 +112,4 @@ lines[#lines + 1] = "}"
 local f = assert(io.open(out, "w"))
 f:write(table.concat(lines, "\n"), "\n")
 f:close()
-print(string.format("wrote %s: %d consumables (%d from the scan, %d learned in game)", out, #ids, fromScan, fromLearned))
+print(string.format("wrote %s: %d consumables (%d from the scan, %d learned in game, %d non-consumables dropped)", out, #ids, fromScan, fromLearned, dropped))

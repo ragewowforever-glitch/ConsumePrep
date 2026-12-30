@@ -17,6 +17,9 @@
   setup or a plain list.
 
 ### Changed
+- **The item database ships with ConsumePrep**: 907 WoW Forever consumables, so Add item finds
+  them without scanning first. Writs, marks of honor, crates, keys, engraving runes, pets, toys
+  and other non-consumables are left out (and removed from what earlier versions learned).
 - **Add item** works without Edit mode. Counts say "ticked"; *Hide unticked items*.
 - **Camp** is off unless you turn it on (Settings > General), pick Leveling, or already had a camp
   item ticked. Raiding is the first choice in the setup.

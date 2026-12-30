@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1993,8 +1993,11 @@ do -- item database builder
 		if not f then return nil end
 		return f[1], "link", 1, 22, 22, "Consumable", "Potion", 5, "", 134804, 10, 0, 1, id == 13442 and 0 or 1
 	end
+	local realSpell = C_Item.GetItemSpell
+	C_Item.GetItemSpell = function(id) if fake[id] then return "Rage", 6612 end return realSpell(id) end
 	ns.root.itemScan = nil
 	ns.DBBuilder.Start()
+	C_Item.GetItemSpell = realSpell
 	local s = ns.root.itemScan
 	check(s and s.done and s.count == 2, "scan finds the consumables only (" .. tostring(s and s.count) .. ")")
 	check(s.items[5631][1] == "Rage Potion" and s.items[5631][5] == 1 and s.items[13442][5] == 0, "records name and bind")
@@ -2261,6 +2264,32 @@ do -- feedback button next to the cogwheel
 	ok, err = pcall(ns.UI.OpenFeedback, "bug")
 	check(ok and _G.ConsumePrepLink:IsShown(), "Report a bug opens the link window: " .. tostring(err))
 	_G.ConsumePrepLink:Hide()
+end
+
+do -- not really consumables: writs, marks of honor, crates, rune scrolls, no use effect
+	check(ns.NotAConsumable("Craftsman's Writ: Shadow Oil", 0), "writ without a use effect")
+	check(ns.NotAConsumable("Sealed Artisan's Writ", 1234), "sealed writ (a container)")
+	check(ns.NotAConsumable("Alterac Valley Mark of Honor", 0), "mark of honor")
+	check(ns.NotAConsumable("Waylaid Crate: Expert Ore", 1234), "crate")
+	check(ns.NotAConsumable("Scroll: KWYJIBO", 0) and ns.NotAConsumable("Scroll: KWYJIBO", 99), "rune-word scroll")
+	check(not ns.NotAConsumable("Scroll of Strength IV", 12179), "real scroll kept")
+	check(not ns.NotAConsumable("Elixir of the Mongoose", 17538), "elixir kept")
+	check(not ns.NotAConsumable("Flask of the Titans", 0, 13510), "built-in item kept even without a spell")
+	check(ns.NotAConsumable("Rune of the Jungle King", 425000), "engraving rune")
+	check(ns.NotAConsumable("Deprecated Elwynn Trout", 1), "deprecated item")
+	check(ns.NotAConsumable("Red Fireworks Rocket", 1), "firework")
+	check(not ns.NotAConsumable("High Test Eternium Fishing Line", 1), "\"Test\" inside a name is fine")
+	check(not ns.NotAConsumable("Chronoboon Displacer", 1), "Chronoboon kept")
+	local items = ns.root.learned.items or {}
+	ns.root.learned.items = items
+	items[264064] = { "Craftsman's Writ: Shadow Oil", 8, 0, 1, 0, 1, 0, 0, "", 1 }
+	items[880001] = { "Writhing Potion", 1, 0, 1, 0, 1, 555, 0, "", 5 }
+	ns.Database.purged = nil
+	local found = {}
+	for _, r in ipairs(ns.Database.Search({ text = "" })) do found[r.id] = true end
+	check(not found[264064] and items[264064] == nil, "learned writ purged and not in the browser")
+	check(found[880001], "a potion with \"writ\" inside a word is kept")
+	items[880001] = nil
 end
 
 do -- the addon only called real WoW widget methods

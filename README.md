@@ -172,7 +172,7 @@ widget methods.
 | File | Contents |
 |---|---|
 | `Data.lua`, `Guides.lua`, `Recipes.lua` | Specs, raids, categories, items and defaults · raid guides · recipes |
-| `ItemDB.lua` | Shipped item database (generated) |
+| `ItemDB.lua`, `Junk.lua` | Shipped item database (generated) · what isn't a consumable |
 | `Core.lua` | Saved data, profiles, amounts, bag/bank/alt counts, buff check, Auctionator, import/export, events |
 | `Database.lua`, `DBBuilder.lua` | Item search and learning, AH scan · `/cprep builddb` |
 | `UI.lua` | Shared widgets, main window, setup, What's new, tutorial |
@@ -183,7 +183,9 @@ widget methods.
 **Release:** add a `CHANGELOG.md` entry (and a `WhatsNew.lua` entry for features), then push a tag
 `vX.Y.Z`. The BigWigs packager uploads to CurseForge and creates a GitHub release.
 
-**Item database:** WoW Forever items only (no later-expansion items, nothing above level 60).
+**Item database:** WoW Forever items only (no later-expansion items, nothing above level 60), and
+only real consumables: items without a use effect, and quest items, containers, keys, engraving
+runes, pets, toys and placeholders listed in `Junk.lua`, are left out.
 Sources, merged: `/cprep builddb` (scans the client's items; `status`, `stop`, `clear`) and every
 consumable learned in game from bags, bank and Auction House scans. After either, log out and run
 

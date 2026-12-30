@@ -17,6 +17,8 @@ ns.WHATS_NEW = {
 				"Settings > Import / Export: |cffffd100Export setup|r copies your whole list (raid changes and your own items included) for a friend to paste in." },
 			{ "Smoother Auction House",
 				"|cffffd100Buy|r fills in the right item and amount every time, and scanning no longer gets stuck or clashes with your own searches." },
+			{ "Every consumable built in",
+				"|cffffd100Add item|r knows over 900 WoW Forever consumables straight away. Writs, marks of honor, crates, runes, toys and other things that aren't real consumables are gone." },
 			{ "Simpler",
 				"|cffffd100Add item|r works without Edit mode, Camp is off unless you want it, and the font picker is gone (Size still scales everything)." },
 		},
