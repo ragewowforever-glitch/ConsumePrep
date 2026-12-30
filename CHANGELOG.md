@@ -7,12 +7,13 @@
   the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
   and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
   those who use them.
-- **Coverage** (icon next to the bug icon, on every tab): *Your buffs on the pull* shows the end
+- **Coverage** tab: *Your stats* shows your Strength, Agility, attack power, health, mana, crit,
+  spell damage and more without buffs and with your plan. *Your buffs on the pull* shows the end
   result as a buff bar (one icon per slot: green your consumable, blue your group, red two that
   don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
   every buff slot your role can fill
   (flask, food, each stat, crit elixir, weapon buffs...), with what your list gives, what your
-  group gives and the result. Empty slots suggest an item (click to tick it), flasks show their
+  group gives and the result. Click a slot to toggle it, right-click to choose its items; flasks show their
   raid, and two items that don't stack are flagged. Tick the group buffs you'll have, *Copy my
   group*, or *Follow my group* (reads the classes live, one blessing per paladin): consumables
   they replace (Intellect, Spirit and Stamina scrolls and elixirs) are listed as not needed, aren't

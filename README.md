@@ -68,12 +68,16 @@ it sends for.
   told when you level into something new.
 - **Class reagents** (Ankh, Arcane Powder, Symbol of Kings, candles...) are on each class's list.
 - **Camp** (campfires and camp objects) is on; switch it off in Settings > General if you don't camp.
-- **Coverage** (the Fortitude icon at the top, on every tab) shows every buff slot your role can
-  fill: what your list gives, what your group gives, and the result. Empty slots suggest an item
-  (click to tick it). Tick the group buffs you'll have, or *Follow my group* to read the classes in
-  your group (one blessing per paladin, so three paladins give Kings, Might and Wisdom).
-  Consumables a group buff replaces (Intellect, Spirit, Stamina scrolls and elixirs) are marked
-  not needed and aren't bought.
+- **Coverage** (its own tab) shows the end result for the raid you picked:
+  - *Your buffs on the pull*: one icon per buff slot (green your consumable, blue your group, red
+    two that don't stack, grey empty), a progress bar and a verdict (*Fully covered*, *2 empty*).
+    Click a slot to toggle it, right-click to choose its items.
+  - *Your stats*: Strength, Agility, attack power, health, mana, crit, spell damage... without
+    buffs and with your plan (an estimate from your character's current numbers).
+  - Group buffs: tick the ones you'll have, or *Follow my group* to read the classes in your group
+    (one blessing per paladin, so three paladins give Kings, Might and Wisdom). Consumables a group
+    buff replaces (Intellect, Spirit, Stamina scrolls and elixirs) are marked not needed and aren't
+    bought.
 - **WoWSims picks** (list menu): defaults follow the WoW Forever simulator; some specs have more
   than one build (Survival melee, pre-BiS tank). Paste a WoWSims export into Import to use yours.
 

@@ -10,7 +10,7 @@ ns.WHATS_NEW = {
 			{ "Class buffs",
 				"|cffffd100Check|r shows the buffs your group can give you (Fortitude, Arcane Intellect, blessings...) and who to ask, and the ready check names what's missing." },
 			{ "Coverage",
-				"The new |cffffd100Coverage|r icon (top of the window) shows every buff slot you can fill: from your list, from your group, and what's still empty. Follow your group, or tick the buffs you'll have, and ConsumePrep stops buying what they replace, like Intellect scrolls when there's a mage." },
+				"The new |cffffd100Coverage|r tab shows your buffs on the pull and your stats without buffs and with your plan. Follow your group, or tick the buffs you'll have, and ConsumePrep stops buying what they replace, like Intellect scrolls when there's a mage." },
 			{ "Share in chat",
 				"|cffffd100Share in chat|r puts a link to your setup in chat. Friends with ConsumePrep click it to import it." },
 			{ "WoWSims builds",

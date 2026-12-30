@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "ClassBuffs.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "Share.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "ClassBuffs.lua", "Stats.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "Share.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -763,8 +763,8 @@ do
 		for _, f in pairs(UI.settingsSections) do if f:IsShown() then shown = shown + 1 end end
 		check(ok and UI.settingsSections[sec.key]:IsShown() and shown == 1, "section " .. sec.key .. ": " .. tostring(err))
 	end
-	UI.SelectTab(4)
-	check(ns.db.lastTab == 5 and ns.db.lastSettingsTab == "import" and UI.settingsSections.import:IsShown(), "old Import tab opens the Import / Export section")
+	UI.SelectTab(5, "import")
+	check(ns.db.lastTab == 5 and ns.db.lastSettingsTab == "import" and UI.settingsSections.import:IsShown(), "the Import / Export section opens")
 	UI.SelectTab(1)
 	F.cog._scripts.OnClick(F.cog)
 	check(ns.db.lastSettingsTab == "import" and UI.settingsSections.import:IsShown(), "cog remembers the last section")
@@ -2003,6 +2003,39 @@ do -- Syndicator and own records combined; Jujus need the Cache of Mau'ari
 	ns.bagCounts[12384] = before
 end
 
+do -- stats: without buffs and with the plan
+	local real = { UnitStat, UnitAttackPower, UnitHealthMax, UnitPowerMax, GetCritChance }
+	local base = { 300, 150, 280, 50, 60 } -- Str Agi Sta Int Spi, no buffs up
+	UnitStat = function(_, i) return base[i], base[i] end
+	UnitAttackPower = function() return 1200, 0, 0 end
+	UnitHealthMax = function() return 5000 end
+	UnitPowerMax = function() return 0 end
+	GetCritChance = function() return 20 end
+	ns.ResetSpec("WARRIOR_FURY")
+	local saved = ns.db.settings.assumeBuffs
+	ns.db.settings.assumeBuffs = { FORT = true, KINGS = true, SHOUT = true }
+	local cmp = ns.Stats.Compare("WARRIOR_FURY")
+	check(math.abs(cmp.unbuffed.str - 300) < 0.01 and math.abs(cmp.unbuffed.ap - 1200) < 0.01, "without buffs: the game's numbers")
+	-- Fury ticks Smoked Desert Dumplings (+20), Juju Power (+30) is first in Strength... with Kings x1.1
+	check(cmp.planned.str > 300 * 1.1 + 20, "Strength with the plan and Kings: " .. string.format("%.1f", cmp.planned.str))
+	check(cmp.planned.sta >= (280 + 70 + 30) * 1.1 - 0.01, "Stamina: Fortitude, Natural flask, Kings")
+	check(cmp.planned.ap > 1200 + 140 + 40, "attack power: Battle Shout, Juju Might, Strength")
+	check(cmp.planned.hp > 5000, "more health from Stamina")
+	check(cmp.planned.crit >= 20 + 2 and cmp.planned.crit < 20 + 2 + 2 + 2 + 2 + 3, "one elixir's +2% crit, the stone and flask too")
+	-- a buff already up isn't counted twice
+	local savedAuras = playerAuras
+	playerAuras = { { spellId = 25898, name = "Greater Blessing of Kings", expirationTime = 1000 + 3000 } }
+	base = { 330, 165, 308, 55, 66 }
+	local cmp2 = ns.Stats.Compare("WARRIOR_FURY")
+	check(math.abs(cmp2.unbuffed.str - 300) < 0.01, "Kings already on you is taken out of 'without buffs'")
+	playerAuras = savedAuras
+	ns.UI.SelectTab(4)
+	check(pcall(ns.UI.RefreshCoverage), "the Coverage tab draws with stats")
+	ns.UI.SelectTab(1)
+	ns.db.settings.assumeBuffs = saved
+	UnitStat, UnitAttackPower, UnitHealthMax, UnitPowerMax, GetCritChance = real[1], real[2], real[3], real[4], real[5]
+end
+
 do -- coverage and group buffs you count on
 	local CB = ns.ClassBuffs
 	ns.ResetSpec("MAGE_FIRE")
@@ -2045,20 +2078,20 @@ do -- coverage and group buffs you count on
 	-- tick a suggestion from Coverage, then untick it again
 	local sug = slots.stam.extra[1]
 	ns.UI.CoverageSetTicked(sug, true)
-	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do slots[sl.slot] = sl end
 	check(slots.stam.state == "ok" and slots.stam.items[1].key == sug.key, "ticked from Coverage")
 	check(ns.UI.CoverageIsTicked(sug.key), "the menu's checkbox reads it as ticked")
 	ns.UI.CoverageSetTicked(slots.stam.items[1], false)
-	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do slots[sl.slot] = sl end
 	check(slots.stam.state == "open", "and unticked again")
 	check(not ns.UI.CoverageIsTicked(sug.key), "the menu's checkbox follows (not a stale copy)")
 	-- left-click toggles: an empty slot gets its suggestion, a filled one is unticked
 	local tiles = {}
-	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do tiles[sl.slot] = sl end
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do tiles[sl.slot] = sl end
 	local pick = tiles.stam.options[1] or tiles.stam.extra[1]
 	ns.UI.CoverageToggle(tiles.stam)
 	check(ns.UI.CoverageIsTicked(pick.key), "click on an empty slot ticks the suggestion")
-	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do tiles[sl.slot] = sl end
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do tiles[sl.slot] = sl end
 	ns.UI.CoverageToggle(tiles.stam)
 	check(not ns.UI.CoverageIsTicked(pick.key), "click again unticks it")
 	local all = {}

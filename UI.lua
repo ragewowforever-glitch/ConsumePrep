@@ -1039,30 +1039,12 @@ local function CreateMainFrame()
 	bug:SetScript("OnLeave", GameTooltip_Hide)
 	U.F.bug = bug
 
-	-- Coverage: from every tab
-	local cover = CreateFrame("Button", nil, U.F)
-	cover:SetSize(22, 22)
-	cover:SetPoint("RIGHT", bug, "LEFT", -4, 0)
-	cover:SetNormalTexture("Interface\\Icons\\Spell_Holy_WordFortitude")
-	cover:SetPushedTexture("Interface\\Icons\\Spell_Holy_WordFortitude")
-	cover:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	cover:SetScript("OnClick", function()
-		UI.OpenCoverage()
-	end)
-	cover:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-		GameTooltip:SetText("Coverage", 1, 1, 1)
-		GameTooltip:AddLine("Every buff slot you can fill (flask, food, each stat...): what your list gives, what your group gives, and what's still empty. Tick the group buffs you'll have, or follow your group, and skip consumables they replace.", 0.7, 0.7, 0.7, true)
-		GameTooltip:Show()
-	end)
-	cover:SetScript("OnLeave", GameTooltip_Hide)
-	U.F.cover = cover
 
-	local tabNames = { "Prepare", "Readiness", "Check" }
-	local prev = cover
+	local tabNames = { "Prepare", "Readiness", "Check", "Coverage" }
+	local prev = bug
 	for i = #tabNames, 1, -1 do
-		local b = Button(U.F, tabNames[i], 104, 22)
-		b:SetPoint("RIGHT", prev, "LEFT", prev == cover and -8 or -2, 0)
+		local b = Button(U.F, tabNames[i], 96, 22)
+		b:SetPoint("RIGHT", prev, "LEFT", prev == bug and -8 or -2, 0)
 		b:SetScript("OnClick", function()
 			UI.SelectTab(i)
 		end)
@@ -1082,6 +1064,7 @@ local function CreateMainFrame()
 	UI.BuildPreparePage(U.F.pages[1])
 	UI.BuildReadyPage(U.F.pages[2])
 	UI.BuildCheckPage(U.F.pages[3])
+	UI.BuildCoveragePage(U.F.pages[4])
 	UI.BuildSettingsPage(U.F.pages[5]) -- Import / Export is one of its sections
 
 	if ns.db.framePos then
@@ -1105,10 +1088,6 @@ local function markButton(b, on)
 end
 
 function UI.SelectTab(i, section)
-	if i == 4 then
-		-- Import / Export lives in Settings now
-		i, section = 5, "import"
-	end
 	if not U.F.pages[i] then
 		i = 1
 	end

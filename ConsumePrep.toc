@@ -21,6 +21,7 @@ Junk.lua
 Core.lua
 Database.lua
 ClassBuffs.lua
+Stats.lua
 UI.lua
 UIPrepare.lua
 UIReadiness.lua

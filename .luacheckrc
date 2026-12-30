@@ -12,7 +12,7 @@ globals = {
 -- the game's API and frames ConsumePrep reads
 read_globals = {
 	"date", "time", -- WoW keeps these from the os library
-	"ITEM_OPENABLE", "UnitIsUnit", "IsInGuild", "GetRaidRosterInfo", "GetSpellTexture", "UnitPowerType", "ATTACHMENTS_MAX_RECEIVE", "ATTACHMENTS_MAX_SEND", "GetInboxItem", "GetInboxNumItems", "GetRealmName", "GetSendMailItem", "UnitFactionGroup", "UnitIsGroupLeader", "UnitIsGroupAssistant", "DoReadyCheck", "UIErrorsFrame",
+	"ITEM_OPENABLE", "UnitIsUnit", "IsInGuild", "BreakUpLargeNumbers", "GetCritChance", "GetSpellBonusDamage", "GetSpellBonusHealing", "GetSpellCritChance", "UnitArmor", "UnitAttackPower", "UnitHealthMax", "UnitPowerMax", "UnitRangedAttackPower", "UnitStat", "GetRaidRosterInfo", "GetSpellTexture", "UnitPowerType", "ATTACHMENTS_MAX_RECEIVE", "ATTACHMENTS_MAX_SEND", "GetInboxItem", "GetInboxNumItems", "GetRealmName", "GetSendMailItem", "UnitFactionGroup", "UnitIsGroupLeader", "UnitIsGroupAssistant", "DoReadyCheck", "UIErrorsFrame",
 	"AuctionHouseFrameDisplayMode", "Auctionator", "CANCEL", "C_AddOns", "C_AuctionHouse", "C_ChatInfo",
 	"C_ClassTalents", "C_Container", "C_Item", "C_Secrets", "C_SpecializationInfo", "C_Spell",
 	"C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Traits", "C_UnitAuras", "ChatEdit_InsertLink",
