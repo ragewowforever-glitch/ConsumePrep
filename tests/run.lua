@@ -2426,6 +2426,20 @@ do -- raid night: ready check, expiry warnings, usage log
 	IsInInstance, IsInGroup = realInst, realGroup
 end
 
+do -- oils: Brilliant oils aren't out in Forever; casters and healers default to what's buyable
+	local function onIn(spec, key)
+		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e.on end end
+	end
+	check(onIn("MAGE_FIRE", "20750") == true and onIn("MAGE_FIRE", "20749") == false, "casters: Wizard Oil ticked, Brilliant unticked")
+	check(onIn("PRIEST_HOLY", "20747") == true and onIn("PRIEST_HOLY", "20748") == false, "healers: Lesser Mana Oil ticked, Brilliant unticked")
+	local state = ns.GetSpecState("MAGE_FROST")
+	state.items["20750"] = nil
+	state.items["20749"] = { on = true, pos = 7 }
+	ns.root.migrations.foreverOils = nil
+	ns.MigrateLists(ns.root)
+	check(state.items["20750"] and state.items["20750"].on and not state.items["20749"].on, "saved lists swap to Wizard Oil")
+end
+
 do -- the addon only called real WoW widget methods
 	local list = {}
 	for k in pairs(unknownAPI) do list[#list + 1] = k end

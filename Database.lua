@@ -46,6 +46,8 @@ ns.ALT_GROUPS = {
 	{ 12643, 7965 }, -- Dense / Solid Weightstone
 	{ 20749, 20750, 20746 }, -- Brilliant / Wizard / Lesser Wizard Oil
 	{ 20748, 20747 }, -- Brilliant / Lesser Mana Oil
+	{ 20750, 20746, 20744 }, -- Wizard / Lesser Wizard / Minor Wizard Oil (Brilliant isn't out yet)
+	{ 20747, 20745 }, -- Lesser / Minor Mana Oil
 	{ 14530, 14529, 8545 }, -- Heavy Runecloth / Runecloth / Heavy Mageweave Bandage
 }
 ns.ALT_NAMES = {
@@ -56,6 +58,7 @@ ns.ALT_NAMES = {
 	[6052] = "Nature Protection Potion", [6050] = "Frost Protection Potion", [6048] = "Shadow Protection Potion",
 	[12404] = "Dense Sharpening Stone", [7964] = "Solid Sharpening Stone", [7965] = "Solid Weightstone",
 	[20750] = "Wizard Oil", [20746] = "Lesser Wizard Oil", [20747] = "Lesser Mana Oil",
+	[20744] = "Minor Wizard Oil", [20745] = "Minor Mana Oil",
 	[14529] = "Runecloth Bandage", [8545] = "Heavy Mageweave Bandage",
 }
 local altsByTop = {}

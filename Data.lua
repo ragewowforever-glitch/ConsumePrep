@@ -197,8 +197,10 @@ add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persi
 add(12404, "Dense Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Cheaper sharp weapon stone." })
 add(12643, "Dense Weightstone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Blunt weapons." })
 add(23122, "Consecrated Sharpening Stone", "WEAPON", "duration", { dur = 60, persist = true, stack = "weapon", note = "+100 attack power against undead. Soulbound (Argent Dawn)." })
-add(20749, "Brilliant Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "+36 spell damage, +1% spell crit." })
-add(20748, "Brilliant Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Mana per 5, +healing." })
+add(20749, "Brilliant Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "+36 spell damage, +1% spell crit. Not out in WoW Forever yet (use Wizard Oil)." })
+add(20748, "Brilliant Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Mana per 5, +healing. Not out in WoW Forever yet (use Lesser Mana Oil)." })
+add(20750, "Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Up to 24 spell damage and healing. The best spell oil in WoW Forever for now (Enchanting 275)." })
+add(20747, "Lesser Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "10 mana every 5 sec and up to 20 healing. The best healer oil in WoW Forever for now (Enchanting 250)." })
 add(8928, "Instant Poison VI", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 add(20844, "Deadly Poison V", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 
@@ -467,7 +469,7 @@ local ROLE_PROFILES = {
 		E(274273, ON), E(274276, OFF), E(13512, ON, { raids = ONY }),
 		E(13454, ON), E(250337, OFF),
 		E(13935, ON), E(13933, OFF), E(13931, OFF), E(18254, OFF),
-		E(20749, ON),
+		E(20750, ON), E(20749, OFF),
 		E(8423, OFF),
 		E(250937, ON), E(13444, ON), E(20520, ON), E(12662, OFF), E(13443, OFF), E(13446, OFF),
 	},
@@ -475,7 +477,7 @@ local ROLE_PROFILES = {
 		E(274276, ON), E(274273, OFF), E(13511, ON, { raids = ONY }),
 		E(250333, ON), E(250341, ON), E(20007, OFF), E(250337, OFF), E(13447, OFF),
 		E(249870, ON), E(18254, OFF),
-		E(20748, ON),
+		E(20747, ON), E(20748, OFF),
 		E(8423, OFF), E(8424, OFF),
 		E(250949, ON), E(13444, ON, { perBoss = 2, trash = 2 }), E(20520, ON), E(12662, OFF), E(13443, OFF), E(18253, OFF),
 	},

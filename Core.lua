@@ -268,6 +268,27 @@ local MIGRATIONS = {
 		end
 	end,
 	greaterStrengthTanks = addNewDefault("9206"),
+	-- Brilliant oils aren't in WoW Forever yet: lists that ticked one get the oil you can buy
+	foreverOils = function(state, specKey)
+		if not specKey then
+			return
+		end
+		for brilliant, now in pairs({ ["20749"] = "20750", ["20748"] = "20747" }) do
+			local b = state.items[brilliant]
+			local inDefaults = false
+			for _, e in ipairs(ns.BuildDefaultProfile(specKey)) do
+				inDefaults = inDefaults or e.key == now
+			end
+			if inDefaults and not state.items[now] then
+				state.nextPos = state.nextPos or 1
+				state.items[now] = { on = b ~= nil and b.on ~= false, pos = b and b.pos and (b.pos - 0.5) or state.nextPos }
+				state.nextPos = state.nextPos + 1
+				if b and b.on ~= false then
+					b.on = false
+				end
+			end
+		end
+	end,
 	-- class reagents arrive on existing lists the way a new list gets them
 	classReagents = function(state, specKey)
 		local spec = specKey and ns.SPECS[specKey]
