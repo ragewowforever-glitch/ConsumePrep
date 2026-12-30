@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: when you dual wield, the check now covers both hands. Use and Refresh put the stone or oil on the hand that needs it (the bare one first, else the one running out).
+
 ## v0.6.2
 
 ### New

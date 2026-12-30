@@ -2403,6 +2403,19 @@ function ns.ReadWeaponEnchants()
 	return res
 end
 
+-- True when the off-hand slot holds a weapon (not a shield or a held-in-off-hand item).
+function ns.OffhandIsWeapon()
+	if not GetInventoryItemID then
+		return false
+	end
+	local ok, id = pcall(GetInventoryItemID, "player", 17)
+	if not ok or type(id) ~= "number" then
+		return false
+	end
+	local classID = select(6, C_Item.GetItemInfoInstant(id))
+	return classID == 2
+end
+
 -- Which item made a temporary weapon enchant: known enchant IDs, plus ones learned when you
 -- use a weapon item (the enchant that appears right after).
 ns.WEAPON_ENCHANTS = {
@@ -2473,19 +2486,33 @@ function ns.BuildSelfCheck(specKey, raidKey)
 			end
 			-- weapon buffs are checked per hand
 			if g == "weapon" or g == "poison" then
-				local slot = 16
-				local wantOH = (group.used[1].mult or 1) >= 2
-				local remaining = weapons[slot]
-				if wantOH and remaining and not weapons[17] then
-					remaining, slot = nil, 17
-				elseif wantOH and weapons[17] and remaining then
-					remaining = math.min(remaining, weapons[17])
+				-- both hands when you hold a weapon in the off hand (or the row says x2)
+				local hands = { 16 }
+				if ns.OffhandIsWeapon() or (group.used[1].mult or 1) >= 2 then
+					hands[2] = 17
+				end
+				-- the hand to use the item on: an empty one first, else the one running out first
+				local slot, remaining, anyOn
+				for _, h in ipairs(hands) do
+					local r = weapons[h]
+					if r then
+						anyOn = anyOn or h
+						if remaining ~= false and (not remaining or r < remaining) then
+							slot, remaining = h, r
+						end
+					elseif remaining ~= false then
+						slot, remaining = h, false
+					end
 				end
 				entry.slot = slot
+				entry.hands = #hands
 				if remaining then
 					local def = weaponDef(all, weapons.enchant[slot])
 					entry.active = { def = def, remaining = remaining }
 					entry.label = def.unknown and group.used[1].displayName or def.displayName
+				elseif anyOn then
+					-- one hand done, the other still bare
+					entry.label = (group.used[1].displayName or "Weapon") .. (slot == 17 and " (off hand)" or " (main hand)")
 				end
 			else
 				for _, d in ipairs(all) do

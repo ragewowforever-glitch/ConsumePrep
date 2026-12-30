@@ -1353,6 +1353,26 @@ do -- weapon enchants: the right stone, per hand
 	e = weaponEntry()
 	check(e.active.def.id == 12404, "learned enchant ID")
 	ns.db.learned.enchant = nil
+	-- dual wield with a x1 stone: the off hand is checked too
+	ns.SetSpecFields(spec, "18262", { on = false })
+	local realInv, realInstant = GetInventoryItemID, C_Item.GetItemInfoInstant
+	GetInventoryItemID = function(_, slot) return slot == 17 and 99001 or nil end
+	C_Item.GetItemInfoInstant = function(id) if id == 99001 then return id, "Weapon", "Swords", "INVTYPE_WEAPON", 1, 2, 7 end return realInstant(id) end
+	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, false end
+	e = weaponEntry()
+	check(e and not e.active and e.slot == 17 and e.hands == 2, "dual wield: bare off hand is the one to use the stone on")
+	check(e.label:find("off hand"), "label says off hand: " .. tostring(e.label))
+	GetWeaponEnchantInfo = function() return true, 1200000, 0, 1643, true, 200000, 0, 1643 end
+	e = weaponEntry()
+	check(e.active and e.slot == 17 and e.status == "expiring", "dual wield: refresh the hand running out first")
+	GetWeaponEnchantInfo = function() return false, nil, nil, nil, false end
+	e = weaponEntry()
+	check(e and e.slot == 16, "dual wield: nothing applied, start with the main hand")
+	GetInventoryItemID = function() return nil end
+	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, false end
+	e = weaponEntry()
+	check(e.active and e.slot == 16 and e.hands == 1, "no off-hand weapon: main hand only")
+	GetInventoryItemID, C_Item.GetItemInfoInstant = realInv, realInstant
 	GetWeaponEnchantInfo = nil
 end
 
