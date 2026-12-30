@@ -1598,36 +1598,36 @@ local SP_GROUPS = {
 }
 local SP_W, SP_ROW = 236, 16
 
-local function CreateStatsPanel()
-	SP = Panel(CV, "ConsumePrepStatsPanel")
-	SP:SetWidth(SP_W)
-	SP:EnableMouse(true)
-	SP.title = Text(SP, "GameFontNormal", "Your stats")
-	SP.title:SetPoint("TOPLEFT", 12, -10)
-	SP.spec = Text(SP, "GameFontDisableSmall", "")
-	SP.spec:SetPoint("TOPLEFT", 12, -26)
-	SP.spec:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
-	SP.spec:SetJustifyH("LEFT")
-	SP.spec:SetWordWrap(false)
+local function CreateStatsPanel(parent, name)
+	local P = Panel(parent, name)
+	P:SetWidth(SP_W)
+	P:EnableMouse(true)
+	P.title = Text(P, "GameFontNormal", "Your stats")
+	P.title:SetPoint("TOPLEFT", 12, -10)
+	P.spec = Text(P, "GameFontDisableSmall", "")
+	P.spec:SetPoint("TOPLEFT", 12, -26)
+	P.spec:SetPoint("RIGHT", P, "RIGHT", -10, 0)
+	P.spec:SetJustifyH("LEFT")
+	P.spec:SetWordWrap(false)
 	local function colHead(text, x)
-		local fs = Text(SP, "GameFontNormalSmall", text)
-		fs:SetPoint("TOPRIGHT", SP, "TOPLEFT", x, -46)
+		local fs = Text(P, "GameFontNormalSmall", text)
+		fs:SetPoint("TOPRIGHT", P, "TOPLEFT", x, -46)
 		fs:SetJustifyH("RIGHT")
 		return fs
 	end
 	colHead("No buffs", 150)
 	colHead("Planned", SP_W - 12)
-	SP.rows, SP.heads = {}, {}
+	P.rows, P.heads = {}, {}
 	local y = -64
 	for _, g in ipairs(SP_GROUPS) do
-		local h = Text(SP, "GameFontNormalSmall", "|cffffd100" .. g[1] .. "|r")
+		local h = Text(P, "GameFontNormalSmall", "|cffffd100" .. g[1] .. "|r")
 		h:SetPoint("TOPLEFT", 12, y)
-		SP.heads[#SP.heads + 1] = h
+		P.heads[#P.heads + 1] = h
 		y = y - SP_ROW
 		for _, stat in ipairs(g[2]) do
-			local r = CreateFrame("Frame", nil, SP)
+			local r = CreateFrame("Frame", nil, P)
 			r:SetPoint("TOPLEFT", 10, y)
-			r:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
+			r:SetPoint("RIGHT", P, "RIGHT", -10, 0)
 			r:SetHeight(SP_ROW)
 			local hl = r:CreateTexture(nil, "HIGHLIGHT")
 			hl:SetAllPoints()
@@ -1655,16 +1655,17 @@ local function CreateStatsPanel()
 				GameTooltip:Show()
 			end)
 			r:SetScript("OnLeave", GameTooltip_Hide)
-			SP.rows[#SP.rows + 1] = r
+			P.rows[#P.rows + 1] = r
 			y = y - SP_ROW
 		end
 		y = y - 6
 	end
-	SP.note = Text(SP, "GameFontDisableSmall", "")
-	SP.note:SetPoint("TOPLEFT", 12, y - 4)
-	SP.note:SetPoint("RIGHT", SP, "RIGHT", -10, 0)
-	SP.note:SetJustifyH("LEFT")
-	SP:SetHeight(-y + 60)
+	P.note = Text(P, "GameFontDisableSmall", "")
+	P.note:SetPoint("TOPLEFT", 12, y - 4)
+	P.note:SetPoint("RIGHT", P, "RIGHT", -10, 0)
+	P.note:SetJustifyH("LEFT")
+	P:SetHeight(-y + 60)
+	return P
 end
 
 local function placeStatsPanel()
@@ -1695,16 +1696,20 @@ function UI.RefreshCoverageStats(spec, raid)
 		return
 	end
 	if not SP then
-		CreateStatsPanel()
+		SP = CreateStatsPanel(CV, "ConsumePrepStatsPanel")
 	end
 	placeStatsPanel()
 	SP:Show()
+	UI.FillStatsPanel(SP, spec, raid)
+end
+
+function UI.FillStatsPanel(P, spec, raid)
 	local ok, cmp = pcall(ns.Stats.Compare, spec, raid)
 	local specDef = ns.SPECS[spec]
 	local _, myClass = UnitClass("player")
-	SP.spec:SetText(ns.SpecLabel(spec) .. (raid and ns.RaidByKey(raid) and ("  -  " .. ns.RaidByKey(raid).name) or ""))
+	P.spec:SetText(ns.SpecLabel(spec) .. (raid and ns.RaidByKey(raid) and ("  -  " .. ns.RaidByKey(raid).name) or ""))
 	if not ok or not cmp then
-		SP.note:SetText("Stats aren't available right now.")
+		P.note:SetText("Stats aren't available right now.")
 		return
 	end
 	-- the role's stats bright, the others dim
@@ -1713,7 +1718,7 @@ function UI.RefreshCoverageStats(spec, raid)
 	for _, k in ipairs(role) do
 		main[k] = true
 	end
-	for _, r in ipairs(SP.rows) do
+	for _, r in ipairs(P.rows) do
 		local stat = r.stat
 		local fmt = fmtStat(stat)
 		r.fmt = fmt
@@ -1725,7 +1730,7 @@ function UI.RefreshCoverageStats(spec, raid)
 		r:SetAlpha(main[stat] and 1 or 0.5)
 	end
 	local other = specDef and specDef.class ~= myClass
-	SP.note:SetText(other and ("|cffffcc44Your character's stats, not a " .. ns.SpecLabel(spec) .. "'s.|r")
+	P.note:SetText(other and ("|cffffcc44Your character's stats, not a " .. ns.SpecLabel(spec) .. "'s.|r")
 		or (cmp.readable and "Green: higher with your plan. Hover a stat for details."
 			or "In combat buffs can't be read: 'No buffs' may include some."))
 end
@@ -1849,4 +1854,84 @@ function UI.RefreshCoverage()
 	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Hover a row for details.", filled, #slots,
 		clashes > 0 and string.format(", |cffff7766%d with two items that don't stack|r", clashes) or "",
 		open > 0 and string.format(", |cffffcc44%d empty|r", open) or ""))
+end
+
+-------------------------------------------------------------------------------------------
+-- The same stats panel next to the character sheet (C). Settings > Look & feel, or its X.
+-------------------------------------------------------------------------------------------
+local CP
+local function charPanelWanted()
+	return ns.db and ns.db.settings and ns.db.settings.charStats ~= false
+end
+
+function UI.CharStatsPanel()
+	return CP
+end
+
+function UI.RefreshCharStats()
+	local cf = _G.CharacterFrame
+	if not cf or not cf:IsShown() or not charPanelWanted() then
+		if CP then
+			CP:Hide()
+		end
+		return
+	end
+	if not CP then
+		CP = CreateStatsPanel(cf, "ConsumePrepCharStats")
+		CP:SetFrameStrata("HIGH")
+		local close = CreateFrame("Button", nil, CP, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", 0, 0)
+		close:SetScript("OnClick", function()
+			ns.db.settings.charStats = false
+			CP:Hide()
+			ns.Print("Stats next to the character sheet are off. Settings > Look & feel turns them back on.")
+		end)
+		CP.title:SetText("ConsumePrep stats")
+	end
+	CP:ClearAllPoints()
+	CP:SetPoint("TOPLEFT", cf, "TOPRIGHT", 2, 0)
+	CP:Show()
+	UI.FillStatsPanel(CP, ns.GetCurrentSpec(), UI.ReadyRaid and UI.ReadyRaid() or nil)
+end
+
+do
+	local hooked = false
+	local function hook()
+		local cf = _G.CharacterFrame
+		if hooked or not cf then
+			return
+		end
+		hooked = true
+		cf:HookScript("OnShow", function()
+			UI.RefreshCharStats()
+		end)
+		cf:HookScript("OnHide", function()
+			if CP then
+				CP:Hide()
+			end
+		end)
+	end
+	hook()
+	-- buffs and gear change the numbers: refresh while it's open (at most twice a second)
+	local ev = CreateFrame("Frame")
+	ev:RegisterEvent("PLAYER_LOGIN")
+	ev:RegisterEvent("UNIT_AURA")
+	ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+	local pending = false
+	ev:SetScript("OnEvent", function(_, event, unit)
+		if event == "PLAYER_LOGIN" then
+			hook()
+			return
+		end
+		if event == "UNIT_AURA" and unit ~= "player" then
+			return
+		end
+		if CP and CP:IsShown() and not pending then
+			pending = true
+			C_Timer.After(0.5, function()
+				pending = false
+				UI.RefreshCharStats()
+			end)
+		end
+	end)
 end

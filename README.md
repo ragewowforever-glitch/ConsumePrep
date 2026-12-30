@@ -74,7 +74,8 @@ it sends for.
     Click a slot to toggle it, right-click to choose its items.
   - *Your stats*: a panel next to the window, like the character sheet: Strength, Agility, attack
     power, health, mana, crit, spell damage... without buffs and with your plan (an estimate from
-    your character's current numbers). Untick *Show stats* to hide it.
+    your character's current numbers). Untick *Show stats* to hide it. The same panel opens next
+    to the game's character sheet (C); its X or Settings > Look & feel turns that off.
   - Group buffs: tick the ones you'll have, or *Follow my group* to read the classes in your group
     (one blessing per paladin, so three paladins give Kings, Might and Wisdom). Consumables a group
     buff replaces (Intellect, Spirit, Stamina scrolls and elixirs) are marked not needed and aren't

@@ -2037,6 +2037,20 @@ do -- stats: without buffs and with the plan
 	ns.UI.RefreshCoverage()
 	check(ns.UI.StatsPanel() and not ns.UI.StatsPanel():IsShown(), "Show stats unticked hides it")
 	ns.db.settings.coverageStats = nil
+	-- the same panel next to the character sheet
+	local cf = CreateFrame("Frame", "CharacterFrame", UIParent)
+	_G.CharacterFrame = cf
+	cf:Show()
+	ns.UI.RefreshCharStats()
+	check(ns.UI.CharStatsPanel() and ns.UI.CharStatsPanel():IsShown(), "stats next to the character sheet")
+	ns.db.settings.charStats = false
+	ns.UI.RefreshCharStats()
+	check(not ns.UI.CharStatsPanel():IsShown(), "and off in Settings")
+	ns.db.settings.charStats = nil
+	cf:Hide()
+	ns.UI.RefreshCharStats()
+	check(not ns.UI.CharStatsPanel():IsShown(), "hidden with the character sheet")
+	_G.CharacterFrame = nil
 	ns.UI.SelectTab(1)
 	ns.db.settings.assumeBuffs = saved
 	UnitStat, UnitAttackPower, UnitHealthMax, UnitPowerMax, GetCritChance = real[1], real[2], real[3], real[4], real[5]

@@ -534,6 +534,15 @@ function UI.BuildSettingsPage(outer)
 		showScale()
 		L.body:HookScript("OnShow", showScale)
 
+		L.check("Show ConsumePrep stats next to the character sheet", function()
+			return ns.db.settings.charStats ~= false
+		end, function(on)
+			ns.db.settings.charStats = on and true or false
+			if UI.RefreshCharStats then
+				UI.RefreshCharStats()
+			end
+		end, "Press C: your stats without buffs and with your plan (your spec, the raid you picked), next to the game's character sheet.")
+
 		L.heading("Preview")
 		cur = L.line(78)
 		local pv = Panel(L.body)
