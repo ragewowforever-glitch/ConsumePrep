@@ -53,6 +53,9 @@
 - **What's new** also opens when you open ConsumePrep, and a small icon next to the title shows
   there's something you haven't read (it stays even with the pop-up switched off).
 - The Auction House tab shows the ConsumePrep icon.
+- **Update notice**: when a guild or group member runs a newer ConsumePrep, you get one chat
+  line per session and a small green arrow next to the title (click it for the CurseForge
+  link). Settings > Notifications can switch it off.
 
 ### Fixed
 - The Add item list no longer shows writs and other items from another addon's item list

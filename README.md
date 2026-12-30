@@ -145,7 +145,7 @@ anything else.
 
 General (what you prepare for, Camp, profile and resets), Planning (buffer, subtract owned, bank
 and alts, level and profession filters), Look & feel (window size 70–200 %, tracker, minimap
-button), Notifications (ready check, expiry warnings), Usage log, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
+button), Notifications (ready check, expiry warnings, update notice), Usage log, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
 remembers its profile. **Reset** can reset one raid, one category, one spec or everything.
 
 ## Slash commands

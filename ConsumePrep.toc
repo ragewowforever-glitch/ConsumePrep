@@ -30,4 +30,5 @@ UIGuide.lua
 UIAuctionHouse.lua
 Widgets.lua
 Raid.lua
+Update.lua
 DBBuilder.lua

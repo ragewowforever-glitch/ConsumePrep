@@ -204,7 +204,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Junk.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "Raid.lua", "Update.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1978,6 +1978,34 @@ do -- setup CSV export / import round trip
 	check(s3.added == 1 and s3.unresolved == 1 and s3.categories == 1 and s3.skipped == 1, "custom rows, new category, unknown list skipped")
 	ns.ResetSpec(other)
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
+end
+
+do -- update notice: versions heard from guild and group members
+	local real, realPrint = ns.AddonVersion, ns.Print
+	local printed = {}
+	ns.Print = function(msg) printed[#printed + 1] = msg end
+	local sent = {}
+	C_ChatInfo.SendAddonMessage = function(prefix, text, ch) sent[#sent + 1] = { prefix, text, ch } end
+	ns.root.newestVersion = nil
+	ns.AddonVersion = function() return "@project-version@" end
+	check(not ns.Update.OnVersion("v:0.9.0") and not ns.Update.Send("GUILD"), "local copy: neither told nor announcing")
+	ns.AddonVersion = function() return "0.7.0" end
+	check(ns.Update.Send("GUILD") and sent[1][1] == "ConsumePrep" and sent[1][2] == "v:0.7.0", "announces its version")
+	check(not ns.Update.Send("GUILD"), "doesn't repeat itself within a minute")
+	check(not ns.Update.OnVersion("v:0.6.4") and not ns.Update.OnVersion("v:0.7.0") and not ns.Update.Newer(), "older or same version: nothing")
+	check(not ns.Update.OnVersion("v:9.0.0") and not ns.Update.OnVersion("hello"), "made-up versions are ignored")
+	check(ns.Update.OnVersion("v:0.7.2") and ns.Update.Newer() == "0.7.2" and #printed == 1, "newer version: told once")
+	ns.Update.OnVersion("v:0.8.0")
+	check(ns.Update.Newer() == "0.8.0" and #printed == 1, "keeps the newest, no second chat line")
+	ns.UI.UpdateNewsIcon()
+	check(_G.ConsumePrepFrame.update:IsShown(), "green arrow next to the title")
+	ns.db.settings.updateNotice = false
+	ns.UI.UpdateNewsIcon()
+	check(not _G.ConsumePrepFrame.update:IsShown(), "setting off: no arrow")
+	ns.db.settings.updateNotice = nil
+	ns.AddonVersion = function() return "0.8.0" end
+	check(not ns.Update.Newer() and ns.root.newestVersion == nil, "after updating the notice clears")
+	ns.AddonVersion, ns.Print, C_ChatInfo.SendAddonMessage = real, realPrint, nil
 end
 
 do -- what's new

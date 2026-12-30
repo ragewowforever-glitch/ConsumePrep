@@ -931,6 +931,21 @@ local function CreateMainFrame()
 	news:SetScript("OnLeave", GameTooltip_Hide)
 	news:Hide()
 	U.F.news = news
+	-- a newer release is out (heard from guild or group members running it)
+	local upd = IconButton(U.F, "Interface\\Buttons\\UI-MicroStream-Green", 14)
+	upd:SetPoint("LEFT", news, "RIGHT", 4, 0)
+	upd:SetScript("OnClick", function()
+		ns.Update.ShowLink()
+	end)
+	upd:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Update available", 0.4, 1, 0.4)
+		GameTooltip:AddLine("ConsumePrep " .. tostring(ns.Update.Newer()) .. " is out. Update it in the CurseForge app. Click for the link.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	upd:SetScript("OnLeave", GameTooltip_Hide)
+	upd:Hide()
+	U.F.update = upd
 
 	local close = CreateFrame("Button", nil, U.F, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
@@ -1409,7 +1424,16 @@ end
 
 function UI.UpdateNewsIcon()
 	if U.F and U.F.news then
-		U.F.news:SetShown(ns.HasUnreadNews())
+		local unread = ns.HasUnreadNews()
+		U.F.news:SetShown(unread)
+		local newer = ns.Update and ns.Update.Enabled() and ns.Update.Newer()
+		U.F.update:ClearAllPoints()
+		if unread then
+			U.F.update:SetPoint("LEFT", U.F.news, "RIGHT", 4, 0)
+		else
+			U.F.update:SetPoint("LEFT", U.F.news, "LEFT", 0, 0)
+		end
+		U.F.update:SetShown(newer and true or false)
 	end
 end
 

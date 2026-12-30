@@ -27,6 +27,8 @@ ns.WHATS_NEW = {
 				"|cffffd100Add item|r knows 745 WoW Forever consumables straight away. Plain food, enchants, writs, fishing gear, toys and other things that aren't raid consumables are gone." },
 			{ "Stacking done right",
 				"Warnings follow WoW Forever's rules: one crit elixir, one per stat, one Blasted Lands buff. Poisons stack with stones, oils go on the main hand only, and Feral and Enhancement get their stones back." },
+			{ "Never miss an update",
+				"When someone in your guild or group runs a newer ConsumePrep, a small green arrow next to the title (and one chat line) reminds you to update." },
 			{ "Simpler",
 				"|cffffd100Add item|r works without Edit mode, and the font picker is gone (Size still scales everything)." },
 		},

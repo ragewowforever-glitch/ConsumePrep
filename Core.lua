@@ -41,6 +41,7 @@ local DEFAULT_SETTINGS = {
 	hideHighLevel = true,
 	levelNotify = true,
 	whatsNewPopup = true,
+	updateNotice = true,
 	bosses = 8,
 	showTracker = true,
 	trackerShow = "always", -- "always" | "instance" (in instances or a group) | "missing"

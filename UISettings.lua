@@ -620,6 +620,7 @@ function UI.BuildSettingsPage(outer)
 		end, function(on)
 			st().whatsNewPopup = on
 		end, "A short list of new features the first time you log in after ConsumePrep updates.")
+		L.check("Tell me when a newer version is out", setting("updateNotice"), "Learned from guild and group members who run a newer ConsumePrep: one chat line per session and a small green arrow next to the title. Update it in the CurseForge app.")
 		L.check("Show the tutorial next time I open ConsumePrep", function()
 			return not ns.db.tutorialDone
 		end, function(on)
