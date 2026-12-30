@@ -1372,6 +1372,23 @@ do -- weapon enchants: the right stone, per hand
 	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, false end
 	e = weaponEntry()
 	check(e.active and e.slot == 16 and e.hands == 1, "no off-hand weapon: main hand only")
+	-- shopping: x2 for dual-wield specs, your own spec follows what you wear
+	local function need(sp, key)
+		for _, d in ipairs(ns.BuildPlan(sp, { hours = 1 })) do if d.key == key then return d end end
+	end
+	ns.SetSpecFields("ROGUE_COMBAT", "8928", { on = true })
+	local saveSpec = ns.GetCurrentSpec
+	ns.GetCurrentSpec = function() return "WARRIOR_ARMS" end
+	local p = need("ROGUE_COMBAT", "8928")
+	check(p and p.mult == 2 and p.multAuto, "rogue poisons counted for both hands")
+	ns.SetSpecFields("WARRIOR_ARMS", "12404", { on = true })
+	check(need("WARRIOR_ARMS", "12404").mult == 1, "two-hander: one stone")
+	GetInventoryItemID = function(_, slot) return (slot == 16 or slot == 17) and 99001 or nil end
+	p = need("WARRIOR_ARMS", "12404")
+	check(p.mult == 2 and p.need == 4, "your own spec holding two weapons: x2, got " .. tostring(p.need))
+	ns.SetSpecFields("WARRIOR_ARMS", "12404", { mult = 1 })
+	check(need("WARRIOR_ARMS", "12404").mult == 1, "a multiplier you set wins")
+	ns.GetCurrentSpec = saveSpec
 	GetInventoryItemID, C_Item.GetItemInfoInstant = realInv, realInstant
 	GetWeaponEnchantInfo = nil
 end

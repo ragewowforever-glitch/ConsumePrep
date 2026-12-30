@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.4
+
+- Shopping amounts count stones and poisons for both hands when you dual wield. Fury and rogues get x2 by default. For your own spec it follows what you have equipped. A multiplier you set yourself still wins.
+
 ## v0.6.3
 
 - Fix: when you dual wield, the check now covers both hands. Use and Refresh put the stone or oil on the hand that needs it (the bare one first, else the one running out).

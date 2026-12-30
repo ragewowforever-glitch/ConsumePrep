@@ -983,6 +983,11 @@ function ns.GetEffective(specKey, key, raidKey, generalOnly)
 			end
 		end
 	end
+	-- stones and poisons go on both hands when the spec dual wields (unless you set a multiplier)
+	if def.mult == nil and (def.stack == "weapon" or def.stack == "poison") and (tonumber(def.charges) or 1) <= 1
+		and ns.SpecDualWields(specKey) then
+		def.mult, def.multAuto = 2, true
+	end
 	def.on = entry.on ~= false
 	def.pos = entry.pos or 9999
 	if raidKey then
@@ -2416,6 +2421,19 @@ function ns.OffhandIsWeapon()
 	return classID == 2
 end
 
+-- Specs that usually hold two weapons. For your own spec what you have equipped decides.
+ns.DUAL_WIELD_SPECS = { WARRIOR_FURY = true, ROGUE_ASSA = true, ROGUE_COMBAT = true, ROGUE_SUB = true }
+
+function ns.SpecDualWields(specKey)
+	if ns.cdb and specKey == ns.GetCurrentSpec() and GetInventoryItemID then
+		local ok, mh = pcall(GetInventoryItemID, "player", 16)
+		if ok and type(mh) == "number" then
+			return ns.OffhandIsWeapon()
+		end
+	end
+	return ns.DUAL_WIELD_SPECS[specKey] == true
+end
+
 -- Which item made a temporary weapon enchant: known enchant IDs, plus ones learned when you
 -- use a weapon item (the enchant that appears right after).
 ns.WEAPON_ENCHANTS = {
@@ -2486,9 +2504,15 @@ function ns.BuildSelfCheck(specKey, raidKey)
 			end
 			-- weapon buffs are checked per hand
 			if g == "weapon" or g == "poison" then
-				-- both hands when you hold a weapon in the off hand (or the row says x2)
+				-- both hands when you hold a weapon in the off hand (what you wear decides)
 				local hands = { 16 }
-				if ns.OffhandIsWeapon() or (group.used[1].mult or 1) >= 2 then
+				local twoHands
+				if GetInventoryItemID then
+					twoHands = ns.OffhandIsWeapon()
+				else
+					twoHands = (group.used[1].mult or 1) >= 2
+				end
+				if twoHands then
 					hands[2] = 17
 				end
 				-- the hand to use the item on: an empty one first, else the one running out first

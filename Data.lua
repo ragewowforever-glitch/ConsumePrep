@@ -193,7 +193,7 @@ add(18254, "Runn Tum Tuber Surprise", "FOOD", "duration", { dur = 15, stack = "f
 add(21151, "Rumsey Rum Black Label", "FOOD", "duration", { dur = 15, stack = "alcohol", note = "+15 Stamina. Alcohol stacks with food." })
 
 -- Weapon enhancements (temporary enchants persist through death)
-add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+2% crit. Set multiplier to 2 if you dual wield." })
+add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+2% crit. Counted for both hands when you dual wield." })
 add(12404, "Dense Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Cheaper sharp weapon stone." })
 add(12643, "Dense Weightstone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Blunt weapons." })
 add(23122, "Consecrated Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+AP against undead." })
