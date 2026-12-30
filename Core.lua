@@ -39,6 +39,8 @@ local DEFAULT_SETTINGS = {
 	whatsNewPopup = true,
 	bosses = 8,
 	showTracker = true,
+	trackerShow = "always", -- "always" | "instance" (in instances or a group) | "missing"
+	trackerHideCombat = false,
 	trackerLocked = false,
 	showMinimap = true,
 	checkRaid = "HS",
@@ -64,7 +66,7 @@ local PROFILE_KEYS = {
 	overrides = true, specs = true, collapsed = true, raidExpanded = true,
 }
 -- Display settings that stay the same when you switch profile.
-local DISPLAY_SETTINGS = { "showTracker", "trackerLocked", "showMinimap", "checkRaid", "uiScale", "fontFace", "fontStyle" }
+local DISPLAY_SETTINGS = { "showTracker", "trackerShow", "trackerHideCombat", "trackerLocked", "showMinimap", "checkRaid", "uiScale", "fontFace", "fontStyle" }
 
 local function initProfile(p)
 	p.settings = p.settings or {}
@@ -2603,41 +2605,70 @@ function ns.BuildSelfCheck(specKey, raidKey)
 			for _, d in ipairs(group.alts) do
 				all[#all + 1] = d
 			end
-			-- weapon buffs are checked per hand
+			-- what to use from the bags: an item you ticked, else a weaker version of one you carry
+			-- (unticked items are never suggested: unticked means you don't want it)
+			local function pickUse(e)
+				for _, d in ipairs(group.used) do
+					if d.id and (ns.bagCounts[d.id] or 0) > 0 then
+						e.use, e.useCount, e.useIsAlt = d, ns.bagCounts[d.id], false
+						return
+					end
+				end
+				local unticked = {}
+				for _, d in ipairs(group.alts) do
+					if d.id then
+						unticked[d.id] = true
+					end
+				end
+				for _, d in ipairs(group.used) do
+					for _, alt in ipairs(ns.Alternatives(d.id) or {}) do
+						if alt ~= d.id and not unticked[alt] and (ns.bagCounts[alt] or 0) > 0 then
+							local name = (ns.Database and ns.Database.Name(alt)) or ns.ALT_NAMES[alt] or ("item:" .. alt)
+							e.use = { id = alt, key = tostring(alt), name = name, displayName = ns.ItemName({ id = alt, name = name }) }
+							e.useCount, e.useIsAlt = ns.bagCounts[alt], true
+							return
+						end
+					end
+				end
+			end
+			local function finish(e)
+				pickUse(e)
+				if e.active then
+					local rem = e.active.remaining
+					e.status = (rem and rem < EXPIRING) and "expiring" or "active"
+				else
+					e.status = e.use and "missing" or "none"
+				end
+				result[#result + 1] = e
+			end
+			-- weapon buffs are checked per hand: one row each when you hold two weapons
 			if g == "weapon" or g == "poison" then
-				-- both hands when you hold a weapon in the off hand (what you wear decides)
-				local hands = { 16 }
 				local twoHands
 				if GetInventoryItemID then
 					twoHands = ns.OffhandIsWeapon()
 				else
 					twoHands = (group.used[1].mult or 1) >= 2
 				end
-				if twoHands then
-					hands[2] = 17
-				end
-				-- the hand to use the item on: an empty one first, else the one running out first
-				local slot, remaining, anyOn
+				local hands = twoHands and { 16, 17 } or { 16 }
 				for _, h in ipairs(hands) do
+					local e = entry
+					if h == 17 then
+						e = { group = g, label = group.used[1].displayName, used = group.used, hand = 17 }
+					end
+					e.slot, e.hands = h, #hands
+					local base = group.used[1].displayName or "Weapon"
 					local r = weapons[h]
 					if r then
-						anyOn = anyOn or h
-						if remaining ~= false and (not remaining or r < remaining) then
-							slot, remaining = h, r
-						end
-					elseif remaining ~= false then
-						slot, remaining = h, false
+						local def = weaponDef(all, weapons.enchant[h])
+						e.active = { def = def, remaining = r }
+						e.label = def.unknown and base or def.displayName
+					else
+						e.label = base
 					end
-				end
-				entry.slot = slot
-				entry.hands = #hands
-				if remaining then
-					local def = weaponDef(all, weapons.enchant[slot])
-					entry.active = { def = def, remaining = remaining }
-					entry.label = def.unknown and group.used[1].displayName or def.displayName
-				elseif anyOn then
-					-- one hand done, the other still bare
-					entry.label = (group.used[1].displayName or "Weapon") .. (slot == 17 and " (off hand)" or " (main hand)")
+					if twoHands then
+						e.label = e.label .. (h == 17 and " (off hand)" or " (main hand)")
+					end
+					finish(e)
 				end
 			else
 				for _, d in ipairs(all) do
@@ -2650,23 +2681,8 @@ function ns.BuildSelfCheck(specKey, raidKey)
 						break
 					end
 				end
+				finish(entry)
 			end
-			-- what to use from the bags: only items you ticked (unticked = you don't want it)
-			for _, d in ipairs(group.used) do
-				if d.id and (ns.bagCounts[d.id] or 0) > 0 then
-					entry.use = d
-					entry.useCount = ns.bagCounts[d.id]
-					entry.useIsAlt = not d.on
-					break
-				end
-			end
-			if entry.active then
-				local rem = entry.active.remaining
-				entry.status = (rem and rem < EXPIRING) and "expiring" or "active"
-			else
-				entry.status = entry.use and "missing" or "none"
-			end
-			result[#result + 1] = entry
 		end
 	end
 	return result

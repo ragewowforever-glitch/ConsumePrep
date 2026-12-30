@@ -3908,6 +3908,40 @@ function UI.BuildSettingsPage(outer)
 
 		L.heading("On screen")
 		local _, ty = L.check("Show buff tracker on screen", setting("showTracker", ns.UpdateWidgets), "A small bar showing Flask 1/1, Elixirs 2/2, Food... Hover for what's missing, click to open the quick check, drag to move.")
+		do -- when it shows
+			local c2 = L.line(28)
+			local t = Text(L.body, "GameFontHighlightSmall", "Show it")
+			t:SetPoint("TOPLEFT", 30, c2 - 6)
+			local modes = {
+				{ key = "always", name = "Always" },
+				{ key = "instance", name = "In instances and groups" },
+				{ key = "missing", name = "Only when something is missing" },
+			}
+			local b = Button(L.body, "", 230, 22)
+			b:SetPoint("TOPLEFT", 90, c2)
+			b:SetScript("OnClick", function(self)
+				OpenMenu(self, function(_, root)
+					for _, m in ipairs(modes) do
+						root:CreateRadio(m.name, function()
+							return (st().trackerShow or "always") == m.key
+						end, function()
+							st().trackerShow = m.key
+							ns.UpdateWidgets()
+							UI.RefreshSettings()
+						end)
+					end
+				end)
+			end)
+			S.updaters[#S.updaters + 1] = function()
+				local cur = st().trackerShow or "always"
+				for _, m in ipairs(modes) do
+					if m.key == cur then
+						b:SetText(m.name .. "  v")
+					end
+				end
+			end
+		end
+		L.check("Hide it in combat", setting("trackerHideCombat", ns.UpdateWidgets), "Buffs can't be read in combat anyway; it comes back when combat ends.", 24)
 		L.check("Lock it in place", setting("trackerLocked", ns.UpdateWidgets), "Stop the tracker from being dragged.", 24)
 		local resetPos = Button(L.body, "Reset position", 110, 20)
 		resetPos:SetPoint("TOPLEFT", 300, ty - 2)

@@ -276,6 +276,9 @@ end
 
 local function createPanel()
 	QP = CreateFrame("Frame", "ConsumePrepQuickCheck", UIParent, "BackdropTemplate")
+	if ns.UI and ns.UI.ScaleFrame then
+		ns.UI.ScaleFrame(QP)
+	end
 	QP:SetSize(QP_W, 100)
 	QP:SetFrameStrata("HIGH")
 	QP:SetClampedToScreen(true)
@@ -363,9 +366,11 @@ local function layoutQuickUse()
 			if cx and cy then
 				n = n + 1
 				local b = getQuickUse(n)
+				-- the button takes the panel's size (Settings > Look > Size) and sits on its row
 				local scale = (r.usePH:GetEffectiveScale() or uiScale) / uiScale
+				b:SetScale(scale)
 				b:ClearAllPoints()
-				b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx * scale, cy * scale)
+				b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx, cy)
 				b:SetAttribute("item", "item:" .. e.use.id)
 				b:SetAttribute("target-slot", e.slot)
 				b.def = e.use
@@ -472,6 +477,13 @@ function Tracker.OnCombatStart()
 	for _, b in ipairs(quickUse) do
 		b:Hide()
 	end
+	if T and ns.db.settings.trackerHideCombat and not Tracker.preview then
+		T:Hide()
+		if QP then
+			QP:Hide()
+		end
+		return
+	end
 	if QP and QP:IsShown() then
 		staleInCombat = true
 		Tracker.RefreshPanel()
@@ -527,6 +539,10 @@ end
 
 local function createTracker()
 	T = CreateFrame("Frame", "ConsumePrepTracker", UIParent, "BackdropTemplate")
+	-- follows Settings > Look > Size, like the main window
+	if ns.UI and ns.UI.ScaleFrame then
+		ns.UI.ScaleFrame(T)
+	end
 	T:SetSize(120, CELL_H + PAD * 2)
 	T:SetFrameStrata("MEDIUM")
 	T:SetClampedToScreen(true)
@@ -648,7 +664,6 @@ function Tracker.Update()
 	if not T then
 		createTracker()
 	end
-	T:Show()
 	local cells = lastCells
 	local raidKey = ns.CheckRaidKey()
 	local raid = ns.RaidByKey(raidKey)
@@ -687,12 +702,35 @@ function Tracker.Update()
 	T.empty:SetShown(#cells == 0)
 	T:SetWidth(#cells > 0 and (PAD * 2 + 2 + LABEL_W + #cells * CELL_W) or 170)
 	T:SetAlpha(staleInCombat and 0.7 or 1)
+	T:SetShown(Tracker.ShouldShow(allUp and #cells > 0))
+	if not T:IsShown() and QP then
+		QP:Hide()
+	end
 	if allUp and #cells > 0 then
 		T.accent:SetColorTexture(0.36, 1, 0.56, 0.9)
 	else
 		T.accent:SetColorTexture(1, 0.4, 0.35, 0.9)
 	end
 	Tracker.RefreshPanel(lastEntries)
+end
+
+-- When the tracker is on screen (Settings > On screen > Show).
+function Tracker.ShouldShow(allUp)
+	if Tracker.preview then
+		return true
+	end
+	local s = ns.db.settings
+	if s.trackerHideCombat and (ns.inCombat or InCombatLockdown()) then
+		return false
+	end
+	local mode = s.trackerShow or "always"
+	if mode == "instance" then
+		local inInstance, kind = IsInInstance and IsInInstance()
+		return (inInstance and kind ~= "none") or (IsInGroup and IsInGroup()) or false
+	elseif mode == "missing" then
+		return not allUp
+	end
+	return true
 end
 
 local pending = false

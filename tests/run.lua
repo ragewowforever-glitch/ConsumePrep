@@ -535,12 +535,13 @@ do
 	weaponEnchant = { true, 1800000, 0, 0, false }
 	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
 	for _, e in ipairs(entries) do
-		if e.group == "weapon" then check(e.status ~= "active" and e.slot == 17, "dual wield: off hand still missing") end
+		if e.group == "weapon" and e.slot == 17 then check(e.status ~= "active", "dual wield: off hand still missing") end
+		if e.group == "weapon" and e.slot == 16 then check(e.status == "active", "dual wield: main hand done") end
 	end
 	weaponEnchant = { true, 1800000, 0, 0, true, 1700000, 0, 0 }
 	entries = ns.BuildSelfCheck("WARRIOR_FURY", "ONY")
 	for _, e in ipairs(entries) do
-		if e.group == "weapon" then check(e.status == "active" and math.floor(e.active.remaining) == 1700, "both hands enchanted, shortest time shown") end
+		if e.group == "weapon" and e.slot == 17 then check(e.status == "active" and math.floor(e.active.remaining) == 1700, "off hand's own time shown") end
 	end
 
 	-- Natural flask buff named without "Flask of"
@@ -1392,12 +1393,19 @@ do -- weapon enchants: the right stone, per hand
 	local spec = "WARRIOR_FURY"
 	ns.SetSpecFields(spec, "18262", { on = true })
 	ns.SetSpecFields(spec, "12404", { on = true })
-	local function weaponEntry()
-		for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do if e.group == "weapon" then return e end end
+	-- one row per hand when you dual wield; slot picks which (default: main hand)
+	local function weaponEntry(slot)
+		local n = 0
+		for _, e in ipairs(ns.BuildSelfCheck(spec, "HS")) do
+			if e.group == "weapon" then
+				n = n + 1
+				if e.slot == (slot or 16) then return e, n end
+			end
+		end
 	end
 	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, true, 240000, 0, 1643 end
 	local e = weaponEntry()
-	check(e and e.active and e.active.def.id == 12404 and e.label == "Dense Sharpening Stone", "Dense Sharpening Stone recognised, not the first stone on the list")
+	check(e and e.active and e.active.def.id == 12404 and e.label:find("^Dense Sharpening Stone"), "Dense Sharpening Stone recognised, not the first stone on the list")
 	GetWeaponEnchantInfo = function() return true, 240000, 0, 9999, true, 240000, 0, 9999 end
 	e = weaponEntry()
 	check(e and e.active and e.active.def.unknown, "unknown enchant isn't claimed as a listed stone")
@@ -1411,15 +1419,17 @@ do -- weapon enchants: the right stone, per hand
 	GetInventoryItemID = function(_, slot) return slot == 17 and 99001 or nil end
 	C_Item.GetItemInfoInstant = function(id) if id == 99001 then return id, "Weapon", "Swords", "INVTYPE_WEAPON", 1, 2, 7 end return realInstant(id) end
 	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, false end
-	e = weaponEntry()
-	check(e and not e.active and e.slot == 17 and e.hands == 2, "dual wield: bare off hand is the one to use the stone on")
-	check(e.label:find("off hand"), "label says off hand: " .. tostring(e.label))
+	local mh, rows = weaponEntry(16)
+	local oh = weaponEntry(17)
+	check(mh and mh.active and oh and not oh.active and oh.hands == 2, "dual wield: one row per hand, off hand bare")
+	check(oh.label:find("off hand") and mh.label:find("main hand"), "rows say which hand: " .. tostring(oh.label))
+	local _, total = weaponEntry(17)
+	check(total == 2, "two weapon rows, so the tracker shows 1/2")
 	GetWeaponEnchantInfo = function() return true, 1200000, 0, 1643, true, 200000, 0, 1643 end
-	e = weaponEntry()
-	check(e.active and e.slot == 17 and e.status == "expiring", "dual wield: refresh the hand running out first")
+	oh = weaponEntry(17)
+	check(oh.active and oh.status == "expiring" and weaponEntry(16).status == "active", "dual wield: the off hand runs out, the main hand is fine")
 	GetWeaponEnchantInfo = function() return false, nil, nil, nil, false end
-	e = weaponEntry()
-	check(e and e.slot == 16, "dual wield: nothing applied, start with the main hand")
+	check(weaponEntry(16) and not weaponEntry(16).active and not weaponEntry(17).active, "dual wield: nothing applied, both hands missing")
 	GetInventoryItemID = function() return nil end
 	GetWeaponEnchantInfo = function() return true, 240000, 0, 1643, false end
 	e = weaponEntry()
@@ -1498,6 +1508,42 @@ do -- raids by instance ID, any language
 	check(ns.InstanceRaidKey() == "BD" and ns.root.instances[99124] == "BD", "English name learns the instance ID")
 	ns.root.instances[99123], ns.root.instances[99124] = nil, nil
 	GetInstanceInfo = real
+end
+
+do -- out of the ticked item: a weaker version you carry is offered, unticked items never
+	local spec = "WARRIOR_ARMS"
+	ns.SetSpecFields(spec, "18262", { on = true })
+	ns.SetSpecFields(spec, "12404", { on = false })
+	local saved = {}
+	for k, v in pairs(ns.bagCounts) do saved[k] = v end
+	wipe(ns.bagCounts)
+	ns.bagCounts[7964] = 4
+	ns.bagCounts[12404] = 9
+	local e
+	for _, x in ipairs(ns.BuildSelfCheck(spec, "HS")) do if x.group == "weapon" then e = x end end
+	check(e and e.use and e.use.id == 7964 and e.useIsAlt and e.status == "missing", "weaker version (Solid stone) offered, not the unticked Dense stone")
+	wipe(ns.bagCounts)
+	for k, v in pairs(saved) do ns.bagCounts[k] = v end
+end
+
+do -- tracker: when it shows
+	local Tr, s = ns.Tracker, ns.db.settings
+	local realInst, realGroup = IsInInstance, IsInGroup
+	IsInInstance = function() return false, "none" end
+	IsInGroup = function() return false end
+	s.trackerShow = "always"
+	check(Tr.ShouldShow(true), "always: shown")
+	s.trackerShow = "instance"
+	check(not Tr.ShouldShow(false), "instance mode: hidden in the open world")
+	IsInGroup = function() return true end
+	check(Tr.ShouldShow(false), "instance mode: shown in a group")
+	s.trackerShow = "missing"
+	check(not Tr.ShouldShow(true) and Tr.ShouldShow(false), "missing mode: only when something is missing")
+	s.trackerShow, s.trackerHideCombat = "always", true
+	ns.inCombat = true
+	check(not Tr.ShouldShow(false), "hidden in combat when asked")
+	ns.inCombat, s.trackerHideCombat = false, false
+	IsInInstance, IsInGroup = realInst, realGroup
 end
 
 do -- spec defaults for weapon buffs, data durations
