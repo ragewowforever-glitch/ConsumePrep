@@ -4,6 +4,24 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.7.0",
+		date = "30 Dec 2026",
+		items = {
+			{ "One raid everywhere",
+				"Pick a raid once (on any tab or the tracker) and Prepare, Readiness, Check, the tracker and |cffffd100Send|r all follow it. Inside a raid it's picked for you." },
+			{ "A smarter tracker",
+				"Show it always, only in instances and groups, or only when something is missing, and hide it in combat. With two weapons each hand counts. Out of your usual stone? It offers a weaker one you carry." },
+			{ "Any client language",
+				"Raids, buffs and tooltips are recognised in every client language. In a raid ConsumePrep doesn't know yet, pick it once and it's remembered." },
+			{ "Share your setup",
+				"Settings > Import / Export: |cffffd100Export setup|r copies your whole list (raid changes and your own items included) for a friend to paste in." },
+			{ "Smoother Auction House",
+				"|cffffd100Buy|r fills in the right item and amount every time, and scanning no longer gets stuck or clashes with your own searches." },
+			{ "Simpler",
+				"|cffffd100Add item|r works without Edit mode, Camp is off unless you want it, and the font picker is gone (Size still scales everything)." },
+		},
+	},
+	{
 		version = "0.6.0",
 		date = "30 Dec 2026",
 		items = {

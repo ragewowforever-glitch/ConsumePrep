@@ -69,7 +69,7 @@ so you don't plan more than you can drink.
 
 - Create, rename and reorder categories; change any amount, duration or the raids an item is for.
 - Search and category filters on every tab.
-- Profiles, a resizable window you can scale up to 200 %, and your choice of font and style.
+- Profiles, and a resizable window you can scale up to 200 %.
 - Import a plain-text list (`12x Major Mana Potion`, item links, `[Category]` headers) or export
   yours to share with your guild.
 - A short **guided tutorial** walks you through it the first time.

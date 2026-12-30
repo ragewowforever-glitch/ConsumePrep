@@ -133,7 +133,7 @@ UI.SETTINGS_SECTIONS = {
 	{ key = "planning", name = "Planning", icon = "Interface\\Icons\\INV_Potion_54",
 		desc = "How amounts are worked out, what counts as yours, and what's listed." },
 	{ key = "look", name = "Look & feel", icon = "Interface\\Icons\\INV_Misc_Gear_01",
-		desc = "Size, font and style of the window, the buff tracker and the minimap button." },
+		desc = "Size of the window, the buff tracker and the minimap button." },
 	{ key = "alerts", name = "Notifications", icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight",
 		desc = "What ConsumePrep tells you, and when." },
 	{ key = "database", name = "Item database", icon = "Interface\\Icons\\INV_Misc_Book_11",

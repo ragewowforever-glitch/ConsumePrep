@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **One raid for everything**: the raid you pick on any tab or on the tracker is used by Prepare,
+  Readiness, Check, the tracker and Send. Inside an instance it's picked for you; another pick
+  made inside wins until you leave. Send names the raid it sends for.
+- **Tracker options**: show it always, in instances and groups, or only when something is
+  missing; hide it in combat. It follows the window Size.
+- **Dual wield**: each hand gets its own row in Check and the quick check (1/2 on the tracker).
+- **Weaker version fallback**: if you're out of the ticked item, Use offers a weaker version you
+  carry (Dense → Solid Sharpening Stone).
+- **Any client language**: raids by instance ID (`/cprep where` shows it), and localized buff,
+  tooltip and profession names.
+- **Export setup** (CSV) keeps per-hour amounts, raid limits and your own items. Import takes a
+  setup or a plain list.
+
+### Changed
+- **Add item** works without Edit mode. Counts say "ticked"; *Hide unticked items*.
+- **Camp** is off unless you turn it on (Settings > General), pick Leveling, or already had a camp
+  item ticked. Raiding is the first choice in the setup.
+- The font and style picker is gone; Size still scales the whole window.
+- Send follows *Subtract what I already own*.
+- Defaults: no sharpening stones for Enhancement and Feral; corrected durations and food notes.
+
+### Fixed
+- Use buttons no longer break when combat starts during a refresh.
+- Food and other items learn their buff only from a fresh buff you cast yourself.
+- Auction House: Buy fills in its own item and amount; scans recover from throttling and stop
+  when you search yourself; the tab is placed after late addon tabs.
+- Window: dialogs are solid, close with Esc and grow with their text; the window fits small
+  screens; the footer summary stays inside the window.
+- Import of lists with `x10`, Windows line breaks and indented headers.
+- Faster tracker and item search.
+- The item database only takes WoW Forever items.
+
 ## v0.6.4
 
 - Shopping amounts count stones and poisons for both hands when you dual wield. Fury and rogues get x2 by default. For your own spec it follows what you have equipped. A multiplier you set yourself still wins.
