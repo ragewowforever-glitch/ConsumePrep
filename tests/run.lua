@@ -2052,13 +2052,15 @@ do -- coverage and group buffs you count on
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do slots[sl.slot] = sl end
 	check(slots.stam.state == "open", "and unticked again")
 	check(not ns.UI.CoverageIsTicked(sug.key), "the menu's checkbox follows (not a stale copy)")
-	-- right-click unticks the slot
-	ns.UI.CoverageSetTicked(sug, true)
-	ns.UI.OpenCoverage()
+	-- left-click toggles: an empty slot gets its suggestion, a filled one is unticked
 	local tiles = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do tiles[sl.slot] = sl end
-	ns.UI.CoverageRightClick(tiles.stam)
-	check(not ns.UI.CoverageIsTicked(sug.key), "right-click unticks the slot")
+	local pick = tiles.stam.options[1] or tiles.stam.extra[1]
+	ns.UI.CoverageToggle(tiles.stam)
+	check(ns.UI.CoverageIsTicked(pick.key), "click on an empty slot ticks the suggestion")
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do tiles[sl.slot] = sl end
+	ns.UI.CoverageToggle(tiles.stam)
+	check(not ns.UI.CoverageIsTicked(pick.key), "click again unticks it")
 	local all = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end
 	check(all.int, "Show every slot shows it")

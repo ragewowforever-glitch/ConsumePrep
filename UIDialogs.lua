@@ -1239,8 +1239,9 @@ local function slotMenu(owner, sl)
 	end)
 end
 
--- Right-click: untick what fills the slot (your own items; a group buff stays).
-local function untickSlot(sl)
+-- Left-click: untick what fills the slot (your own items; a group buff stays), or, when
+-- nothing of yours is ticked, tick the suggestion.
+local function toggleSlot(sl)
 	local names = {}
 	for _, list in ipairs({ sl.items, sl.skip, sl.partial }) do
 		for _, d in ipairs(list) do
@@ -1252,16 +1253,22 @@ local function untickSlot(sl)
 	end
 	if #names > 0 then
 		ns.Print("Unticked %s.", table.concat(names, ", "))
+		return
+	end
+	local sug = sl.options[1] or sl.extra[1]
+	if sug then
+		setTicked(sug, true)
+		ns.Print("Ticked %s.", sug.displayName or sug.name)
 	end
 end
 
-UI.CoverageRightClick = untickSlot
+UI.CoverageToggle = toggleSlot
 
 local function fillSlot(sl, owner, button)
 	if button == "RightButton" then
-		untickSlot(sl)
-	else
 		slotMenu(owner, sl)
+	else
+		toggleSlot(sl)
 	end
 end
 
@@ -1326,7 +1333,7 @@ function UI.CoverageTooltip(self)
 		if #sl.extra > 0 then
 			GameTooltip:AddLine("Not on your list: " .. itemList({ unpack(sl.extra, 1, math.min(#sl.extra, 6)) }, false), 0.6, 0.6, 0.6, true)
 		end
-		GameTooltip:AddLine("Click: choose this slot's items.  Right-click: untick them.", 0.4, 1, 0.4, true)
+		GameTooltip:AddLine("Click: untick this slot's items (or tick the suggestion).  Right-click: choose items.", 0.4, 1, 0.4, true)
 		local reason = ns.STACK_REASONS[sl.slot]
 		if reason then
 			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
@@ -1512,7 +1519,7 @@ local function CreateCoverage()
 	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
 	CV.tileArea:SetHeight(TILE_H)
 	CV.tiles = {}
-	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click a slot to choose, right-click to untick")
+	local legend = Text(CV, "GameFontDisableSmall", "|cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   corner icon: a group buff on top   click to toggle, right-click to choose")
 	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
 	CV.legend = legend
 
