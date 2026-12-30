@@ -30,8 +30,6 @@ local DEFAULT_SETTINGS = {
 	readyAlert = true,
 	hideDisabled = false,
 	uiScale = 1,
-	fontFace = "default",
-	fontStyle = "default",
 	learnTooltips = true,
 	hideProfItems = true,
 	hideHighLevel = true,
@@ -66,7 +64,7 @@ local PROFILE_KEYS = {
 	overrides = true, specs = true, collapsed = true, raidExpanded = true,
 }
 -- Display settings that stay the same when you switch profile.
-local DISPLAY_SETTINGS = { "showTracker", "trackerShow", "trackerHideCombat", "trackerLocked", "showMinimap", "checkRaid", "uiScale", "fontFace", "fontStyle" }
+local DISPLAY_SETTINGS = { "showTracker", "trackerShow", "trackerHideCombat", "trackerLocked", "showMinimap", "checkRaid", "uiScale" }
 
 local function initProfile(p)
 	p.settings = p.settings or {}

@@ -66,73 +66,6 @@ local function IconButton(parent, texture, size, tip)
 	return b
 end
 
--- Copies of the game's font objects with the chosen font and style; changing them updates
--- every text in the window at once (font strings follow their font object).
--- Size is not done here: the whole window scales (UI.ApplyScale), so text and layout grow together.
-local fontCache = {}
-
-UI.FONTS = {
-	{ key = "default", name = "Game default" },
-	{ key = "FRIZ", name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
-	{ key = "ARIAL", name = "Arial Narrow (thin)", path = "Fonts\\ARIALN.TTF" },
-	{ key = "SKURRI", name = "Skurri", path = "Fonts\\SKURRI.TTF" },
-	{ key = "MORPHEUS", name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
-}
-UI.FONT_STYLES = {
-	{ key = "default", name = "Game default" },
-	{ key = "NONE", name = "Plain", flags = "" },
-	{ key = "OUTLINE", name = "Outline (bolder)", flags = "OUTLINE" },
-	{ key = "THICKOUTLINE", name = "Thick outline (boldest)", flags = "THICKOUTLINE" },
-}
-
--- The built-in fonts, plus any from LibSharedMedia when another addon provides it.
-function UI.FontList()
-	local list = {}
-	for _, f in ipairs(UI.FONTS) do
-		list[#list + 1] = f
-	end
-	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
-	if LSM and LSM.List then
-		local seen = {}
-		for _, f in ipairs(UI.FONTS) do
-			seen[f.name] = true
-		end
-		for _, name in ipairs(LSM:List("font") or {}) do
-			if not seen[name] then
-				list[#list + 1] = { key = "LSM:" .. name, name = name, path = LSM:Fetch("font", name) }
-			end
-		end
-	end
-	return list
-end
-
-local function fontPath(key)
-	for _, f in ipairs(UI.FontList()) do
-		if f.key == key then
-			return f.path
-		end
-	end
-end
-
-local function fontFlags(key)
-	for _, f in ipairs(UI.FONT_STYLES) do
-		if f.key == key then
-			return f.flags
-		end
-	end
-end
-
-local function applyFontScale(f)
-	local path, size, flags = f.basePath, f.baseSize, f.baseFlags
-	if path and size then
-		local s = ns.db and ns.db.settings or {}
-		local ok = f:SetFont(fontPath(s.fontFace) or path, size, fontFlags(s.fontStyle) or flags or "")
-		if ok == false then
-			f:SetFont(path, size, flags or "")
-		end
-	end
-end
-
 -- Window scale: every ConsumePrep window (not the tracker) grows and shrinks as a whole.
 local scaledFrames = {}
 UI.MIN_SCALE, UI.MAX_SCALE = 0.7, 2.0
@@ -183,35 +116,12 @@ function UI.ApplyScale()
 	end
 end
 
-local function ScaledFont(name)
-	local base = _G[name]
-	if not (CreateFont and base and base.GetFont) then
-		return nil
-	end
-	local f = fontCache[name]
-	if not f then
-		f = CreateFont("ConsumePrepFont_" .. name)
-		f:CopyFontObject(base)
-		f.basePath, f.baseSize, f.baseFlags = base:GetFont()
-		fontCache[name] = f
-		applyFontScale(f)
-	end
-	return f
-end
-
-function UI.ApplyFontScale()
-	for _, f in pairs(fontCache) do
-		applyFontScale(f)
-	end
-end
+-- Text uses the game's own fonts; size comes from the window scale (Settings > Look > Size).
+function UI.ApplyFontScale() end
 UI.ApplyFont = UI.ApplyFontScale
 
 local function Text(parent, font, text)
 	local fs = parent:CreateFontString(nil, "OVERLAY", font or FONT)
-	local scaled = ScaledFont(font or FONT)
-	if scaled then
-		fs:SetFontObject(scaled)
-	end
 	fs:SetText(text or "")
 	fs:SetJustifyH("LEFT")
 	return fs
@@ -2322,18 +2232,6 @@ function UI.SetScale(v)
 end
 UI.SetFontScale = UI.SetScale
 
-function UI.SetFontFace(key)
-	ns.db.settings.fontFace = key
-	UI.ApplyFont()
-	UI.Refresh()
-end
-
-function UI.SetFontStyle(key)
-	ns.db.settings.fontStyle = key
-	UI.ApplyFont()
-	UI.Refresh()
-end
-
 function UI.ToggleEditMode(on)
 	if on == nil then
 		on = not UI.editMode
@@ -3581,15 +3479,6 @@ local function SettingsBody(area)
 	return L
 end
 
-local function nameOf(list, key)
-	for _, f in ipairs(list) do
-		if f.key == key then
-			return f.name
-		end
-	end
-	return list[1].name
-end
-
 function UI.BuildSettingsPage(outer)
 	S.updaters, S.layouts, S.sections, S.nav = {}, {}, {}, {}
 	UI.settingsSections = S.sections
@@ -3857,35 +3746,6 @@ function UI.BuildSettingsPage(outer)
 			UI.SetScale(UI.Scale() + 0.1)
 			showScale()
 		end)
-
-		local function menuRow(label, list, field, apply)
-			local c2 = L.line(30)
-			local t = Text(L.body, "GameFontHighlight", label)
-			t:SetPoint("TOPLEFT", 6, c2 - 5)
-			local b = Button(L.body, "", 210, 22)
-			b:SetPoint("TOPLEFT", 110, c2)
-			b:SetScript("OnClick", function(self)
-				OpenMenu(self, function(_, root)
-					for _, f in ipairs(list()) do
-						root:CreateRadio(f.name, function()
-							return (st()[field] or "default") == f.key
-						end, function()
-							apply(f.key)
-							UI.RefreshSettings()
-						end)
-					end
-				end)
-			end)
-			S.updaters[#S.updaters + 1] = function()
-				b:SetText(nameOf(list(), st()[field] or "default") .. "  v")
-			end
-			return b
-		end
-		menuRow("Font", UI.FontList, "fontFace", UI.SetFontFace)
-		menuRow("Style", function()
-			return UI.FONT_STYLES
-		end, "fontStyle", UI.SetFontStyle)
-		L.note("Fonts from LibSharedMedia appear here too when another addon provides them.")
 
 		L.heading("Preview")
 		cur = L.line(78)

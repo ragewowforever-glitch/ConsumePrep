@@ -1099,17 +1099,9 @@ do -- font size, resize, raid ready bosses
 	check(math.abs(UI.Scale() - 1.3) < 0.001, "130%")
 	UI.SetScale(1)
 	F0.SetScale = nil
-	-- fonts
-	local fonts = {}
-	for _, f in ipairs(UI.FontList()) do fonts[f.key] = f end
-	check(fonts.ARIAL and fonts.FRIZ and fonts.default, "font list")
-	UI.SetFontFace("ARIAL")
-	UI.SetFontStyle("OUTLINE")
-	check(ns.db.settings.fontFace == "ARIAL" and ns.db.settings.fontStyle == "OUTLINE", "font and style saved")
+	check(UI.SetFontFace == nil and UI.FontList == nil, "font picker removed")
 	local ok, err = pcall(UI.RefreshSettings)
-	check(ok, "settings refresh with font menus: " .. tostring(err))
-	UI.SetFontFace("default")
-	UI.SetFontStyle("default")
+	check(ok, "settings refresh: " .. tostring(err))
 	local F = _G.ConsumePrepFrame
 	local cursor = { 500, 500 }
 	GetCursorPosition = function() return cursor[1], cursor[2] end
@@ -1623,13 +1615,12 @@ do -- profile reset also resets sizes and positions
 	ns.db.trackerPos = { "TOP", "TOP", 0, -300 }
 	ns.db.minimapAngle = 90
 	ns.db.settings.uiScale = 1.3
-	ns.db.settings.fontFace = "ARIAL"
 	ns.db.settings.showTracker = false
 	ns.db.readyRaid = "ONY"
 	ns.ResetProfile()
 	ns.UI.ApplyDefaultLayout()
 	check(ns.db.frameSize == nil and ns.db.framePos == nil and ns.db.trackerPos == nil and ns.db.minimapAngle == nil, "sizes and positions reset")
-	check(ns.db.settings.uiScale == 1 and ns.db.settings.fontFace == "default" and ns.db.settings.showTracker == true, "display settings reset too")
+	check(ns.db.settings.uiScale == 1 and ns.db.settings.showTracker == true, "display settings reset too")
 	check(ns.db.readyRaid == nil, "remembered picks reset")
 end
 
