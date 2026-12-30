@@ -232,6 +232,15 @@ local function rateToPerBoss(entry, key)
 end
 
 local MIGRATIONS = {
+	-- Camp became opt-in: keep it for anyone who already ticked a camp item
+	campOptIn = function(state)
+		for _, key in ipairs(ns.CAMP_KEYS or {}) do
+			local e = state.items[key]
+			if e and e.on ~= false then
+				ns.db.settings.showCamp = true
+			end
+		end
+	end,
 	levelingRows = function(state, specKey)
 		if not specKey then
 			return
@@ -1632,8 +1641,13 @@ function ns.LevelHidden(def, level)
 	return min ~= nil and min > level
 end
 
+-- Camp (WoW Forever camping) is opt-in: Settings > General, or the Leveling setup.
+function ns.CampShown()
+	return ns.db and ns.db.settings.showCamp == true
+end
+
 function ns.ItemHidden(def)
-	return ns.ProfessionHidden(def) or ns.LevelHidden(def)
+	return (def.cat == "CAMP" and not ns.CampShown()) or ns.ProfessionHidden(def) or ns.LevelHidden(def)
 end
 
 -- What becomes usable going from one level to another, for a spec's ticked items:
@@ -2186,9 +2200,9 @@ end
 
 -- One-click setups for what you play; anything else is "CUSTOM".
 ns.ACTIVITY_PRESETS = {
-	{ key = "LEVEL", label = "Leveling", desc = "Open world and dungeons", groups = { WORLD = true, DUNGEON = true } },
-	{ key = "PVP", label = "PvP", desc = "Open world and PvP", groups = { WORLD = true, PVP = true } },
 	{ key = "RAID", label = "Raiding", desc = "Raids only", groups = { RAID = true } },
+	{ key = "LEVEL", label = "Leveling", desc = "Open world, dungeons and camp", groups = { WORLD = true, DUNGEON = true }, camp = true },
+	{ key = "PVP", label = "PvP", desc = "Open world and PvP", groups = { WORLD = true, PVP = true } },
 }
 
 function ns.ApplyPreset(key)
@@ -2199,6 +2213,7 @@ function ns.ApplyPreset(key)
 				off[g.key] = (not p.groups[g.key]) or nil
 			end
 			ns.db.settings.activityOff = off
+			ns.db.settings.showCamp = p.camp == true
 			return true
 		end
 	end

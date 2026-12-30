@@ -1036,7 +1036,7 @@ end
 local SU
 local function CreateSetup()
 	SU = Panel(UIParent, "ConsumePrepSetup")
-	SU:SetSize(340, 326)
+	SU:SetSize(340, 352)
 	SU:SetPoint("CENTER", 0, 60)
 	SU:SetFrameStrata("DIALOG")
 	SU:EnableMouse(true)
@@ -1098,6 +1098,15 @@ local function CreateSetup()
 		c:SetPoint("TOPLEFT", (n % 2 == 1) and 60 or 220, y - math.floor((n - 1) / 2) * 26)
 		SU.checks[g.key] = c
 	end
+	do -- Camp is opt-in too
+		local c = Check(SU, "Camp", function(on)
+			ns.db.settings.showCamp = on and true or false
+		end)
+		local n = #SU.order + 1
+		SU.order[n] = c
+		c:SetPoint("TOPLEFT", (n % 2 == 1) and 60 or 220, y - math.floor((n - 1) / 2) * 26)
+		SU.campCheck = c
+	end
 	SU.customDone = Button(SU, "Done", 100, 22)
 	SU.customDone:SetPoint("BOTTOM", 0, 14)
 	SU.customDone:SetScript("OnClick", done)
@@ -1106,6 +1115,8 @@ local function CreateSetup()
 			c:SetShown(on)
 			c:SetChecked(ns.GroupEnabled(key))
 		end
+		SU.campCheck:SetShown(on)
+		SU.campCheck:SetChecked(ns.CampShown())
 		SU.customDone:SetShown(on)
 	end
 	custom:SetScript("OnClick", function()
@@ -2299,7 +2310,9 @@ function UI.RefreshPrepare()
 	local shownAny = false
 	for _, cat in ipairs(ns.db.categories) do
 		local items = byCat[cat.key] or {}
-		if filtering then
+		if cat.key == "CAMP" and not ns.CampShown() then
+			items = nil -- Camp is off (Settings > General)
+		elseif filtering then
 			local kept = {}
 			for _, def in ipairs(items) do
 				if UI.FilterMatch("prepare", def.displayName or def.name, cat.key) then
@@ -2308,8 +2321,8 @@ function UI.RefreshPrepare()
 			end
 			items = kept
 		end
-		if filtering and #items == 0 then
-			-- hide categories with nothing matching
+		if items == nil or (filtering and #items == 0) then
+			-- hide categories with nothing matching (and Camp when it's off)
 		else
 			shownAny = true
 		local enabled = 0
@@ -3625,6 +3638,9 @@ function UI.BuildSettingsPage(outer)
 				ns.Tracker.Update()
 			end, "Switch off what you never do. It's hidden from the list menu, the Readiness tab, Check and the tracker; your lists for it are kept.")
 		end
+		L.check("Camp (campfires and camp objects)", setting("showCamp", function()
+			UI.Refresh()
+		end), "WoW Forever camping: campfire kits and the camp objects your professions make. Off, the Camp category is hidden.")
 
 		L.heading("Profile")
 		cur = L.line(30)

@@ -1260,6 +1260,16 @@ do -- activities: open world, dungeons, PvP
 end
 
 do -- camp kits and objects
+	ns.db.settings.showCamp = false
+	local hidden = true
+	for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { all = true })) do if d.cat == "CAMP" then hidden = false end end
+	check(hidden, "Camp is hidden until you switch it on")
+	ns.ApplyPreset("LEVEL")
+	check(ns.CampShown(), "Leveling setup switches Camp on")
+	ns.ApplyPreset("RAID")
+	check(not ns.CampShown(), "Raiding setup leaves Camp off")
+	ns.db.settings.activityOff = nil
+	ns.db.settings.showCamp = true
 	local hasCamp = false
 	for _, c in ipairs(ns.db.categories) do hasCamp = hasCamp or c.key == "CAMP" end
 	check(hasCamp, "Camp category in the profile")
