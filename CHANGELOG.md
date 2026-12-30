@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.7.0
 
 ### New
 - **One raid for everything**: the raid you pick on any tab or on the tracker is used by Prepare,
@@ -26,9 +26,11 @@
   (Great instead of Mighty Rage Potion), and the fold-out under an item marks the cheapest.
 
 ### Changed
-- **The item database ships with ConsumePrep**: 907 WoW Forever consumables, so Add item finds
-  them without scanning first. Writs, marks of honor, crates, keys, engraving runes, pets, toys
-  and other non-consumables are left out (and removed from what earlier versions learned).
+- **The item database ships with ConsumePrep**: 745 WoW Forever consumables from a full scan,
+  so Add item finds them without scanning first. Plain food and drink with no buff, permanent
+  enchants, armor kits, scopes, fishing gear, writs, marks of honor, crates, keys, engraving
+  runes, pets, toys and leveling potions are left out, also from what the addon learns as you
+  play (and from what earlier versions learned).
 - **Add item** works without Edit mode. Counts say "ticked"; *Hide unticked items*.
 - Raiding is the first choice in the setup.
 - **Dual wield**: stones and oils share your two hands, and poisons share them separately (a
@@ -48,14 +50,9 @@
   use Mighty Rage instead of Juju Power; corrected durations and food notes.
 - Leveling rows: Elixir of Greater Strength from level 48, Elixir of Wisdom from 10 (levels
   from the game).
-
 - **What's new** also opens when you open ConsumePrep, and a small icon next to the title shows
   there's something you haven't read (it stays even with the pop-up switched off).
 - The Auction House tab shows the ConsumePrep icon.
-
-- **A cleaner item database**: 745 WoW Forever consumables from a full scan. Plain food and
-  drink with no buff, permanent enchants, armor kits, scopes, fishing gear, writs and leveling
-  potions are filtered out, also from what the addon learns as you play.
 
 ### Fixed
 - The Add item list no longer shows writs and other items from another addon's item list
