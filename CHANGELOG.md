@@ -31,13 +31,23 @@
   and other non-consumables are left out (and removed from what earlier versions learned).
 - **Add item** works without Edit mode. Counts say "ticked"; *Hide unticked items*.
 - Raiding is the first choice in the setup.
-- **Dual wield**: two hands are shared by stones and poisons. One ticked item counts x2, two
-  count x1 each. Rogues get no sharpening stone by default (poisons on both hands).
+- **Dual wield**: stones and oils share your two hands, and poisons share them separately (a
+  poison stacks with a stone in WoW Forever). One ticked item counts x2, two count x1 each; an
+  oil only goes on the main hand.
+- **Stacking follows Wowhead's WoW Forever guide**: one +2% crit group (Mongoose, Grizzly, Owl,
+  Sages), Intellect and Spirit groups (elixirs, Cunning, scrolls), one Blasted Lands buff at a
+  time (it stacks with elixirs), healthstones share the rune cooldown.
+- **New items**: Major Healthstone (planned, never bought), Elixir of Greater Intellect, Scrolls
+  of Intellect, Spirit and Stamina IV, Blessed Wizard Oil.
 - **Oils**: Brilliant Wizard and Mana Oil aren't out in WoW Forever yet. Casters now get
   Wizard Oil and healers Lesser Mana Oil (lists that had a Brilliant oil ticked swap over).
 - The font and style picker is gone; Size still scales the whole window.
 - Send follows *Subtract what I already own*.
-- Defaults: no sharpening stones for Enhancement and Feral; corrected durations and food notes.
+- Defaults: sharpening stones for Feral cats (they scale feral attacks in WoW Forever) and
+  Enhancement (they stack with Windfury); mana potions and Dark Rune listed for cats; bears
+  use Mighty Rage instead of Juju Power; corrected durations and food notes.
+- Leveling rows: Elixir of Greater Strength from level 48, Elixir of Wisdom from 10 (levels
+  from the game).
 
 ### Fixed
 - Use buttons no longer break when combat starts during a refresh.

@@ -542,14 +542,14 @@ do
 	local flask, mong
 	for _, e in ipairs(entries) do
 		if e.group == "flask" then flask = e end
-		if e.group == "agi_crit" then mong = e end
+		if e.group == "crit" then mong = e end
 	end
 	check(flask and flask.status == "active" and math.floor(flask.active.remaining) == 3600, "flask active with time left")
 	check(mong and mong.status == "none" and not mong.use, "unticked mongoose is not suggested for the grizzly slot")
 	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = true })
 	ns.SetSpecFields("WARRIOR_FURY", "250351", { on = false })
 	for _, e in ipairs(ns.BuildSelfCheck("WARRIOR_FURY", "ONY")) do
-		if e.group == "agi_crit" then check(e.label == "Elixir of the Mongoose" and e.status == "missing" and e.useCount == 4, "ticking mongoose instead switches the slot") end
+		if e.group == "crit" then check(e.label == "Elixir of the Mongoose" and e.status == "missing" and e.useCount == 4, "ticking mongoose instead switches the slot") end
 	end
 	ns.SetSpecFields("WARRIOR_FURY", "13452", { on = false })
 	ns.SetSpecFields("WARRIOR_FURY", "250351", { on = true })
@@ -1507,19 +1507,18 @@ do -- weapon enchants: the right stone, per hand
 	check(p.mult == 2 and p.need == 4, "your own spec holding two weapons: x2, got " .. tostring(p.need))
 	ns.SetSpecFields("WARRIOR_ARMS", "12404", { mult = 1 })
 	check(need("WARRIOR_ARMS", "12404").mult == 1, "a multiplier you set wins")
-	-- two hands are shared: stone + poison on a rogue = one each, not two each
+	-- poisons stack with stones (separate slots); two poisons share the two hands
 	ns.SetSpecFields("ROGUE_COMBAT", "20844", { on = true })
-	ns.SetSpecFields("ROGUE_COMBAT", "18262", { on = false })
+	ns.SetSpecFields("ROGUE_COMBAT", "18262", { on = true })
 	local inst, dead = need("ROGUE_COMBAT", "8928"), need("ROGUE_COMBAT", "20844")
 	check(inst.mult == 1 and dead.mult == 1 and inst.need == 2, "two poisons: one per hand (" .. tostring(inst.need) .. ")")
+	check(need("ROGUE_COMBAT", "18262").mult == 2, "a stone still goes on both hands next to poisons")
 	ns.SetSpecFields("ROGUE_COMBAT", "20844", { on = false })
 	check(need("ROGUE_COMBAT", "8928").mult == 2, "one poison: both hands")
-	check(not ns.BuildDefaultProfile("ROGUE_COMBAT")[1] or (function()
-		for _, e in ipairs(ns.BuildDefaultProfile("ROGUE_COMBAT")) do
-			if e.key == "18262" then return e.on == false end
-		end
-		return true
-	end)(), "rogues: no sharpening stone by default")
+	-- an oil takes the main hand: the stone is for the off hand only
+	ns.SetSpecFields("ROGUE_COMBAT", "20750", { on = true })
+	check(need("ROGUE_COMBAT", "18262").mult == 1, "oil on the main hand: one stone")
+	ns.SetSpecFields("ROGUE_COMBAT", "20750", { on = false })
 	local fury = ns.GetSpecState("WARRIOR_FURY")
 	fury.items["18262"] = fury.items["18262"] or {}
 	fury.items["18262"].mult = 2
@@ -1659,9 +1658,16 @@ do -- spec defaults for weapon buffs, data durations
 	local function has(spec, key)
 		for _, e in ipairs(ns.BuildDefaultProfile(spec)) do if e.key == key then return e end end
 	end
-	check(not has("DRUID_CAT", "18262") and not has("DRUID_CAT", "L_SHARP") and not has("DRUID_BEAR", "12643"), "no weapon stones for cat or bear")
+	-- WoW Forever: stones scale feral attacks and stack with Windfury
+	check(has("DRUID_CAT", "18262") and has("DRUID_CAT", "18262").on, "cat druid: sharpening stone ticked")
 	local enh = has("SHAMAN_ENH", "18262")
-	check(enh and enh.on == false and has("SHAMAN_ENH", "L_SHARP").on == false, "enhancement: stone listed but off (Windfury)")
+	check(enh and enh.on, "enhancement: stone ticked (stacks with Windfury)")
+	check(ns.ITEMS["20750"].mainHand and not ns.ITEMS["18262"].mainHand, "oils are main-hand only")
+	check(has("PRIEST_HOLY", "9421") and ns.ITEMS["9421"].cd == "rune" and ns.IsSoulbound(9421), "healthstone: listed, rune cooldown, never bought")
+	local str
+	for _, l in ipairs(ns.LADDERS) do if l.key == "L_STR" then str = l end end
+	check(str.rungs[3][2] == 48, "Greater Strength needs level 48")
+	check(ns.ITEMS["250337"].stack == "crit" and ns.ITEMS["13452"].stack == "crit", "one crit group for the crit elixirs")
 	check(has("WARRIOR_ARMS", "18262").on == true and has("WARRIOR_ARMS", "L_SHARP").on == true, "warriors keep their stone")
 	check(not has("PRIEST_HOLY", "13931"), "healers don't get spell damage soup")
 	check(ns.ITEMS["9264"].dur == 60 and ns.ITEMS["9088"].dur == 60 and ns.ITEMS["23122"].dur == 60, "1 hour elixirs and Consecrated stone")

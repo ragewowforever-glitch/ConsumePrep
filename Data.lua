@@ -154,12 +154,12 @@ add(13511, "Flask of Distilled Wisdom", "FLASK", "duration", { dur = 120, persis
 add(13513, "Flask of Chromatic Resistance", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", note = "+25 all resistances." })
 
 -- Elixirs (Forever: two consumables raising the same stat do not stack)
-add(13452, "Elixir of the Mongoose", "ELIXIR", "duration", { dur = 60, stack = "agi_crit", alsoStack = { "agi" }, note = "+25 Agility, +2% crit. Does not stack with Grizzly (crit)." })
-add(250351, "Elixir of the Grizzly", "ELIXIR", "duration", { dur = 60, stack = "agi_crit", alsoStack = { "str" }, note = "+25 Strength, +2% crit. Does not stack with Mongoose (crit)." })
+add(13452, "Elixir of the Mongoose", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "agi" }, note = "+25 Agility, +2% crit. Only one elixir's +2% crit counts (Mongoose, Grizzly, Owl, Sages, Whale)." })
+add(250351, "Elixir of the Grizzly", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "str" }, note = "+25 Strength, +2% crit. Only one elixir's +2% crit counts (Mongoose, Grizzly, Owl, Sages, Whale)." })
 add(9187, "Elixir of Greater Agility", "ELIXIR", "duration", { dur = 60, stack = "agi", note = "+25 Agility." })
 add(9206, "Elixir of Greater Strength", "ELIXIR", "duration", { dur = 60, stack = "str", note = "+25 Strength (Elixir of Giants in Classic)." })
 add(250350, "Elixir of Ferocity", "ELIXIR", "duration", { dur = 60, stack = "str", alsoStack = { "agi" }, note = "+18 Strength, +18 Agility." })
-add(250328, "Elixir of Cunning", "ELIXIR", "duration", { dur = 60, stack = "agi", note = "+25 Agility, +25 Intellect." })
+add(250328, "Elixir of Cunning", "ELIXIR", "duration", { dur = 60, stack = "agi", alsoStack = { "int" }, note = "+25 Agility, +25 Intellect." })
 add(13453, "Elixir of Brute Force", "ELIXIR", "duration", { dur = 60, stack = "brute", alsoStack = { "str" }, note = "+18 Strength, +18 Stamina. Stacks with Phalanx. Its Strength is lost next to Grizzly or Greater Strength, its Stamina next to a priest's Fortitude." })
 add(250329, "Elixir of the Phalanx", "ELIXIR", "duration", { dur = 60, stack = "armor", alsoStack = { "hp" }, note = "+400 max health, +500 armor. Replaces Greater Defense and Greater Fortitude." })
 add(13445, "Elixir of Greater Defense", "ELIXIR", "duration", { dur = 60, stack = "armor", note = "+450 armor." })
@@ -172,11 +172,12 @@ add(6373, "Elixir of Fire Power", "ELIXIR", "duration", { dur = 60, stack = "fir
 add(17708, "Elixir of Frost Power", "ELIXIR", "duration", { dur = 60, stack = "frost", note = "+15 Frost spell damage." })
 add(250343, "Elixir of Nature Power", "ELIXIR", "duration", { dur = 60, stack = "nature", note = "+40 Nature spell damage." })
 add(21546, "Elixir of Holy Power", "ELIXIR", "duration", { dur = 60, stack = "holy", note = "+40 Holy damage (Greater Firepower renamed in Forever)." })
-add(250337, "Elixir of the Owl", "ELIXIR", "duration", { dur = 60, stack = "int_crit", note = "+25 Intellect, +2% spell crit." })
+add(250337, "Elixir of the Owl", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "int" }, note = "+25 Intellect, +2% spell crit. Only one elixir's +2% crit counts." })
+add(9179, "Elixir of Greater Intellect", "ELIXIR", "duration", { dur = 60, stack = "int", note = "+25 Intellect. Adds nothing while you have Arcane Intellect." })
 add(250333, "Greater Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack = "heal", note = "+Healing power." })
 add(250341, "Greater Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec." })
 add(20007, "Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "Mana per 5 sec (cheaper rank)." })
-add(13447, "Elixir of the Sages", "ELIXIR", "duration", { dur = 60, stack = "sages", note = "+18 Intellect, +18 Spirit." })
+add(13447, "Elixir of the Sages", "ELIXIR", "duration", { dur = 60, stack = "crit", alsoStack = { "int", "spirit" }, note = "+18 Intellect, +18 Spirit. In the crit group in WoW Forever: only one elixir's +2% crit counts." })
 add(9088, "Gift of Arthas", "ELIXIR", "duration", { dur = 60, stack = "arthas", note = "+Shadow resistance, attackers take extra damage." })
 
 -- Food & drink (one Well Fed buff; alcohol stacks with food)
@@ -193,13 +194,14 @@ add(18254, "Runn Tum Tuber Surprise", "FOOD", "duration", { dur = 15, stack = "f
 add(21151, "Rumsey Rum Black Label", "FOOD", "duration", { dur = 15, stack = "alcohol", note = "+15 Stamina. Alcohol stacks with food." })
 
 -- Weapon enhancements (temporary enchants persist through death)
-add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+2% crit. Counted for both hands when you dual wield." })
+add(18262, "Elemental Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "+2% crit. Counted for both hands when you dual wield; stacks with poisons and Windfury." })
 add(12404, "Dense Sharpening Stone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Cheaper sharp weapon stone." })
 add(12643, "Dense Weightstone", "WEAPON", "duration", { dur = 30, persist = true, stack = "weapon", note = "Blunt weapons." })
 add(23122, "Consecrated Sharpening Stone", "WEAPON", "duration", { dur = 60, persist = true, stack = "weapon", note = "+100 attack power against undead. Soulbound (Argent Dawn)." })
 add(20749, "Brilliant Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "+36 spell damage, +1% spell crit. Not out in WoW Forever yet (use Wizard Oil)." })
 add(20748, "Brilliant Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Mana per 5, +healing. Not out in WoW Forever yet (use Lesser Mana Oil)." })
 add(20750, "Wizard Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "Up to 24 spell damage and healing. The best spell oil in WoW Forever for now (Enchanting 275)." })
+add(23123, "Blessed Wizard Oil", "WEAPON", "duration", { dur = 60, persist = true, stack = "weapon", note = "+60 spell damage against undead. Soulbound (Argent Dawn)." })
 add(20747, "Lesser Mana Oil", "WEAPON", "duration", { dur = 30, persist = true, charges = 5, stack = "weapon", note = "10 mana every 5 sec and up to 20 healing. The best healer oil in WoW Forever for now (Enchanting 250)." })
 add(8928, "Instant Poison VI", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 add(20844, "Deadly Poison V", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
@@ -210,13 +212,18 @@ add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 30, stack = "ap",
 add(12460, "Juju Might", "BUFF", "duration", { dur = 10, stack = "ap", note = "+40 attack power." })
 add(12451, "Juju Power", "BUFF", "duration", { dur = 30, stack = "str", note = "+30 Strength." })
 add(12455, "Juju Ember", "BUFF", "duration", { dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
-add(8412, "Ground Scorpok Assay", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Agility (Blasted Lands)." })
-add(8410, "R.O.I.D.S.", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Strength (Blasted Lands)." })
-add(8423, "Cerebral Cortex Compound", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Intellect (Blasted Lands)." })
-add(8424, "Gizzard Gum", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Spirit (Blasted Lands)." })
-add(8411, "Lung Juice Cocktail", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Stamina (Blasted Lands)." })
+-- Blasted Lands: one at a time, stacks with everything else, elixirs of the same stat included
+-- (Wowhead's WoW Forever consumable stacking guide). You can carry only one of each.
+add(8412, "Ground Scorpok Assay", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Agility (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
+add(8410, "R.O.I.D.S.", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Strength (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
+add(8423, "Cerebral Cortex Compound", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Intellect (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
+add(8424, "Gizzard Gum", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Spirit (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
+add(8411, "Lung Juice Cocktail", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Stamina (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
 add(10310, "Scroll of Strength IV", "BUFF", "duration", { dur = 30, stack = "str", note = "Does not stack with Strength elixirs in Forever." })
 add(10309, "Scroll of Agility IV", "BUFF", "duration", { dur = 30, stack = "agi", note = "Does not stack with Agility elixirs in Forever." })
+add(10308, "Scroll of Intellect IV", "BUFF", "duration", { dur = 30, stack = "int", note = "Does not stack with Intellect elixirs or Arcane Intellect." })
+add(10306, "Scroll of Spirit IV", "BUFF", "duration", { dur = 30, stack = "spirit", note = "Does not stack with Spirit elixirs or Divine Spirit." })
+add(10307, "Scroll of Stamina IV", "BUFF", "duration", { dur = 30, stack = "stam", note = "Does not stack with a priest's Fortitude." })
 add(10305, "Scroll of Protection IV", "BUFF", "duration", { dur = 30, stack = "armor", note = "Does not stack with armor elixirs in Forever." })
 
 -- Combat potions (shared potion cooldown)
@@ -237,6 +244,7 @@ add(13444, "Major Mana Potion", "RECOVERY", "perBoss", { perBoss = 2, trash = 1 
 add(13443, "Superior Mana Potion", "RECOVERY", "perBoss", { perBoss = 2, trash = 1, note = "Cheaper mana potion." })
 add(20520, "Dark Rune", "RECOVERY", "perBoss", { perBoss = 1, note = "Separate cooldown from potions." })
 add(12662, "Demonic Rune", "RECOVERY", "perBoss", { perBoss = 1, note = "Shares cooldown with Dark Rune." })
+add(9421, "Major Healthstone", "RECOVERY", "perBoss", { perBoss = 1, bop = true, note = "From a warlock: ask for one each fight. Shares a cooldown with runes and mana gems, not with potions." })
 add(13446, "Major Healing Potion", "RECOVERY", "perBoss", { perBoss = 1 })
 add(18253, "Major Rejuvenation Potion", "RECOVERY", "perBoss", { perBoss = 0.5 })
 add(14530, "Heavy Runecloth Bandage", "RECOVERY", "fixed", { fixed = 10, prof = "First Aid" })
@@ -308,7 +316,7 @@ ns.LADDERS = {
 		rungs = { { 2455, 5, "Minor Mana Potion" }, { 3385, 14, "Lesser Mana Potion" }, { 3827, 22, "Mana Potion" },
 			{ 6149, 31, "Greater Mana Potion" }, { 13443, 41, "Superior Mana Potion" }, { 13444, 49, "Major Mana Potion" } } },
 	{ key = "L_STR", name = "Strength elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "str" },
-		rungs = { { 2454, 1, "Elixir of Minor Strength" }, { 3391, 20, "Elixir of Ogre Strength" }, { 9206, 38, "Elixir of Greater Strength" } } },
+		rungs = { { 2454, 1, "Elixir of Minor Strength" }, { 3391, 20, "Elixir of Ogre Strength" }, { 9206, 48, "Elixir of Greater Strength" } } },
 	{ key = "L_AGI", name = "Agility elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "agi" },
 		rungs = { { 2457, 2, "Elixir of Minor Agility" }, { 3390, 18, "Elixir of Lesser Agility" }, { 8949, 27, "Elixir of Agility" },
 			{ 9187, 38, "Elixir of Greater Agility" }, { 13452, 46, "Elixir of the Mongoose" } } },
@@ -316,7 +324,7 @@ ns.LADDERS = {
 		rungs = { { 5997, 1, "Elixir of Minor Defense" }, { 3389, 16, "Elixir of Lesser Defense" }, { 8951, 29, "Elixir of Defense" },
 			{ 13445, 43, "Elixir of Greater Defense" } } },
 	{ key = "L_INT", name = "Intellect elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "int" },
-		rungs = { { 3383, 20, "Elixir of Wisdom" }, { 9179, 37, "Elixir of Greater Intellect" }, { 13447, 44, "Elixir of the Sages" } } },
+		rungs = { { 3383, 10, "Elixir of Wisdom" }, { 9179, 37, "Elixir of Greater Intellect" } } },
 	{ key = "L_SHARP", name = "Sharpening stone (for your level)", cat = "WEAPON", mode = "duration", opts = { dur = 30, persist = true, stack = "weapon" },
 		rungs = { { 2862, 1, "Rough Sharpening Stone" }, { 2863, 5, "Coarse Sharpening Stone" }, { 2871, 15, "Heavy Sharpening Stone" },
 			{ 7964, 25, "Solid Sharpening Stone" }, { 12404, 35, "Dense Sharpening Stone" } } },
@@ -369,21 +377,22 @@ ns.LADDER_ROLES = {
 -- Why items in the same stack group conflict (shown in the conflict warning).
 ns.STACK_REASONS = {
 	flask = "Only one flask can be active at a time.",
-	agi_crit = "Both give +2% crit chance; only one counts.",
 	agi = "Agility from two non-class consumables doesn't stack in Forever; only the higher one counts.",
 	str = "Strength from two non-class consumables doesn't stack in Forever; only the higher one counts.",
 	armor = "Armor buffs don't stack; the Phalanx elixir replaces Greater Defense.",
 	hp = "Max-health elixirs don't stack; Phalanx already gives +400 health.",
 	regen = "Health-regeneration elixirs don't stack.",
 	sp = "Spell-damage elixirs don't stack.",
-	int_crit = "Intellect + crit elixirs don't stack.",
+	crit = "Only one elixir's +2% crit counts (Mongoose, Grizzly, Owl, Sages, Whale); each one's other stat still works.",
+	int = "Intellect from two non-class consumables doesn't stack in Forever, and none adds to Arcane Intellect.",
+	spirit = "Spirit from two non-class consumables doesn't stack in Forever, and none adds to Divine Spirit.",
+	stam = "Stamina from two non-class consumables doesn't stack in Forever.",
 	heal = "Healing elixirs don't stack.",
 	mageblood = "Mageblood ranks replace each other.",
-	sages = "Spirit/Intellect elixirs don't stack.",
 	food = "Only one Well Fed buff can be active.",
 	alcohol = "Only one alcohol buff can be active.",
-	weapon = "One temporary enchant per weapon (fine if they go on different weapons).",
-	poison = "One poison per weapon (fine if they go on different weapons).",
+	weapon = "One oil or stone per weapon (fine if they go on different weapons; oils only on the main hand).",
+	poison = "One poison per weapon (fine if they go on different weapons). Poisons stack with a stone.",
 	ap = "Attack-power buffs (Firewater, Juju Might) don't stack.",
 	juju_res = "Juju resistance buffs don't stack.",
 	blasted = "Only one Blasted Lands buff can be active.",
@@ -394,11 +403,11 @@ for _, group in ipairs(ns.CAMP_OBJECTS) do
 end
 
 -- Shared cooldowns: items in the same group can't be used back to back. Every potion shares
--- one 2-minute cooldown; Dark and Demonic Rune share another. Custom items with "Potion" in
+-- one 2-minute cooldown; runes, healthstones and mana gems share another. Custom items with "Potion" in
 -- the name join the potion group automatically.
 ns.COOLDOWNS = {
 	potion = { label = "potion", minutes = 2 },
-	rune = { label = "rune", minutes = 2 },
+	rune = { label = "rune / healthstone", minutes = 2 },
 }
 for _, id in ipairs({
 	250943, 250937, 250949, 13442, 13455, 5634, 20008, 3387, 9030, 2459, -- combat potions
@@ -409,6 +418,13 @@ for _, id in ipairs({
 end
 ns.ITEMS["20520"].cd = "rune"
 ns.ITEMS["12662"].cd = "rune"
+ns.ITEMS["9421"].cd = "rune"
+-- Oils only go on the main hand (or a two-hander) in WoW Forever, never the off hand
+for _, def in pairs(ns.ITEMS) do
+	if def.cat == "WEAPON" and def.name and def.name:find("Oil$") then
+		def.mainHand = true
+	end
+end
 
 -------------------------------------------------------------------------------------------
 -- Default profiles: {itemID, on[, overrides]}. "off" entries are listed alternatives.
@@ -425,6 +441,7 @@ end
 
 local COMMON_TAIL = {
 	E(13457, ON), E(13458, ON), E(5634, OFF), E(9030, OFF), E(13459, OFF), E(13456, OFF), E(13461, OFF),
+	E(9421, OFF),
 }
 -- camp kits and objects: listed (unticked) for everyone; hidden when you lack the profession
 for _, key in ipairs(ns.CAMP_KEYS) do
@@ -437,7 +454,7 @@ local ROLE_PROFILES = {
 		E(250329, ON), E(13453, ON), E(9206, OFF), E(3826, ON), E(20004, OFF), E(13452, ON), E(13445, OFF), E(250335, OFF), E(9088, OFF),
 		E(250068, ON), E(21023, OFF), E(21151, ON),
 		E(18262, ON), E(12404, OFF),
-		E(246948, ON), E(12451, OFF), E(12460, OFF), E(12455, OFF), E(8411, OFF), E(8410, OFF), E(10305, OFF),
+		E(246948, ON), E(12451, OFF), E(12460, OFF), E(12455, OFF), E(8411, OFF), E(8410, OFF), E(10305, OFF), E(10307, OFF),
 		E(13455, ON), E(13446, ON), E(3387, OFF), E(18253, OFF), E(14530, OFF),
 	},
 	MSTR = {
@@ -469,8 +486,8 @@ local ROLE_PROFILES = {
 		E(274273, ON), E(274276, OFF), E(13512, ON, { raids = ONY }),
 		E(13454, ON), E(250337, OFF),
 		E(13935, ON), E(13933, OFF), E(13931, OFF), E(18254, OFF),
-		E(20750, ON), E(20749, OFF),
-		E(8423, OFF),
+		E(20750, ON), E(20749, OFF), E(23123, OFF),
+		E(8423, OFF), E(9179, OFF), E(10308, OFF),
 		E(250937, ON), E(13444, ON), E(20520, ON), E(12662, OFF), E(13443, OFF), E(13446, OFF),
 	},
 	HEALER = {
@@ -478,7 +495,7 @@ local ROLE_PROFILES = {
 		E(250333, ON), E(250341, ON), E(20007, OFF), E(250337, OFF), E(13447, OFF),
 		E(249870, ON), E(18254, OFF),
 		E(20747, ON), E(20748, OFF),
-		E(8423, OFF), E(8424, OFF),
+		E(8423, OFF), E(8424, OFF), E(9179, OFF), E(10308, OFF), E(10306, OFF),
 		E(250949, ON), E(13444, ON, { perBoss = 2, trash = 2 }), E(20520, ON), E(12662, OFF), E(13443, OFF), E(18253, OFF),
 	},
 }
@@ -535,21 +552,16 @@ local SPEC_TWEAKS = {
 	ROGUE_ASSA = { E(7676, ON), E(8928, ON), E(20844, OFF) },
 	ROGUE_COMBAT = { E(7676, ON), E(8928, ON), E(20844, OFF) },
 	ROGUE_SUB = { E(7676, ON), E(8928, ON), E(20844, OFF) },
-	DRUID_CAT = { E(18262, OFF), E(12451, ON) },
-	DRUID_BEAR = { E(18262, OFF), E(12451, ON), E(13442, OFF) },
+	-- stones and weightstones scale feral attacks in WoW Forever; mana for powershifting
+	DRUID_CAT = { E(18262, ON), E(12451, ON), E(13444, OFF), E(20520, OFF) },
+	-- Brute Force already gives Strength; Mighty Rage is the bear potion
+	DRUID_BEAR = { E(18262, OFF), E(12451, OFF), E(13442, ON) },
 }
 
 -- Applied last (after the leveling rows): items a spec can't use well. drop = not listed at all.
 local SPEC_FINAL = {
-	-- Windfury Weapon uses the same temporary enchant slot, so a stone would be wasted
-	SHAMAN_ENH = { E(18262, OFF), E("L_SHARP", OFF) },
-	-- poisons go on both weapons, so a stone has no hand left
-	ROGUE_ASSA = { E(18262, OFF), E("L_SHARP", OFF) },
-	ROGUE_COMBAT = { E(18262, OFF), E("L_SHARP", OFF) },
-	ROGUE_SUB = { E(18262, OFF), E("L_SHARP", OFF) },
-	-- no weapon buffs in cat or bear form
-	DRUID_CAT = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },
-	DRUID_BEAR = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(12643, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },
+	-- (in WoW Forever stones stack with Windfury and with poisons, and scale feral attacks,
+	-- so no spec loses its weapon buffs)
 }
 ns.SPEC_FINAL = SPEC_FINAL
 

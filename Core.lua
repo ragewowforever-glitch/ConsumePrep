@@ -268,6 +268,11 @@ local MIGRATIONS = {
 		end
 	end,
 	greaterStrengthTanks = addNewDefault("9206"),
+	newIntScrollsStones = function(state, specKey)
+		for _, key in ipairs({ "9179", "10308", "10306", "10307", "9421", "23123" }) do
+			addNewDefault(key)(state, specKey)
+		end
+	end,
 	-- Brilliant oils aren't in WoW Forever yet: lists that ticked one get the oil you can buy
 	foreverOils = function(state, specKey)
 		if not specKey then
@@ -1438,6 +1443,11 @@ function ns.IsSoulbound(id)
 	if custom and custom.bop ~= nil then
 		return custom.bop
 	end
+	-- conjured or reward items marked in the data (healthstones)
+	local item = ns.ITEMS[tostring(id)]
+	if item and item.bop ~= nil then
+		return item.bop
+	end
 	if C_Item and C_Item.GetItemInfo then
 		local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(C_Item.GetItemInfo, id)
 		if ok and type(bindType) == "number" and not issecretvalue(bindType) then
@@ -2041,20 +2051,28 @@ function ns.BuildPlan(specKey, opts)
 			rows[#rows + 1] = def
 		end
 	end
-	-- Dual wield: two hands, one weapon buff each, shared by stones and poisons. One ticked item
-	-- covers both hands (x2); two or more split them (x1 each). A multiplier you set wins.
-	local handItems = {}
-	for _, d in ipairs(rows) do
-		if d.multAuto and d.on and d.applies then
-			handItems[#handItems + 1] = d
+	-- Dual wield: two hands. Stones and oils share them (one per weapon; oils only on the main
+	-- hand), poisons share them separately (a poison stacks with a stone). One ticked item covers
+	-- both hands (x2); with two, or an oil on the main hand, it's one hand each (x1).
+	-- A multiplier you set wins.
+	for _, kind in ipairs({ "weapon", "poison" }) do
+		local autos, mainHandTaken = {}, false
+		for _, d in ipairs(rows) do
+			if d.stack == kind and d.on and d.applies then
+				if d.multAuto then
+					autos[#autos + 1] = d
+				elseif d.mainHand then
+					mainHandTaken = true
+				end
+			end
 		end
-	end
-	if #handItems >= 2 then
-		for _, d in ipairs(handItems) do
-			d.mult = 1
-			d.handShared = true
-			d.need = ns.ComputeNeed(d, hours, wipes, s.buffer, bosses)
-			d.buy = s.subtractOwned and math.max(0, d.need - d.have) or d.need
+		if #autos >= 2 or (mainHandTaken and #autos >= 1) then
+			for _, d in ipairs(autos) do
+				d.mult = 1
+				d.handShared = true
+				d.need = ns.ComputeNeed(d, hours, wipes, s.buffer, bosses)
+				d.buy = s.subtractOwned and math.max(0, d.need - d.have) or d.need
+			end
 		end
 	end
 	ns.MarkConflicts(rows, raidSet, raid ~= nil)
@@ -2680,7 +2698,8 @@ function ns.BuildSelfCheck(specKey, raidKey)
 			-- (unticked items are never suggested: unticked means you don't want it)
 			local function pickUse(e)
 				for _, d in ipairs(group.used) do
-					if d.id and (ns.bagCounts[d.id] or 0) > 0 then
+					-- oils can't go on the off hand
+					if d.id and (ns.bagCounts[d.id] or 0) > 0 and not (e.slot == 17 and d.mainHand) then
 						e.use, e.useCount, e.useIsAlt = d, ns.bagCounts[d.id], false
 						return
 					end
@@ -2720,14 +2739,24 @@ function ns.BuildSelfCheck(specKey, raidKey)
 				else
 					twoHands = (group.used[1].mult or 1) >= 2
 				end
+				-- oils only go on the main hand: the off hand needs a stone (or poison) ticked
+				local offhandItem
+				for _, d in ipairs(group.used) do
+					if not d.mainHand then
+						offhandItem = offhandItem or d
+					end
+				end
+				if not offhandItem then
+					twoHands = false
+				end
 				local hands = twoHands and { 16, 17 } or { 16 }
 				for _, h in ipairs(hands) do
 					local e = entry
 					if h == 17 then
-						e = { group = g, label = group.used[1].displayName, used = group.used, hand = 17 }
+						e = { group = g, label = offhandItem.displayName, used = group.used, hand = 17 }
 					end
 					e.slot, e.hands = h, #hands
-					local base = group.used[1].displayName or "Weapon"
+					local base = (h == 17 and offhandItem or group.used[1]).displayName or "Weapon"
 					local r = weapons[h]
 					if r then
 						local def = weaponDef(all, weapons.enchant[h])

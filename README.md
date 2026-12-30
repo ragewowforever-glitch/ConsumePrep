@@ -76,8 +76,11 @@ it sends for.
 
 - Bosses: Barrow Deeps 8, Hyjal Summit 13, Onyxia 1 (Dungeons 5, PvP 10 fights).
 - Flasks and weapon enchants survive death. When the spec dual wields (Fury, rogues, or your own
-  character holding two weapons) stones and poisons share the two hands: one ticked item counts
-  x2, two count x1 each. A multiplier you set wins.
+  character holding two weapons), stones and oils share the two hands and poisons share them
+  separately (they stack with a stone). One ticked item counts x2, two count x1 each; oils only go
+  on the main hand. A multiplier you set wins.
+- Stacking warnings follow Wowhead's WoW Forever guide (one crit elixir, one per stat, one
+  Blasted Lands buff, shared potion and rune cooldowns).
 - Durations come from the game: measured from your buff the first time you use an item, else
   read from its tooltip, else the built-in value. Your own value always wins.
 
