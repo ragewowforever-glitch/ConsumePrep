@@ -485,6 +485,31 @@ function UI.BuildPreparePage(page)
 					radio(raidsMenu, raid)
 				end
 			end
+			-- WoWSims: the spec's builds, or a pasted export
+			if ns.WOWSIMS[spec] then
+				root:CreateDivider()
+				local builds = ns.WOWSIMS_BUILDS[spec]
+				local _, current = ns.WowSimsIDs(spec)
+				local ws = root:CreateButton("WoWSims picks" .. (current == "import" and " |cff66bbff(your export)|r" or ""))
+				ws:CreateTitle("Ticks what WoWSims simulates with")
+				for _, b in ipairs(builds or { { key = nil, name = "Default preset" } }) do
+					ws:CreateRadio(b.name, function()
+						return current == b.key or (current == nil and b.key == nil)
+					end, function()
+						local on, off = ns.SetWowSimsBuild(spec, b.key)
+						ns.Print("WoWSims %s for %s: %d ticked, %d now alternatives.", b.name, ns.SpecLabel(spec), on, off)
+						UI.Refresh()
+					end)
+				end
+				if current == "import" then
+					ws:CreateRadio("Your pasted WoWSims export", function() return true end, function() end)
+				end
+				ws:CreateButton("Paste a WoWSims export...", function()
+					UI.SelectTab(5)
+					UI.SelectSettingsSection("import")
+					ns.Print("Paste the WoWSims export (Export > JSON, or the .siml text) into the box and click Import into spec.")
+				end)
+			end
 		end)
 	end)
 	view:SetScript("OnEnter", function(self)

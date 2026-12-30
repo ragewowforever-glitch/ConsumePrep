@@ -81,7 +81,19 @@ function UI.BuildImportPage(page)
 	import:SetPoint("BOTTOMLEFT", 0, 4)
 	import:SetScript("OnClick", function()
 		local specKey = UI.GetViewSpec()
-		local stats = ns.ImportText(specKey, eb:GetText(), I.replace:GetChecked())
+		local text = eb:GetText()
+		if ns.LooksLikeWowSims(text) then
+			local r, unknown = ns.ImportWowSims(specKey, text)
+			if r then
+				ns.Print("WoWSims export applied to %s: %d consumables (%d ticked, %d now alternatives)%s.", ns.SpecLabel(specKey),
+					r.found, r.on, r.off, r.unknown > 0 and string.format(", |cffff9900%d not in ConsumePrep|r", r.unknown) or "")
+			else
+				ns.Print("No consumables ConsumePrep knows were found in that WoWSims export (%d unknown).", unknown or 0)
+			end
+			UI.SelectTab(1)
+			return
+		end
+		local stats = ns.ImportText(specKey, text, I.replace:GetChecked())
 		ns.Print("Imported into %s: %d added, %d updated, %d new categories%s%s.", ns.SpecLabel(specKey),
 			stats.added, stats.updated, stats.categories,
 			(stats.overrides or 0) > 0 and string.format(", %d raid/activity changes", stats.overrides) or "",

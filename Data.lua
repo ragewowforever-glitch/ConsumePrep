@@ -635,23 +635,127 @@ ns.WOWSIMS = {
 	WARLOCK_DEMO = WS_WARLOCK,
 	WARLOCK_DESTRO = WS_WARLOCK,
 }
+-- Builds: a spec's other WoWSims presets, where their consumables differ. The first is the default.
+local WS_HUNTER_MELEE = {}
+for _, id in ipairs(WS_HUNTER) do
+	if id ~= 274274 and id ~= 20747 then
+		WS_HUNTER_MELEE[#WS_HUNTER_MELEE + 1] = id
+	end
+end
+WS_HUNTER_MELEE[#WS_HUNTER_MELEE + 1] = 274275 -- Natural Precision
+WS_HUNTER_MELEE[#WS_HUNTER_MELEE + 1] = 12404 -- Dense Sharpening Stones, both hands
+ns.WOWSIMS_BUILDS = {
+	HUNTER_SV = {
+		{ key = "ranged", name = "Ranged (turret)" },
+		{ key = "melee", name = "Melee (Survival melee build)", ids = WS_HUNTER_MELEE },
+	},
+	WARRIOR_PROT = {
+		{ key = "bis", name = "BiS gear (Titans, Stoneshield)" },
+		{ key = "default", name = "Pre-BiS (Natural Precision, Greater Fortitude)",
+			ids = { 274275, 20452, 9421, 260814, 12643, 10646, 17048, 12451, 12460, 5206, 8410, 12217, 13452, 9088, 250335, 13445, 250943 } },
+	},
+}
+
+-- The WoWSims consumables for a spec: its chosen build, or a pasted WoWSims export.
+function ns.WowSimsIDs(specKey)
+	local st = ns.db and ns.db.settings
+	local custom = st and st.wowsimsImport and st.wowsimsImport[specKey]
+	if custom and #custom > 0 then
+		return custom, "import"
+	end
+	local chosen = st and st.wowsimsBuild and st.wowsimsBuild[specKey]
+	for _, b in ipairs(ns.WOWSIMS_BUILDS[specKey] or {}) do
+		if b.key == chosen and b.ids then
+			return b.ids, b.key
+		end
+	end
+	return ns.WOWSIMS[specKey], (ns.WOWSIMS_BUILDS[specKey] and ns.WOWSIMS_BUILDS[specKey][1].key) or nil
+end
+
 -- categories WoWSims decides; the others keep the role list's picks
 local WS_SCOPE = { ELIXIR = true, FOOD = true, WEAPON = true, BUFF = true, POTION = true, UTIL = true }
 local NON_NATURAL_FLASK = { ["13510"] = true, ["13512"] = true, ["13511"] = true }
 
 function ns.IsWowSimsPick(specKey, key)
-	local set = ns.WOWSIMS[specKey]
+	local set = ns.WowSimsIDs(specKey)
 	if not set then
 		return false
 	end
-	set._keys = set._keys or {}
-	if not set._keysBuilt then
-		for _, id in ipairs(set) do
-			set._keys[tostring(id)] = true
+	key = tostring(key)
+	for _, id in ipairs(set) do
+		if tostring(id) == key then
+			return true
 		end
-		set._keysBuilt = true
 	end
-	return set._keys[tostring(key)] == true
+	return false
+end
+
+-- Applies WoWSims picks to a list of entries ({ key=, on=, raids= }): picks are ticked (added
+-- with addEntry(id, raids) when missing), what's ticked in a category WoWSims fills becomes an
+-- unticked alternative. Returns how many were ticked and unticked.
+function ns.ApplyWowSimsPicks(spec, ws, entries, addEntry)
+	local picks, cats, naturalPick, otherFlaskPick = {}, {}, false, false
+	for _, id in ipairs(ws) do
+		local key = tostring(id)
+		local def = ns.ITEMS[key]
+		if def then
+			picks[key] = true
+			cats[def.cat] = true
+			if def.cat == "FLASK" then
+				if NON_NATURAL_FLASK[key] then
+					otherFlaskPick = true
+				else
+					naturalPick = true
+				end
+			end
+		end
+	end
+	local on, off = 0, 0
+	local replacedFlaskRaids
+	local keepSchool = spec.role == "CASTER" and spec.school and SCHOOL_ELIXIR[spec.school] and tostring(SCHOOL_ELIXIR[spec.school])
+	local have = {}
+	for _, e in ipairs(entries) do
+		have[e.key] = e
+		local def = ns.ITEMS[e.key]
+		if def and e.on and not picks[e.key] and e.key ~= keepSchool and not e.key:find("^L_") then
+			local drop = false
+			if WS_SCOPE[def.cat] and cats[def.cat] then -- only categories WoWSims fills
+				drop = true
+			elseif def.cat == "FLASK" then
+				local nonNatural = NON_NATURAL_FLASK[e.key]
+				if (nonNatural and otherFlaskPick) or (not nonNatural and naturalPick) then
+					drop = true
+					if nonNatural then
+						replacedFlaskRaids = e.raids -- the pick takes over its raids
+					end
+				end
+			elseif e.key == "20520" and picks["12662"] then
+				drop = true -- Demonic Rune instead of Dark Rune (same cooldown)
+			end
+			if drop then
+				e.on = false
+				off = off + 1
+			end
+		end
+	end
+	for _, id in ipairs(ws) do
+		local key = tostring(id)
+		if picks[key] then
+			local e = have[key]
+			if e then
+				if not e.on then
+					e.on = true -- keeps its own amounts
+					on = on + 1
+				end
+			else
+				local def = ns.ITEMS[key]
+				addEntry(id, def.cat == "FLASK" and NON_NATURAL_FLASK[key] and replacedFlaskRaids or nil)
+				have[key] = true
+				on = on + 1
+			end
+		end
+	end
+	return on, off
 end
 
 function ns.BuildDefaultProfile(specKey)
@@ -690,59 +794,11 @@ function ns.BuildDefaultProfile(specKey)
 		put(E(key, ON))
 	end
 	-- WoWSims' picks for the spec
-	local ws = ns.WOWSIMS[specKey]
+	local ws = ns.WowSimsIDs(specKey)
 	if ws then
-		local picks, cats, naturalPick, otherFlaskPick = {}, {}, false, false
-		for _, id in ipairs(ws) do
-			local key = tostring(id)
-			local def = ns.ITEMS[key]
-			if def then
-				picks[key] = true
-				cats[def.cat] = true
-				if def.cat == "FLASK" then
-					if NON_NATURAL_FLASK[key] then
-						otherFlaskPick = true
-					else
-						naturalPick = true
-					end
-				end
-			end
-		end
-		local replacedFlaskRaids
-		local keepSchool = spec.role == "CASTER" and spec.school and SCHOOL_ELIXIR[spec.school] and tostring(SCHOOL_ELIXIR[spec.school])
-		for _, e in ipairs(list) do
-			local def = ns.ITEMS[e.key]
-			if def and e.on and not picks[e.key] and e.key ~= keepSchool and not e.key:find("^L_") then
-				if WS_SCOPE[def.cat] and cats[def.cat] then -- only categories WoWSims fills
-					e.on = false
-				elseif def.cat == "FLASK" then
-					local nonNatural = NON_NATURAL_FLASK[e.key]
-					if (nonNatural and otherFlaskPick) or (not nonNatural and naturalPick) then
-						e.on = false
-						if nonNatural then
-							replacedFlaskRaids = e.raids -- the pick takes over its raids
-						end
-					end
-				elseif e.key == "20520" and picks["12662"] then
-					e.on = false -- Demonic Rune instead of Dark Rune (same cooldown)
-				end
-			end
-		end
-		for _, id in ipairs(ws) do
-			local key = tostring(id)
-			if picks[key] then
-				if index[key] then
-					list[index[key]].on = true -- keeps its own amounts
-				else
-					local def = ns.ITEMS[key]
-					if def.cat == "FLASK" and NON_NATURAL_FLASK[key] and replacedFlaskRaids then
-						put(E(id, ON, { raids = replacedFlaskRaids }))
-					else
-						put(E(id, ON))
-					end
-				end
-			end
-		end
+		ns.ApplyWowSimsPicks(spec, ws, list, function(id, raids)
+			put(E(id, ON, raids and { raids = raids } or nil))
+		end)
 	end
 	local drop = {}
 	for _, e in ipairs(SPEC_FINAL[specKey] or {}) do

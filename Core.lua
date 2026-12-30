@@ -1174,6 +1174,182 @@ function ns.SetSpecFields(specKey, key, fields)
 end
 
 -------------------------------------------------------------------------------------------
+-- WoWSims builds and exports
+-------------------------------------------------------------------------------------------
+-- Applies WoWSims picks to the spec's General list in place (amounts and raid changes kept).
+local function applyPicksToSpec(specKey, ids)
+	local state = ns.GetSpecState(specKey)
+	local wrappers = {}
+	for key, entry in pairs(state.items) do
+		if ns.ITEMS[key] then
+			wrappers[#wrappers + 1] = { key = key, on = entry.on ~= false, raids = entry.raids, ref = entry }
+		end
+	end
+	table.sort(wrappers, function(a, b) return (a.ref.pos or 0) < (b.ref.pos or 0) end)
+	local on, off = ns.ApplyWowSimsPicks(ns.SPECS[specKey], ids, wrappers, function(id, raids)
+		local entry = ns.AddItemToSpec(specKey, tostring(id), true)
+		entry.on = true
+		if raids then
+			entry.raids = raids
+		end
+	end)
+	for _, w in ipairs(wrappers) do
+		w.ref.on = w.on
+	end
+	return on, off
+end
+
+function ns.SetWowSimsBuild(specKey, buildKey)
+	local st = ns.db.settings
+	st.wowsimsBuild = st.wowsimsBuild or {}
+	st.wowsimsBuild[specKey] = buildKey
+	if st.wowsimsImport then
+		st.wowsimsImport[specKey] = nil
+	end
+	return applyPicksToSpec(specKey, ns.WowSimsIDs(specKey))
+end
+
+local WS_FIELDS = { "flaskId", "foodId", "mhImbueId", "ohImbueId", "swapMhImbueId", "swapOhImbueId", "explosiveId",
+	"conjuredId", "resourcePotId", "offensivePotId", "defensivePotId", "potId", "prepotId", "extraIds", "elixirIds",
+	"battleElixirId", "guardianElixirId", "scrollIds", "miscIds" }
+
+local function squash(name)
+	return (strlower(name or ""):gsub("[^%w]", ""))
+end
+
+-- WoWSims names ("flask_of_natural_aggression", "r_o_i_d_s") to built-in items.
+local nameIndex
+local function idByWowSimsName(name)
+	if not nameIndex then
+		nameIndex = {}
+		for key, def in pairs(ns.ITEMS) do
+			if def.id and def.name then
+				nameIndex[squash(def.name)] = def.id
+			end
+		end
+	end
+	return nameIndex[squash(name)]
+end
+
+-- The consumables in a WoWSims export: its JSON (Export > JSON) or its .siml text.
+-- Returns the built-in item IDs found and how many entries weren't recognised.
+function ns.ParseWowSims(text)
+	text = text or ""
+	local ids, seen, unknown = {}, {}, 0
+	local function take(id)
+		id = tonumber(id)
+		if not id or id == 0 then
+			return
+		end
+		if ns.ITEMS[tostring(id)] then
+			if not seen[id] then
+				seen[id] = true
+				ids[#ids + 1] = id
+			end
+		else
+			unknown = unknown + 1
+		end
+	end
+	-- JSON: look only inside a "consumables" object when there is one
+	local body = text
+	local start = text:find('"consumables"%s*:%s*{')
+	if start then
+		local open = text:find("{", start, true)
+		local depth, i = 0, open
+		while i <= #text do
+			local c = text:sub(i, i)
+			if c == "{" then
+				depth = depth + 1
+			elseif c == "}" then
+				depth = depth - 1
+				if depth == 0 then
+					break
+				end
+			end
+			i = i + 1
+		end
+		body = text:sub(open, i)
+	end
+	local json = false
+	for _, field in ipairs(WS_FIELDS) do
+		for value in body:gmatch('"' .. field .. '"%s*:%s*([%d%[%], ]+)') do
+			json = true
+			for n in value:gmatch("%d+") do
+				take(n)
+			end
+		end
+	end
+	if json then
+		return ids, unknown
+	end
+	-- .siml: the indented lines under "consumables:"
+	local inBlock = false
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		if line:match("^consumables:%s*$") then
+			inBlock = true
+		elseif inBlock then
+			if line:match("^%S") then
+				inBlock = false
+			else
+				local rest = line:gsub("^%s+", "")
+				local first, values = rest:match("^([%w_]+)%s+(.*)$")
+				-- "slot value, value" (the slot name comes first), or a continued "extra" line
+				local slot = first and (first == "extra" or first == "elixir" or first:find("imbue$") or first:find("pot$")
+					or first == "flask" or first == "food" or first == "conjured" or first == "explosive")
+				if not slot then
+					values = rest
+				end
+				for name in (values or ""):gmatch("([%w_]+)") do
+					local id = idByWowSimsName(name)
+					if id then
+						take(id)
+					else
+						unknown = unknown + 1
+					end
+				end
+			end
+		end
+	end
+	return ids, unknown
+end
+
+function ns.LooksLikeWowSims(text)
+	text = text or ""
+	if text:find("^%s*siml %d") or text:find("\nconsumables:") then
+		return true
+	end
+	if text:find("^%s*{") then
+		for _, field in ipairs(WS_FIELDS) do
+			if text:find('"' .. field .. '"', 1, true) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Pasted WoWSims export: becomes this spec's WoWSims picks, applied to its list.
+function ns.ImportWowSims(specKey, text)
+	local ids, unknown = ns.ParseWowSims(text)
+	if #ids == 0 then
+		return nil, unknown
+	end
+	local st = ns.db.settings
+	st.wowsimsImport = st.wowsimsImport or {}
+	st.wowsimsImport[specKey] = ids
+	local on, off = applyPicksToSpec(specKey, ids)
+	return { found = #ids, unknown = unknown, on = on, off = off }
+end
+
+function ns.ClearWowSimsImport(specKey)
+	local st = ns.db.settings
+	if st.wowsimsImport then
+		st.wowsimsImport[specKey] = nil
+	end
+	return applyPicksToSpec(specKey, ns.WowSimsIDs(specKey))
+end
+
+-------------------------------------------------------------------------------------------
 -- Class / spec detection
 -------------------------------------------------------------------------------------------
 local function specsForClass(classFile)

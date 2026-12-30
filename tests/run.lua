@@ -1988,6 +1988,44 @@ do -- setup CSV export / import round trip
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
 end
 
+do -- WoWSims builds and exports
+	local function onList(spec, key) local e = ns.GetSpecState(spec).items[key]; return e ~= nil and e.on ~= false end
+	local json = '{"raid":{},"player":{"name":"x","consumables":{"flaskId":274275,"foodId":250072,"mhImbueId":12404,"ohImbueId":12404,"extraIds":[10646,12460,99999999],"elixirIds":[13452]},"equipment":{"items":[{"id":19019}]}}}'
+	check(ns.LooksLikeWowSims(json), "json export recognised")
+	local ids, unknown = ns.ParseWowSims(json)
+	local set = {}
+	for _, id in ipairs(ids) do set[id] = true end
+	check(set[274275] and set[250072] and set[12404] and set[10646] and set[13452], "json: consumables found")
+	check(not set[19019] and unknown == 1, "json: gear and unknown items left out, got unknown " .. unknown)
+	local siml = "siml 1\nspec hunter\nconsumables:\n  flask flask_of_natural_precision\n  mh_imbue dense_sharpening_stone\n  extra r_o_i_d_s,\n      goblin_sapper_charge,\n      juju_might\n  elixir elixir_of_the_mongoose, elixir_of_greater_strength\nbuffs:\n  arcane_intellect\n"
+	check(ns.LooksLikeWowSims(siml), "siml recognised")
+	ids = ns.ParseWowSims(siml)
+	set = {}
+	for _, id in ipairs(ids) do set[id] = true end
+	check(set[274275] and set[12404] and set[8410] and set[10646] and set[12460] and set[13452] and set[9206], "siml: names matched to items")
+	check(not ns.LooksLikeWowSims("Flask of the Titans x2"), "plain import isn't WoWSims")
+	-- builds: Survival melee hunter switches to Natural Precision and stones
+	ns.ResetSpec("HUNTER_SV")
+	check(onList("HUNTER_SV", "274274") and not onList("HUNTER_SV", "274275"), "ranged build: Natural Aggression ")
+	ns.SetWowSimsBuild("HUNTER_SV", "melee")
+	check(onList("HUNTER_SV", "274275") and not onList("HUNTER_SV", "274274"), "melee build: Natural Precision")
+	check(onList("HUNTER_SV", "12404") and not onList("HUNTER_SV", "20747"), "melee build: stones instead of mana oil")
+	check(ns.IsWowSimsPick("HUNTER_SV", "12404"), "tooltip pick follows the build")
+	check(ns.ResetSpec("HUNTER_SV").items["274275"].on, "a reset keeps the chosen build")
+	ns.SetWowSimsBuild("HUNTER_SV", "ranged")
+	check(onList("HUNTER_SV", "274274"), "back to ranged")
+	-- a pasted export
+	local r = ns.ImportWowSims("WARRIOR_FURY", json)
+	check(r and r.found == 6 and onList("WARRIOR_FURY", "274275") and not onList("WARRIOR_FURY", "274274"), "export applied to the list")
+	local _, cur = ns.WowSimsIDs("WARRIOR_FURY")
+	check(cur == "import", "export remembered as the spec's picks")
+	ns.ClearWowSimsImport("WARRIOR_FURY")
+	check(onList("WARRIOR_FURY", "274274"), "back to the preset")
+	ns.ResetSpec("WARRIOR_FURY")
+	ns.ResetSpec("HUNTER_SV")
+	ns.db.settings.wowsimsBuild = nil
+end
+
 do -- share a setup as a chat link
 	local Sh = ns.Share
 	local sent = {}
