@@ -9,7 +9,8 @@
   those who use them.
 - **Coverage** tab: a stats panel next to the window (like the character sheet; *Show stats*
   hides it) shows your Strength, Agility, attack power, health, mana, crit, spell damage and more
-  without buffs and with your plan. The same panel opens next to the character sheet (C). *Your buffs on the pull* shows the end
+  without buffs and with your plan. The same panel opens next to the character sheet (C); the ConsumePrep button in the
+  sheet's bottom-right corner shows or hides it. *Your buffs on the pull* shows the end
   result as a buff bar (one icon per slot: gold + where your consumable and a group buff stack,
   green your consumable, blue your group, red two that don't stack, grey empty) with a progress bar and a verdict (*Fully covered*, *2 empty*), then
   every buff slot your role can fill

@@ -1894,8 +1894,51 @@ function UI.CharStatsPanel()
 	return CP
 end
 
+-- A small button in the character sheet's bottom-right corner: shows / hides the panel.
+local CB_BTN
+local function charToggleButton(cf)
+	if CB_BTN then
+		return CB_BTN
+	end
+	local b = CreateFrame("Button", "ConsumePrepCharStatsToggle", cf)
+	b:SetSize(28, 28)
+	b:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -6, 6)
+	b:SetFrameStrata("HIGH")
+	b:SetNormalTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
+	b:SetPushedTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:SetScript("OnClick", function()
+		ns.db.settings.charStats = not charPanelWanted()
+		UI.RefreshCharStats()
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+		GameTooltip:SetText("ConsumePrep stats", 1, 1, 1)
+		GameTooltip:AddLine(charPanelWanted() and "Click to hide your stats with your planned consumables and group buffs."
+			or "Click to show your stats without buffs and with your planned consumables and group buffs.", 0.8, 0.8, 0.8, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	CB_BTN = b
+	return b
+end
+
+function UI.CharStatsToggle()
+	return CB_BTN
+end
+
 function UI.RefreshCharStats()
 	local cf = _G.CharacterFrame
+	if cf and ns.db then
+		local btn = charToggleButton(cf)
+		if btn.LockHighlight then
+			if charPanelWanted() then
+				btn:LockHighlight()
+			else
+				btn:UnlockHighlight()
+			end
+		end
+	end
 	if not cf or not cf:IsShown() or not charPanelWanted() then
 		if CP then
 			CP:Hide()
@@ -1910,7 +1953,7 @@ function UI.RefreshCharStats()
 		close:SetScript("OnClick", function()
 			ns.db.settings.charStats = false
 			CP:Hide()
-			ns.Print("Stats next to the character sheet are off. Settings > Look & feel turns them back on.")
+			ns.Print("Stats next to the character sheet are off. The ConsumePrep button in its corner turns them back on.")
 		end)
 		CP.title:SetText("ConsumePrep stats")
 	end

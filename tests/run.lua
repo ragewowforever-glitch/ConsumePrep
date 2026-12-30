@@ -2047,6 +2047,13 @@ do -- stats: without buffs and with the plan
 	ns.UI.RefreshCharStats()
 	check(not ns.UI.CharStatsPanel():IsShown(), "and off in Settings")
 	ns.db.settings.charStats = nil
+	local btn = ns.UI.CharStatsToggle()
+	check(btn, "a toggle button in the character sheet's corner")
+	btn._scripts.OnClick(btn)
+	check(ns.db.settings.charStats == false and not ns.UI.CharStatsPanel():IsShown(), "the button hides the panel")
+	btn._scripts.OnClick(btn)
+	check(ns.db.settings.charStats == true and ns.UI.CharStatsPanel():IsShown(), "and shows it again")
+	ns.db.settings.charStats = nil
 	cf:Hide()
 	ns.UI.RefreshCharStats()
 	check(not ns.UI.CharStatsPanel():IsShown(), "hidden with the character sheet")
