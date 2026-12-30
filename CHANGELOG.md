@@ -49,6 +49,10 @@
 - Leveling rows: Elixir of Greater Strength from level 48, Elixir of Wisdom from 10 (levels
   from the game).
 
+- **What's new** also opens when you open ConsumePrep, and a small icon next to the title shows
+  there's something you haven't read (it stays even with the pop-up switched off).
+- The Auction House tab shows the ConsumePrep icon.
+
 ### Fixed
 - Use buttons no longer break when combat starts during a refresh.
 - Food and other items learn their buff only from a fresh buff you cast yourself.

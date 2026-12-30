@@ -483,7 +483,8 @@ function UI.AHTabShow()
 		end
 		tab:SetScript("OnShow", nil)
 		tab:SetScript("OnEvent", nil)
-		tab:SetText("ConsumePrep")
+		-- the addon's icon in front of the name (an inline texture, so the tab still sizes to it)
+		tab:SetText("|TInterface\\AddOns\\ConsumePrep\\media\\icon:16:16:0:0|t ConsumePrep")
 		if PanelTemplates_TabResize and tab.LeftActive then
 			pcall(PanelTemplates_TabResize, tab, 20, nil, 70)
 		end
