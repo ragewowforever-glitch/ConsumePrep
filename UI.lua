@@ -529,6 +529,12 @@ local function ShowItemTooltip(owner, def, rows)
 	if def.handShared then
 		GameTooltip:AddLine("One hand each: another stone or poison covers the other hand.", 0.6, 0.6, 0.6, true)
 	end
+	if def.needs then
+		local missing = ns.MissingTool(def)
+		local name = missing or ns.TOOL_NAMES[def.needs] or (ns.Database and ns.Database.Name(def.needs)) or "it"
+		GameTooltip:AddLine(missing and ("Needs " .. name .. " in your bags: you don't have it.")
+			or ("Used from " .. name .. " (in your bags)."), missing and 1 or 0.6, missing and 0.4 or 0.8, missing and 0.3 or 0.6, true)
+	end
 	local viewSpec = UI.GetViewSpec and UI.GetViewSpec()
 	if viewSpec and def.key and ns.IsWowSimsPick(viewSpec, def.key) then
 		GameTooltip:AddLine("WoWSims pick for " .. ns.SpecLabel(viewSpec) .. " (WoW Forever simulator)", 0.5, 0.8, 1, true)

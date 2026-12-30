@@ -459,7 +459,7 @@ function UI.BuildSettingsPage(outer)
 		L.heading("What counts as mine")
 		L.check("Subtract what I already own from the shopping list", setting("subtractOwned"))
 		L.check("Count my bank and mailbox", setting("countBank"), "Remembered after you open your bank or mailbox once. Mail you send to one of your characters counts in its mailbox.")
-		L.check("Count items on my other characters", setting("countAlts"), "Their bags, bank and mail as ConsumePrep last saw them when you played them (no other addon needed). With Syndicator / Baganator installed, its data is used instead.")
+		L.check("Count items on my other characters", setting("countAlts"), "Their bags, bank and mail as ConsumePrep last saw them when you played them (no other addon needed). With Syndicator / Baganator installed, both are combined: each character counts once, with the higher count.")
 
 		L.heading("What's listed")
 		L.check("Hide items that need a profession I don't have", setting("hideProfItems"), "e.g. grenades and sapper charges need Engineering, Heavy Runecloth Bandage needs First Aid.")

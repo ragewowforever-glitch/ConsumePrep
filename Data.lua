@@ -215,13 +215,14 @@ add(8985, "Deadly Poison IV", "WEAPON", "duration", { dur = 30, persist = true, 
 add(277502, "Scroll of Imbue Precision", "WEAPON", "duration", { dur = 60, persist = true, stack = "imbue", note = "+1% crit on a staff. A scroll imbue: stacks with an oil." })
 add(20844, "Deadly Poison V", "WEAPON", "duration", { dur = 30, persist = true, stack = "poison", note = "Rogue poison (vendor)." })
 
--- Juju, firewater, Blasted Lands, scrolls
+-- Juju, firewater, Blasted Lands, scrolls. Jujus are used from the Cache of Mau'ari (needs = an
+-- item that must be in your bags to use it).
 add(246948, "Distilled Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power (Forever alchemy). Alternative to Juju Might / Winterfall Firewater." })
 add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 30, stack = "ap", note = "+35 melee attack power." })
 add(5206, "Bogling Root", "BUFF", "duration", { dur = 10, stack = "physdmg", note = "+1 physical damage per hit. Same slot as Elixir of Minor Force." })
-add(12460, "Juju Might", "BUFF", "duration", { dur = 10, stack = "ap", note = "+40 attack power." })
-add(12451, "Juju Power", "BUFF", "duration", { dur = 30, stack = "str", note = "+30 Strength." })
-add(12455, "Juju Ember", "BUFF", "duration", { dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
+add(12460, "Juju Might", "BUFF", "duration", { needs = 12384, dur = 10, stack = "ap", note = "+40 attack power." })
+add(12451, "Juju Power", "BUFF", "duration", { needs = 12384, dur = 30, stack = "str", note = "+30 Strength." })
+add(12455, "Juju Ember", "BUFF", "duration", { needs = 12384, dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
 -- Blasted Lands: one at a time, stacks with everything else, elixirs of the same stat included
 -- (Wowhead's WoW Forever consumable stacking guide). You can carry only one of each.
 add(8412, "Ground Scorpok Assay", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Agility (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })

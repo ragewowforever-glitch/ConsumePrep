@@ -382,6 +382,9 @@ function UI.RefreshCheck()
 				active = active + 1
 				row.state:SetText("|cffffcc44Expires in " .. fmtTime(e.active.remaining) .. "|r" ..
 					(e.use and string.format("  |cffaaaaaa(%d in bags)|r", e.useCount) or ""))
+			elseif e.status == "missing" and ns.MissingTool(e.use or e.used[1]) then
+				missing = missing + 1
+				row.state:SetText(string.format("|cffffcc44Missing|r - |cffff5555needs %s in your bags|r", ns.MissingTool(e.use or e.used[1])))
 			elseif e.status == "missing" then
 				missing = missing + 1
 				if e.useIsAlt then

@@ -20,7 +20,8 @@ CB.LIST = {
 		spells = { 1459, 1460, 1461, 10156, 10157, 23028 } },
 	{ key = "SPIRIT", name = "Divine Spirit", who = "PRIEST", mana = true, talent = true,
 		spells = { 14752, 14818, 14819, 27841, 27681 } },
-	{ key = "SHOUT", name = "Battle Shout", who = "WARRIOR", physical = true, party = true,
+	-- in WoW Forever Battle Shout reaches the whole raid within 20 yards
+	{ key = "SHOUT", name = "Battle Shout", who = "WARRIOR", physical = true,
 		spells = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 } },
 	-- WoW Forever's paladins have three raid blessings: one per paladin
 	{ key = "KINGS", name = "Blessing of Kings", who = "PALADIN", blessing = true,

@@ -362,7 +362,9 @@ function UI.RefreshReady()
 			row.count:SetText(string.format("%s%d|r / %d", def.short == 0 and "|cff55ff55" or (def.have > 0 and "|cffffcc44" or "|cffff5555"), def.have, def.need))
 			local price = ns.ItemPrice(def.id)
 			local cost = price and def.short > 0 and ("  |cffaaaaaa" .. ns.FormatMoney(price * def.short) .. "|r") or ""
+			local tool = ns.MissingTool(def)
 			row.missing:SetText(def.short > 0 and string.format("|cffff7777need %d more|r%s", def.short, cost)
+				or (tool and ("|cffff7777needs " .. tool .. "|r"))
 				or (price and def.need > 0 and ("|cff888888" .. ns.FormatMoney(price * def.need) .. " worth|r") or ""))
 			end
 		end

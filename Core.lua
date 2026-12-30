@@ -26,7 +26,7 @@ local DEFAULT_SETTINGS = {
 	buffer = 0,
 	subtractOwned = true,
 	countBank = true,
-	countAlts = false,
+	countAlts = true,
 	listName = "ConsumePrep",
 	readyAlert = true,
 	readyCheckSelf = true, -- on a ready check, tell me what I'm missing
@@ -2102,6 +2102,46 @@ local function ownAlts(id)
 end
 ns.OwnAlts = ownAlts
 
+ns.TOOL_NAMES = { [12384] = "Cache of Mau'ari" }
+
+-- An item that must be in your bags to use this one (Jujus: the Cache of Mau'ari).
+-- Returns its name when it's missing, nil when you have it or nothing is needed.
+function ns.MissingTool(def)
+	local need = def and def.needs
+	if not need then
+		return nil
+	end
+	if (ns.bagCounts[need] or 0) > 0 then
+		return nil
+	end
+	return ns.TOOL_NAMES[need] or (ns.Database and ns.Database.Name(need)) or ("item " .. need)
+end
+
+-- Both sources together: a character either one knows is counted once (the higher count wins,
+-- since one of them may have seen it more recently).
+function ns.MergeAlts(ownList, synList)
+	local byName, order = {}, {}
+	local function add(list)
+		for _, a in ipairs(list or {}) do
+			local key = strlower((a.name or "?"):gsub("%-.*$", ""))
+			if byName[key] then
+				byName[key].count = math.max(byName[key].count, a.count)
+			else
+				byName[key] = { name = a.name, count = a.count }
+				order[#order + 1] = byName[key]
+			end
+		end
+	end
+	add(ownList)
+	add(synList)
+	local total = 0
+	for _, a in ipairs(order) do
+		total = total + a.count
+	end
+	table.sort(order, function(a, b) return a.count > b.count end)
+	return total, order
+end
+
 -- Bag space a purchase needs: entries { id=, qty= }. Returns slots needed, free slots in your
 -- ordinary bags (not herb, soul or ammo bags).
 function ns.BagSpace(entries)
@@ -2210,11 +2250,12 @@ function ns.GetHave(def)
 			detail.mail = rec.mail[def.id] or 0
 		end
 		if s.countAlts then
+			local _, own = ownAlts(def.id)
+			local syn
 			if syndicatorReady() then
-				detail.alts, detail.altList = syndicatorAlts(def.id)
-			else
-				detail.alts, detail.altList = ownAlts(def.id)
+				_, syn = syndicatorAlts(def.id)
 			end
+			detail.alts, detail.altList = ns.MergeAlts(own, syn)
 		end
 	else
 		local lname = strlower(def.name or "")

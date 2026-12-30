@@ -17,7 +17,11 @@
 - **WoWSims builds** in the Prepare list menu (Survival melee hunter, pre-BiS protection warrior),
   and **pasting a WoWSims export** (JSON or .siml) into Import applies its consumables.
 - **Your other characters without Syndicator**: their bags, bank and mailbox as ConsumePrep last
-  saw them, mail sent to one of your characters included. **Bag space** in the Send window.
+  saw them, mail sent to one of your characters included. With Syndicator installed both are
+  combined (each character once, the higher count). On by default for new profiles.
+  **Bag space** in the Send window.
+- **Jujus need the Cache of Mau'ari**: tooltips, Check and Readiness say so when it's not in your
+  bags.
 
 ### Changed
 - **Default lists follow WoWSims**, the WoW Forever simulator: each spec's ticked flasks,

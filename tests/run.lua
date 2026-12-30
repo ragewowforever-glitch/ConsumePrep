@@ -1988,6 +1988,21 @@ do -- setup CSV export / import round trip
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
 end
 
+do -- Syndicator and own records combined; Jujus need the Cache of Mau'ari
+	local total, list = ns.MergeAlts({ { name = "Altbank", count = 10 }, { name = "Mule", count = 2 } },
+		{ { name = "Altbank", count = 12 }, { name = "Farmer", count = 5 } })
+	check(total == 19 and #list == 3 and list[1].name == "Altbank" and list[1].count == 12, "each character once, higher count wins")
+	total = ns.MergeAlts({ { name = "Mule", count = 2 } }, nil)
+	check(total == 2, "works without Syndicator")
+	local before = ns.bagCounts[12384]
+	ns.bagCounts[12384] = nil
+	check(ns.MissingTool(ns.ITEMS["12460"]) == "Cache of Mau'ari", "Juju Might needs the cache")
+	ns.bagCounts[12384] = 1
+	check(ns.MissingTool(ns.ITEMS["12460"]) == nil, "cache in bags: fine")
+	check(ns.MissingTool(ns.ITEMS["13452"]) == nil, "other items need nothing")
+	ns.bagCounts[12384] = before
+end
+
 do -- coverage and group buffs you count on
 	local CB = ns.ClassBuffs
 	ns.ResetSpec("MAGE_FIRE")
@@ -2119,6 +2134,7 @@ do -- class buffs from the group
 	check(not got.AI and not got.WISDOM and not got.SPIRIT, "a warrior isn't told about mana buffs")
 	check(got.KINGS and got.KINGS.status == "missing" and not got.MIGHT, "one paladin: Kings expected first")
 	check(not got.MOTW and not got.SHOUT, "no druid, and you're the only warrior")
+	check(ns.ClassBuffs.LIST[5].key == "SHOUT" and not ns.ClassBuffs.LIST[5].party, "Battle Shout reaches the whole raid in Forever")
 	check(got.HS and got.HS.status == "missing" and got.HS.from[1] == "Gul", "warlock in the group: healthstone expected")
 	check(ns.ClassBuffs.MissingText("WARRIOR_FURY"):find("Blessing of Kings %(ask Uther%)"), "missing text names who to ask")
 	UnitPowerType = function() return 0 end
