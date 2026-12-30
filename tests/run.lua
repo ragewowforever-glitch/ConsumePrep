@@ -1079,10 +1079,21 @@ do -- font size, resize, raid ready bosses
 	local F0 = _G.ConsumePrepFrame
 	local scaleSet
 	F0.SetScale = function(self, v) scaleSet = v end
+	local uw, uh = UIParent.GetWidth, UIParent.GetHeight
+	UIParent.GetWidth, UIParent.GetHeight = function() return 4000 end, function() return 3000 end
 	UI.SetScale(5)
 	check(ns.db.settings.uiScale == 2 and scaleSet == 2, "window scale capped at 200% and applied to the window")
 	UI.SetScale(0.1)
 	check(ns.db.settings.uiScale == 0.7 and scaleSet == 0.7, "window scale floored at 70%")
+	-- a 768 px high screen can't fit 200%: the window is drawn smaller instead of overflowing
+	UIParent.GetWidth, UIParent.GetHeight = function() return 1024 end, function() return 768 end
+	local realGetScale, realEff = F0.GetScale, F0.GetEffectiveScale
+	F0.GetScale = function() return scaleSet end
+	F0.GetEffectiveScale = function() return scaleSet end
+	UI.SetScale(2)
+	check(scaleSet and scaleSet < 2 and UI.MIN_H * scaleSet <= 768, "window shrinks to fit a small screen, got " .. tostring(scaleSet))
+	F0.GetScale, F0.GetEffectiveScale = realGetScale, realEff
+	UIParent.GetWidth, UIParent.GetHeight = uw, uh
 	UI.SetScale(1.3)
 	check(math.abs(UI.Scale() - 1.3) < 0.001, "130%")
 	UI.SetScale(1)

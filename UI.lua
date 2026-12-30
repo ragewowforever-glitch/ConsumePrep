@@ -11,7 +11,8 @@ end
 local ROW_H = 22
 local FONT = "GameFontHighlightSmall"
 local BACKDROP = {
-	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+	-- solid background: the tooltip one lets windows behind show through
+	bgFile = "Interface\\Buttons\\WHITE8x8",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 	tile = true, tileSize = 16, edgeSize = 14,
 	insets = { left = 3, right = 3, top = 3, bottom = 3 },
@@ -135,6 +136,7 @@ end
 -- Window scale: every ConsumePrep window (not the tracker) grows and shrinks as a whole.
 local scaledFrames = {}
 UI.MIN_SCALE, UI.MAX_SCALE = 0.7, 2.0
+UI.MIN_W, UI.MIN_H = 780, 600 -- the main window's smallest size (its layout needs this)
 
 function UI.Scale()
 	local s = ns.db and ns.db.settings and ns.db.settings.uiScale or 1
@@ -161,7 +163,12 @@ function UI.FitToScreen(frame)
 	local maxH = (UIParent:GetHeight() or 0) * ratio - 20
 	local w, h = frame:GetWidth(), frame:GetHeight()
 	if maxW > 0 and maxH > 0 and w and h and (w > maxW or h > maxH) then
-		frame:SetSize(math.max(560, math.min(w, maxW)), math.max(420, math.min(h, maxH)))
+		frame:SetSize(math.max(UI.MIN_W, math.min(w, maxW)), math.max(UI.MIN_H, math.min(h, maxH)))
+	end
+	-- still too big at the smallest size the layout allows: draw it smaller instead
+	local fit = math.min(maxW / UI.MIN_W, maxH / UI.MIN_H)
+	if maxW > 0 and maxH > 0 and fit < 1 then
+		frame:SetScale((frame:GetScale() or 1) * fit)
 	end
 end
 
@@ -895,6 +902,10 @@ local function CreateMainFrame()
 	end)
 	F:HookScript("OnHide", function()
 		UI.HideUseButtons()
+		-- Esc closes the tutorial along with the window (it would point at nothing)
+		if UI.TutorialShown() then
+			UI.EndTutorial()
+		end
 	end)
 	F:Hide()
 	tinsert(UISpecialFrames, "ConsumePrepFrame")
@@ -902,7 +913,7 @@ local function CreateMainFrame()
 	-- resizable from the bottom-right corner; size is remembered
 	F:SetResizable(true)
 	if F.SetResizeBounds then
-		F:SetResizeBounds(780, 600, 1600, 1200)
+		F:SetResizeBounds(UI.MIN_W, UI.MIN_H, 1600, 1200)
 	end
 	if ns.db.frameSize then
 		F:SetSize(math.max(780, ns.db.frameSize[1]), math.max(600, ns.db.frameSize[2]))
@@ -1115,7 +1126,7 @@ end
 local SU
 local function CreateSetup()
 	SU = Panel(UIParent, "ConsumePrepSetup")
-	SU:SetSize(340, 300)
+	SU:SetSize(340, 326)
 	SU:SetPoint("CENTER", 0, 60)
 	SU:SetFrameStrata("DIALOG")
 	SU:EnableMouse(true)
@@ -1162,8 +1173,7 @@ local function CreateSetup()
 	custom:SetPoint("TOP", 0, y)
 	SU.buttons.CUSTOM = custom
 	y = y - 34
-	SU.checks = {}
-	local x = 22
+	SU.checks, SU.order = {}, {}
 	for _, g in ipairs(ns.ACTIVITY_GROUPS) do
 		local c
 		c = Check(SU, g.label, function(on)
@@ -1172,8 +1182,10 @@ local function CreateSetup()
 				ns.Print("Keep at least one activity switched on.")
 			end
 		end)
-		c:SetPoint("TOPLEFT", x, y)
-		x = x + 76
+		-- two per row, so longer (or larger) labels never run into the next box
+		local n = #SU.order + 1
+		SU.order[n] = c
+		c:SetPoint("TOPLEFT", (n % 2 == 1) and 60 or 220, y - math.floor((n - 1) / 2) * 26)
 		SU.checks[g.key] = c
 	end
 	SU.customDone = Button(SU, "Done", 100, 22)
@@ -1619,6 +1631,17 @@ local function UpdateLevelNews()
 		names[#names + 1] = "|cffffffff" .. n.name .. "|r" .. (n.replaces and ("|cff888888 (was " .. n.replaces .. ")|r") or "")
 	end
 	LN.text:SetText(string.format("|cffffd100Level %d - new for you:|r %s", news.level, table.concat(names, ", ")))
+	-- grow with the list, and sit below the window when there's no room above it
+	LN:SetHeight(math.max(42, (LN.text:GetStringHeight() or 14) + 20))
+	LN:ClearAllPoints()
+	local top, screenTop = F:GetTop(), UIParent:GetTop()
+	if top and screenTop and (top * (F:GetEffectiveScale() or 1)) + LN:GetHeight() * (F:GetEffectiveScale() or 1) > screenTop * (UIParent:GetEffectiveScale() or 1) then
+		LN:SetPoint("TOPLEFT", F, "BOTTOMLEFT", 0, -2)
+		LN:SetPoint("TOPRIGHT", F, "BOTTOMRIGHT", 0, -2)
+	else
+		LN:SetPoint("BOTTOMLEFT", F, "TOPLEFT", 0, 2)
+		LN:SetPoint("BOTTOMRIGHT", F, "TOPRIGHT", 0, 2)
+	end
 	LN:Show()
 end
 UI.UpdateLevelNews = UpdateLevelNews
@@ -1692,6 +1715,10 @@ local function CreateHeaderRow(parent)
 	row.add:SetPoint("RIGHT", row.rename, "LEFT", -4, 0)
 
 	row:SetScript("OnClick", function(self)
+		-- while searching every category with matches stays open
+		if self.filtering then
+			return
+		end
 		ns.db.collapsed[self.catKey] = not ns.db.collapsed[self.catKey] or nil
 		UI.Refresh()
 	end)
@@ -2264,9 +2291,12 @@ function UI.BuildPreparePage(page)
 	send:SetScript("OnLeave", GameTooltip_Hide)
 	P.send = send
 
+	-- between the footer buttons and Send: cut short rather than run over them
 	P.summary = Text(page, "GameFontHighlightSmall", "")
 	P.summary:SetPoint("RIGHT", send, "LEFT", -10, 0)
+	P.summary:SetPoint("LEFT", hide.label or hide, "RIGHT", 12, 0)
 	P.summary:SetJustifyH("RIGHT")
+	P.summary:SetWordWrap(false)
 end
 
 -- Edit mode is per session and starts off, so the list can't be rearranged by accident.
@@ -2377,7 +2407,6 @@ function UI.RefreshPrepare()
 		header.catKey = cat.key
 		header.name:SetText(cat.name)
 		header.count:SetText(string.format("%d / %d used", enabled, #items))
-		header.toggle:SetTexture(collapsed and TEX.plus or TEX.minus)
 		local edit = UI.editMode and true or false
 		header.add:SetShown(edit)
 		header.rename:SetShown(edit)
@@ -2387,6 +2416,8 @@ function UI.RefreshPrepare()
 		if filtering then
 			collapsed = false -- searching opens the categories with matches
 		end
+		header.filtering = filtering
+		header.toggle:SetTexture(collapsed and TEX.plus or TEX.minus)
 		if not collapsed then
 			for _, def in ipairs(items) do
 				if all or not (s.hideDisabled and not def.on) then
@@ -2463,7 +2494,8 @@ function UI.RefreshPrepare()
 					r.text:SetPoint("LEFT", 44, 0)
 					return r
 				end, 18)
-				row.text:SetText("Empty - use + on the header or drag an item here.")
+				row.text:SetText(UI.editMode and "Empty - use + on the header or drag an item here."
+					or "Empty - drag an item here, or use Add item.")
 			end
 		end
 		end
@@ -2488,13 +2520,13 @@ function UI.RefreshPrepare()
 	local summary = string.format("|cffffffff%d|r of %d ticked", ticked, listed)
 	for _, c in pairs(rows.cooldowns or {}) do
 		if c.over then
-			summary = string.format("|cffff5555%ss: %.0f/h planned, cooldown allows %d/h|r   ", (c.label:gsub("^%l", string.upper)), c.perHour, c.maxPerHour) .. summary
+			summary = string.format("|cffff5555%ss over cooldown|r   ", (c.label:gsub("^%l", string.upper))) .. summary
 			break
 		end
 	end
 	local conflicts = ns.CountConflicts(rows)
 	if conflicts > 0 then
-		summary = string.format("|cffff8800%d items don't stack (see warning icons)|r   ", conflicts) .. summary
+		summary = string.format("|cffff8800%d don't stack|r   ", conflicts) .. summary
 	end
 	P.summary:SetText(summary)
 end
@@ -2888,7 +2920,9 @@ local function GetUseButton(i)
 	if not b then
 		b = CreateFrame("Button", "ConsumePrepUseButton" .. i, UIParent, "SecureActionButtonTemplate, UIPanelButtonTemplate")
 		b:SetSize(96, 20)
-		b:SetFrameStrata("DIALOG")
+		-- the window's own layer, above its rows: other windows on top still cover it
+		b:SetFrameStrata("HIGH")
+		b:SetFrameLevel(math.min(9000, ((F and F:GetFrameLevel()) or 1) + 60))
 		b:RegisterForClicks("AnyUp", "AnyDown")
 		b:SetAttribute("type", "item")
 		b:Hide()
@@ -3495,12 +3529,25 @@ local function SettingsBody(area)
 		rule:SetPoint("RIGHT", body, "RIGHT", -4, 0)
 		return t
 	end
+	-- a grey note; long text wraps and takes as many lines as it needs
 	function L.note(text, h)
-		local cur = L.line(h or 18)
+		local cur = L.y
 		local t = Text(body, "GameFontDisableSmall", text)
 		t:SetPoint("TOPLEFT", 6, cur - 1)
 		t:SetPoint("RIGHT", body, "RIGHT", -6, 0)
 		t:SetJustifyH("LEFT")
+		t:SetWordWrap(true)
+		local width = (body:GetWidth() or 0) - 12
+		local lineH = (t.GetLineHeight and t:GetLineHeight()) or 12
+		local lines
+		if width > 100 then
+			t:SetWidth(width)
+			lines = math.max(1, math.floor(((t:GetStringHeight() or lineH) / math.max(1, lineH)) + 0.5))
+		else
+			-- not laid out yet: estimate from the text length (about 6 px a character)
+			lines = math.max(1, math.ceil(((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):len() * 6) / 560))
+		end
+		L.line(math.max(h or 18, lines * (lineH + 2) + 4))
 		return t
 	end
 	function L.check(label, getter, setter, tip, indent)
@@ -3924,9 +3971,7 @@ function UI.BuildSettingsPage(outer)
 				last:SetText(AH.IsOpen() and "|cff55ff55The Auction House is open.|r" or "Open the Auction House first.")
 			end
 		end
-		L.note("Asks the Auction House for every consumable listed right now and adds the ones ConsumePrep", 16)
-		L.note("doesn't know. The same button is on the ConsumePrep tab at the Auction House. Anything you or Auctionator", 16)
-		L.note("search for there is remembered too.", 16)
+		L.note("Asks the Auction House for every consumable listed right now and adds the ones ConsumePrep doesn't know. The same button is on the ConsumePrep tab at the Auction House. Anything you or Auctionator search for there is remembered too.")
 	end
 
 	---------------------------------------------------------------- Import / Export
@@ -4236,7 +4281,8 @@ end
 local ask
 function UI.AskText(title, initial, onOk)
 	if not ask then
-		ask = Panel(UIParent)
+		ask = Panel(UIParent, "ConsumePrepAskText")
+		tinsert(UISpecialFrames, "ConsumePrepAskText")
 		ask:SetSize(320, 110)
 		ask:SetPoint("CENTER", 0, 120)
 		ask:SetFrameStrata("DIALOG")
@@ -4266,6 +4312,8 @@ function UI.AskText(title, initial, onOk)
 		end)
 	end
 	ask.title:SetText(title)
+	ask:SetHeight(96 + math.max(0, (ask.title:GetStringHeight() or 14) - 14))
+	ask:Raise()
 	ask.edit:SetText(initial or "")
 	ask.onOk = onOk
 	ask:Show()
@@ -4277,7 +4325,8 @@ local confirm
 -- okOnly: a notice with a single OK button.
 function UI.Confirm(message, onYes, okOnly)
 	if not confirm then
-		confirm = Panel(UIParent)
+		confirm = Panel(UIParent, "ConsumePrepConfirm")
+		tinsert(UISpecialFrames, "ConsumePrepConfirm")
 		confirm:SetSize(340, 110)
 		confirm:SetPoint("CENTER", 0, 120)
 		confirm:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -4301,6 +4350,9 @@ function UI.Confirm(message, onYes, okOnly)
 		end)
 	end
 	confirm.text:SetText(message)
+	-- grow with the message so long text never runs into the buttons
+	confirm:SetHeight(math.max(90, (confirm.text:GetStringHeight() or 14) + 62))
+	confirm:Raise()
 	confirm.onYes = onYes
 	confirm.no:SetShown(not okOnly)
 	confirm.yes:ClearAllPoints()
@@ -5830,6 +5882,7 @@ function UI.OpenEditor(key, catKey, prefill)
 	local raid = UI.PrepRaid()
 	E.key = key
 	E.raid = raid
+	E.specKey = specKey -- saving goes to this spec, even if you switch spec while it's open
 	local def = key and ns.GetEffective(specKey, key, raid) or {
 		name = "", mode = "fixed", dur = 60, fixed = 1, rate = 1, mult = 1, charges = 1, on = true,
 		cat = catKey or "OTHER",
@@ -5872,7 +5925,7 @@ function UI.OpenEditor(key, catKey, prefill)
 end
 
 function UI.SaveEditor()
-	local specKey = UI.GetViewSpec()
+	local specKey = E.specKey or UI.GetViewSpec()
 	local name = strtrim(E.name:GetText() or "")
 	local id = tonumber(E.id:GetText())
 	if name == "" and id then
