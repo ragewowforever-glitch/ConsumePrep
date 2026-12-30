@@ -27,7 +27,67 @@ ns.NOT_CONSUMABLE = {
 	"happy fun rock", "heavy leather ball", "bag of marbles", "crate with holes", "critter carrier",
 	"pet treats", "crab treats", "fresh holly", "hardpacked snowball", "performer's wand",
 	"firework", "rocket cluster", "party grenade",
+	-- fishing, books, transmog, joke and leveling items
+	"^ensemble: ", "for dummies$", "for beginners$", "fishing", "fish lens", "fish attractor",
+	"nightcrawlers", "shiny bauble", "bright baubles", "flesh eating worm", "\"secret\" bait",
+	" chum$", "crumbling hearthstone", "moist towelette", "shiny silver coin", "offering coin",
+	"pop%-up shrub", "potion of experience", "tradeskill testing", "endless experience",
+	"mcweaksauce", "^draught of detect",
+	-- permanent upgrades, not consumables
+	"^enchant ", "armor kit$", "shield spike$", "^mithril spurs$", "counterweight$",
+	"weapon chain$", " scope$", "accurascope", "shield coating$",
 	-- placeholders and unused
 	"deprecated", "unused", "%[ph%]", "%[dep%]", "%(dnd%)", "^qa", "^test%f[%A]", " test item",
 	"runecarving test", "test food",
 }
+
+-- Item types (the game's Consumable subclasses) and buff food worth keeping.
+ns.SUB_FOOD, ns.SUB_ENHANCEMENT = 5, 6
+-- food and drink with no buff that still matters for prep
+ns.KEEP_FOOD = {
+	["dragonbreath chili"] = true, ["thistle tea"] = true, ["whipper root tuber"] = true,
+	["alterac manna biscuit"] = true, ["enriched manna biscuit"] = true,
+	["night dragon's breath"] = true,
+}
+
+local builtinIDs
+-- Not really a consumable: no use effect, plain food or drink with no buff, a permanent
+-- upgrade (Item Enhancement), a rune-word scroll, or a name on the list above. Items on a
+-- built-in list never count. sub and dur (buff minutes) are optional.
+function ns.NotAConsumable(name, spellID, id, sub, dur)
+	if not builtinIDs then
+		builtinIDs = {}
+		for _, def in pairs(ns.ITEMS or {}) do
+			if def.id then
+				builtinIDs[def.id] = true
+			end
+		end
+	end
+	id = tonumber(id)
+	if id and builtinIDs[id] then
+		return false
+	end
+	if (tonumber(spellID) or 0) == 0 then
+		return true
+	end
+	if type(name) ~= "string" then
+		return false
+	end
+	if name:match("^Scroll: [%u%s%-']+$") then -- Season of Discovery rune words
+		return true
+	end
+	local lname = name:lower()
+	sub = tonumber(sub)
+	if sub == ns.SUB_ENHANCEMENT then
+		return true
+	end
+	if sub == ns.SUB_FOOD and (tonumber(dur) or 0) == 0 and not ns.KEEP_FOOD[lname] then
+		return true
+	end
+	for _, p in ipairs(ns.NOT_CONSUMABLE) do
+		if lname:find(p) then
+			return true
+		end
+	end
+	return false
+end

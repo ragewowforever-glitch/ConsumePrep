@@ -2,8 +2,8 @@ local _, ns = ...
 
 -------------------------------------------------------------------------------------------
 -- Item database: the shipped ItemDB.lua (from /cprep builddb), plus consumables this
--- player has seen since (bags, bank, Auction House), plus the SharedForeverUI2 catalog if
--- it happens to be installed. Used by the item browser, name lookups, level and soulbound.
+-- player has seen since (bags, bank, Auction House). Non-consumables are filtered out
+-- (ns.NotAConsumable in Junk.lua). Used by the item browser, name lookups, level and soulbound.
 -------------------------------------------------------------------------------------------
 local DB = {}
 ns.Database = DB
@@ -72,37 +72,6 @@ end
 
 -- Not really consumables: no use effect (marks of honor, writs, rune-word scrolls), or a name
 -- on ns.NOT_CONSUMABLE (Junk.lua). Built-in list items are never filtered.
-local builtinIDs
-function ns.NotAConsumable(name, spellID, id)
-	if not builtinIDs then
-		builtinIDs = {}
-		for _, def in pairs(ns.ITEMS or {}) do
-			if def.id then
-				builtinIDs[def.id] = true
-			end
-		end
-	end
-	if id and builtinIDs[id] then
-		return false
-	end
-	if (tonumber(spellID) or 0) == 0 then
-		return true
-	end
-	if type(name) ~= "string" then
-		return false
-	end
-	if name:match("^Scroll: [%u%s%-']+$") then -- Season of Discovery rune words
-		return true
-	end
-	local lname = strlower(name)
-	for _, p in ipairs(ns.NOT_CONSUMABLE or {}) do
-		if lname:find(p) then
-			return true
-		end
-	end
-	return false
-end
-
 local function learned()
 	local items = ns.root.learned.items or {}
 	ns.root.learned.items = items
@@ -110,7 +79,7 @@ local function learned()
 	if not DB.purged then
 		DB.purged = true
 		for id, r in pairs(items) do
-			if type(r) == "table" and ns.NotAConsumable(r[NAME], r[SPELL], id) then
+			if type(r) == "table" and ns.NotAConsumable(r[NAME], r[SPELL], id, r[SUB], r[DUR]) then
 				items[id] = nil
 			end
 		end
@@ -258,11 +227,11 @@ function DB.Search(opts)
 	local results, seen = {}, {}
 	searchCache = searchCache or {}
 	local lowerOf = searchCache
-	local function consider(id, name, sub, minLevel, quality, bind, icon, source, spell)
+	local function consider(id, name, sub, minLevel, quality, bind, icon, source, spell, dur)
 		if seen[id] or not name or name == "" then
 			return
 		end
-		if spell ~= nil and ns.NotAConsumable(name, spell, id) then
+		if source ~= "builtin" and ns.NotAConsumable(name, spell, id, sub, dur) then
 			seen[id] = true
 			return
 		end
@@ -290,10 +259,10 @@ function DB.Search(opts)
 			soulbound = soulbound, bindKnown = bind ~= nil, icon = icon, source = source, starts = at == 1 }
 	end
 	for id, r in pairs(ns.ITEMDB) do
-		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db", r[SPELL] or 0)
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "db", r[SPELL] or 0, r[DUR])
 	end
 	for id, r in pairs(learned()) do
-		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned", r[SPELL] or 0)
+		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned", r[SPELL] or 0, r[DUR])
 	end
 	-- built-in list items (some aren't consumables in the game's eyes, e.g. camp objects)
 	local myClass
@@ -303,16 +272,6 @@ function DB.Search(opts)
 	for _, def in pairs(ns.ITEMS) do
 		if def.id and not (opts.usable and def.classes and myClass and not def.classes[myClass]) then
 			consider(def.id, def.name, nil, nil, nil, nil, nil, "builtin")
-		end
-	end
-	-- optional: the SharedForeverUI2 catalog
-	local catalogData = _G.SharedForeverUI2_ItemCatalogData
-	local catalogNames = _G.SharedForeverUI2_ItemCatalogNames
-	if type(catalogData) == "table" and type(catalogData.items) == "table" and type(catalogNames) == "table" then
-		for _, row in ipairs(catalogData.items) do
-			if row[2] == 0 then
-				consider(row[1], catalogNames[row[1]], row[3], nil, nil, nil, row[4], "catalog")
-			end
 		end
 	end
 	table.sort(results, function(a, b)

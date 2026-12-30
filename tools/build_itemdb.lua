@@ -44,43 +44,25 @@ if old then
 		end
 	end
 end
--- not really consumables (same rule as ns.NotAConsumable in Database.lua): no use effect,
--- rune-word scrolls, or a name on the list in Junk.lua
-local junkNs = {}
+-- not really consumables: the same rule the addon uses (ns.NotAConsumable in Junk.lua), with
+-- the built-in items from Data.lua protected
 local here = (arg[0]:match("^(.*)/tools/") or ".")
-assert(loadfile(here .. "/Junk.lua"))("ConsumePrep", junkNs)
-local builtin = {}
+local ns = {}
+strlower, strupper = strlower or string.lower, strupper or string.upper
+strtrim = strtrim or function(x) return (x:gsub("^%s+", ""):gsub("%s+$", "")) end
+tinsert, wipe = tinsert or table.insert, wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
+local ok, err = pcall(function() assert(loadfile(here .. "/Data.lua"))("ConsumePrep", ns) end)
+assert(ok, "couldn't read Data.lua (" .. tostring(err) .. "): built-in items would go unprotected")
+assert(loadfile(here .. "/Junk.lua"))("ConsumePrep", ns)
 do
-	local dataNs = {}
-	strlower, strupper = strlower or string.lower, strupper or string.upper
-	strtrim = strtrim or function(x) return (x:gsub("^%s+", ""):gsub("%s+$", "")) end
-	tinsert, wipe = tinsert or table.insert, wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
-	local ok, err = pcall(function() assert(loadfile(here .. "/Data.lua"))("ConsumePrep", dataNs) end)
-	if not ok then
-		print("note: couldn't read Data.lua (" .. tostring(err) .. "); built-in items aren't protected")
-	end
-	for _, def in pairs(ok and dataNs.ITEMS or {}) do
-		if def.id then builtin[def.id] = true end
-	end
 	local n = 0
-	for _ in pairs(builtin) do n = n + 1 end
+	for _, def in pairs(ns.ITEMS) do
+		if def.id then n = n + 1 end
+	end
 	print(string.format("%d built-in items protected", n))
 end
 local function notConsumable(id, r)
-	if builtin[id] then
-		return false
-	end
-	local name = tostring(r[1] or "")
-	if (tonumber(r[7]) or 0) == 0 or name:match("^Scroll: [%u%s%-']+$") then
-		return true
-	end
-	local lname = name:lower()
-	for _, p in ipairs(junkNs.NOT_CONSUMABLE) do
-		if lname:find(p) then
-			return true
-		end
-	end
-	return false
+	return ns.NotAConsumable(r[1], r[7], id, r[2], r[8])
 end
 local ids, dropped = {}, 0
 for id, r in pairs(items) do

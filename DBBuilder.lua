@@ -168,15 +168,15 @@ function B.Record(id, subClassID, icon)
 		spellID = ok and sid or nil
 	end
 	local lines = tooltipLines(id)
-	if ns.NotAConsumable and ns.NotAConsumable(name, spellID, id) then
-		return false
-	end
 	for _, l in ipairs(lines) do
 		if ITEM_OPENABLE and l == ITEM_OPENABLE then -- "<Right Click to Open>": a container
 			return false
 		end
 	end
 	local dur = ns.ParseTooltipLines and ns.ParseTooltipLines(lines) or nil
+	if ns.NotAConsumable and ns.NotAConsumable(name, spellID, id, subClassID, dur) then
+		return false
+	end
 	local prof = ns.ParseProfessionRequirement and ns.ParseProfessionRequirement(lines) or nil
 	return { name, subClassID, minLevel or 0, quality or 1, bind or 0, tex or icon, spellID or 0, dur or 0, prof or "", stack or 1 }
 end

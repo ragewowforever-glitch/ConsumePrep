@@ -53,7 +53,13 @@
   there's something you haven't read (it stays even with the pop-up switched off).
 - The Auction House tab shows the ConsumePrep icon.
 
+- **A cleaner item database**: 745 WoW Forever consumables from a full scan. Plain food and
+  drink with no buff, permanent enchants, armor kits, scopes, fishing gear, writs and leveling
+  potions are filtered out, also from what the addon learns as you play.
+
 ### Fixed
+- The Add item list no longer shows writs and other items from another addon's item list
+  (SharedForeverUI2).
 - Use buttons no longer break when combat starts during a refresh.
 - Food and other items learn their buff only from a fresh buff you cast yourself.
 - Auction House: Buy fills in its own item and amount; scans recover from throttling and stop

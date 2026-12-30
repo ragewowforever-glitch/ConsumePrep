@@ -2357,13 +2357,28 @@ do -- not really consumables: writs, marks of honor, crates, rune scrolls, no us
 	check(ns.NotAConsumable("Alterac Valley Mark of Honor", 0), "mark of honor")
 	check(ns.NotAConsumable("Waylaid Crate: Expert Ore", 1234), "crate")
 	check(ns.NotAConsumable("Scroll: KWYJIBO", 0) and ns.NotAConsumable("Scroll: KWYJIBO", 99), "rune-word scroll")
+	check(ns.NotAConsumable("Freshly Baked Bread", 99, 1, 5, 0), "plain food without a buff")
+	check(not ns.NotAConsumable("Smoked Desert Dumplings", 99, 1, 5, 15), "buff food stays")
+	check(not ns.NotAConsumable("Thistle Tea", 99, 1, 5, 0), "kept no-buff food (Thistle Tea)")
+	check(ns.NotAConsumable("Enchant Bracer - Superior Strength", 99, 1, 6, 0), "enchants are permanent")
+	check(ns.NotAConsumable("Iron Counterweight", 99, 1, 8, 0) and ns.NotAConsumable("Sniper Scope", 99, 1, 14, 0), "permanent upgrades")
+	check(ns.NotAConsumable("Potion of Experience - Level 60", 99, 1, 1, 0) and ns.NotAConsumable("Nightcrawlers", 99, 1, 8, 0), "leveling and fishing items")
+	check(not ns.NotAConsumable("Fishing Hut", 0, 279966, 8, 240), "built-in camp objects are never dropped")
+	check(not ns.NotAConsumable("Fishliver Oil", 99, 1, 8, 0), "a real consumable stays")
+	-- another addon's item list doesn't feed the browser
+	_G.SharedForeverUI2_ItemCatalogData = { items = { { 990001, 0, 8, 134400 } } }
+	_G.SharedForeverUI2_ItemCatalogNames = { [990001] = "Craftsman's Writ: Something" }
+	local hit = false
+	for _, r in ipairs(ns.Database.Search({ text = "craftsman" })) do if r.id == 990001 then hit = true end end
+	check(not hit, "writs from another addon's catalog don't show up")
+	_G.SharedForeverUI2_ItemCatalogData, _G.SharedForeverUI2_ItemCatalogNames = nil, nil
 	check(not ns.NotAConsumable("Scroll of Strength IV", 12179), "real scroll kept")
 	check(not ns.NotAConsumable("Elixir of the Mongoose", 17538), "elixir kept")
 	check(not ns.NotAConsumable("Flask of the Titans", 0, 13510), "built-in item kept even without a spell")
 	check(ns.NotAConsumable("Rune of the Jungle King", 425000), "engraving rune")
 	check(ns.NotAConsumable("Deprecated Elwynn Trout", 1), "deprecated item")
 	check(ns.NotAConsumable("Red Fireworks Rocket", 1), "firework")
-	check(not ns.NotAConsumable("High Test Eternium Fishing Line", 1), "\"Test\" inside a name is fine")
+	check(not ns.NotAConsumable("Elixir of the High Test", 1), "\"Test\" inside a name is fine")
 	check(not ns.NotAConsumable("Chronoboon Displacer", 1), "Chronoboon kept")
 	local items = ns.root.learned.items or {}
 	ns.root.learned.items = items
