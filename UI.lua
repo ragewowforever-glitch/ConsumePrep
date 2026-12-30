@@ -2063,14 +2063,11 @@ local function deathCount(n)
 	return string.format("%d %s", n, n == 1 and "death" or "deaths")
 end
 
--- What the Readiness tab shows: your last pick, else where you are (or the Check choice).
+-- One raid (or activity) for every tab, the tracker and Send: where you are, else your pick.
 function UI.ReadyRaid()
-	local key = ns.db.readyRaid
-	if key and ns.ContextEnabled(key) then
-		return key
-	end
 	return (ns.CheckRaidKey())
 end
+UI.ActiveRaid = UI.ReadyRaid
 
 function UI.ResetRaidLength(raidKey)
 	local raid = ns.RaidByKey(raidKey)
@@ -2080,14 +2077,31 @@ function UI.ResetRaidLength(raidKey)
 	UI.Refresh()
 end
 
+-- Picks the raid everywhere: Prepare (when it shows a raid), Readiness, Check and the tracker.
+-- nil = back to automatic (where you are).
 function UI.SetReadyRaid(key)
-	ns.db.readyRaid = key
-	local r = key and ns.RaidByKey(key)
-	if r and not r.activity then
-		ns.db.readyLastRaid = key
+	ns.db.readyRaid = nil
+	if key then
+		ns.db.settings.checkRaid = key
+		ns.PickedRaidInside(key)
+		local _, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+		ns.insidePick = instanceType ~= "none" and { key = key, instance = instanceID } or nil
+		local r = ns.RaidByKey(key)
+		if r and not r.activity then
+			ns.db.readyLastRaid = key
+		end
+		if ns.db.prepView and ns.db.prepView ~= "ALL" then
+			ns.db.prepView = key
+		end
+	else
+		ns.insidePick = nil
 	end
 	UI.Refresh()
+	if ns.Tracker then
+		ns.Tracker.Update()
+	end
 end
+UI.SetActiveRaid = UI.SetReadyRaid
 
 function UI.BuildPreparePage(page)
 	-- which list: General or one raid's overrides
@@ -2119,7 +2133,7 @@ function UI.BuildPreparePage(page)
 					return UI.PrepRaid() == raid.key
 				end, function()
 					ns.db.prepView = raid.key
-					UI.Refresh()
+					UI.SetActiveRaid(raid.key)
 				end)
 			end
 			local raidsMenu
@@ -2272,7 +2286,7 @@ function UI.BuildPreparePage(page)
 	hide:SetPoint("LEFT", addCat, "RIGHT", 6, 0)
 	P.hideCheck = hide
 
-	local send = Button(page, "Send to Auctionator", 160, 24)
+	local send = Button(page, "Send to Auctionator", 210, 24)
 	send:SetPoint("BOTTOMRIGHT", 0, 3)
 	send:SetScript("OnClick", function()
 		UI.OpenSendDialog(UI.PrepRaid() or UI.ReadyRaid())
@@ -2335,9 +2349,13 @@ function UI.RefreshPrepare()
 	local raidInfo = raid and ns.RaidByKey(raid)
 	local all = UI.PrepAll()
 	P.view:SetText(raid and ("|cff66bbff" .. raidInfo.name .. "|r  v") or (all and "|cffffd100All consumables|r  v") or "General  v")
-	P.raidLabel:SetShown(not raid)
+	-- Send names what it sends for (the shared raid pick when this is the General list)
+	local sendFor = ns.RaidByKey(raid or UI.ActiveRaid())
+	P.send:SetText(sendFor and ("Send to Auctionator: " .. (sendFor.short or sendFor.name)) or "Send to Auctionator")
+	local raidsOn = ns.GroupEnabled("RAID")
+	P.raidLabel:SetShown(not raid and raidsOn)
 	for key, c in pairs(P.raidChecks) do
-		c:SetShown(not raid)
+		c:SetShown(not raid and raidsOn)
 		c:SetChecked(s.raidFilter[key] and true or false)
 	end
 	-- Reset to General: in edit mode, in the footer
@@ -3108,12 +3126,9 @@ function UI.BuildCheckPage(page)
 			root:CreateTitle("Check buffs for")
 			for _, raid in ipairs(ns.ActiveContexts()) do
 				root:CreateRadio(raid.name, function()
-					return ns.db.settings.checkRaid == raid.key
+					return UI.ActiveRaid() == raid.key
 				end, function()
-					ns.db.settings.checkRaid = raid.key
-					ns.PickedRaidInside(raid.key)
-					UI.Refresh()
-					ns.Tracker.Update()
+					UI.SetActiveRaid(raid.key)
 				end)
 			end
 			local _, inside = ns.CheckRaidKey()

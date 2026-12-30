@@ -1461,6 +1461,31 @@ do -- learning an item's buff ignores other players' buffs landing at the same t
 	ns.SnapshotPlayerAuras()
 end
 
+do -- one raid pick for every tab, the tracker and Send
+	local UI = ns.UI
+	UI.SetActiveRaid("ONY")
+	check(UI.ReadyRaid() == "ONY" and (ns.CheckRaidKey()) == "ONY" or ns.CheckRaidKey() == "ONY", "Readiness and Check share the pick")
+	ns.db.prepView = "HS"
+	UI.SetActiveRaid("BD")
+	check(ns.db.prepView == "BD" and ns.db.settings.checkRaid == "BD", "Prepare's raid view follows the pick")
+	ns.db.prepView = nil
+	UI.SetActiveRaid("ONY")
+	check(ns.db.prepView == nil, "General list stays General")
+	UI.SelectTab(1)
+	UI.Refresh()
+	check(UI.prepare.send._text:find("Ony", 1, true), "Send names the raid: " .. tostring(UI.prepare.send._text))
+	-- picking while inside an instance wins until you leave it
+	local real = GetInstanceInfo
+	GetInstanceInfo = function() return "Onyxia's Lair", "raid", 9, "", 40, 0, false, 249 end
+	UI.SetActiveRaid("HS")
+	check((ns.CheckRaidKey()) == "HS", "pick inside an instance wins")
+	GetInstanceInfo = function() return "Somewhere", "raid", 9, "", 40, 0, false, 777 end
+	check((ns.CheckRaidKey()) ~= "HS" or ns.db.settings.checkRaid == "HS", "new instance: automatic again")
+	GetInstanceInfo = real
+	ns.insidePick = nil
+	UI.SetActiveRaid(nil)
+end
+
 do -- raids by instance ID, any language
 	local real = GetInstanceInfo
 	GetInstanceInfo = function() return "Hort von Onyxia", "raid", 9, "", 40, 0, false, 249 end

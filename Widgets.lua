@@ -140,12 +140,9 @@ function Tracker.OpenMenu(owner)
 		local _, inside = ns.CheckRaidKey()
 		for _, raid in ipairs(ns.ActiveContexts()) do
 			root:CreateRadio(raid.name, function()
-				return s.checkRaid == raid.key
+				return (ns.CheckRaidKey()) == raid.key
 			end, function()
-				s.checkRaid = raid.key
-				ns.PickedRaidInside(raid.key)
-				Tracker.Update()
-				ns.RequestRefresh()
+				ns.UI.SetActiveRaid(raid.key)
 			end)
 		end
 		if inside then

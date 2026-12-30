@@ -561,7 +561,12 @@ end
 -- What to check buffs against: the raid you're in (or Dungeons in a dungeon, PvP in a
 -- battleground or arena), else the one picked on the Check tab.
 function ns.CheckRaidKey()
-	local _, instanceType = GetInstanceInfo()
+	local _, instanceType, _, _, _, _, _, instanceID = GetInstanceInfo()
+	-- a raid you picked while inside this instance wins over the automatic choice
+	local pick = ns.insidePick
+	if pick and instanceID and pick.instance == instanceID and instanceType ~= "none" and ns.ContextEnabled(pick.key) then
+		return pick.key, false
+	end
 	if instanceType == "raid" and ns.GroupEnabled("RAID") then
 		local key = ns.InstanceRaidKey()
 		if key then
