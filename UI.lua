@@ -1448,7 +1448,7 @@ UI.TUTORIAL = {
 	{ tab = 1, target = function() return P.list end, title = "Your consumables",
 		text = "Tick what you use, untick alternatives you don't buy (e.g. Juju vs Firewater). Plan is how much you need, Have is what you own. Hover an icon or name for its tooltip." },
 	{ tab = 1, target = function() return P.editBtn end, title = "Edit mode",
-		text = "Turn on Edit to add items, make categories, and change amounts, durations or the raids an item is for." },
+		text = "Add item finds any consumable. Turn on Edit to make categories, move or remove items, and change amounts, durations or the raids an item is for." },
 	{ tab = 1, target = function() return P.send end, title = "Send to Auctionator",
 		text = "Opens a list of what to buy. Untick items or raise amounts, then send it as an Auctionator shopping list (needs Auctionator)." },
 	{ tab = 2, target = function() return F.tabs[2] end, title = "Readiness",
@@ -2278,7 +2278,7 @@ function UI.BuildPreparePage(page)
 		end)
 	end)
 
-	local hide = Check(page, "Hide unchecked buffs", function(on)
+	local hide = Check(page, "Hide unticked items", function(on)
 		ns.db.settings.hideDisabled = on
 		UI.Refresh()
 	end)
@@ -2377,7 +2377,7 @@ function UI.RefreshPrepare()
 	else
 		P.editBtn:UnlockHighlight()
 	end
-	P.addItem:SetEnabled(UI.editMode and true or false)
+	P.addItem:SetEnabled(true) -- adding is always allowed; edit mode is for moving, renaming and removing
 	P.addCat:SetEnabled(UI.editMode and true or false)
 	local anyOpen = false
 	for _, c in ipairs(ns.db.categories) do
@@ -2416,7 +2416,8 @@ function UI.RefreshPrepare()
 			shownAny = true
 		local enabled = 0
 		for _, def in ipairs(items) do
-			if def.on then
+			-- counted like the footer: ticked and planned for the raids shown
+			if def.on and def.applies ~= false then
 				enabled = enabled + 1
 			end
 		end
@@ -2424,7 +2425,7 @@ function UI.RefreshPrepare()
 		local header = list:Acquire("header", CreateHeaderRow, 22)
 		header.catKey = cat.key
 		header.name:SetText(cat.name)
-		header.count:SetText(string.format("%d / %d used", enabled, #items))
+		header.count:SetText(string.format("%d / %d ticked", enabled, #items))
 		local edit = UI.editMode and true or false
 		header.add:SetShown(edit)
 		header.rename:SetShown(edit)
@@ -4912,7 +4913,7 @@ local function CreateEditor()
 	E.note:SetPoint("TOPLEFT", 16, y - 14)
 	y = y - 44
 
-	E.on = Check(E, "Use it (ticked) - untick to keep as an alternative", nil)
+	E.on = Check(E, "Ticked - untick to keep it as an alternative", nil)
 	E.on:SetPoint("TOPLEFT", 12, y)
 
 	E.scope = Text(E, "GameFontDisableSmall", "Name, ID, category and note are shared by all specs. Amount settings, raids and on/off are per spec.")

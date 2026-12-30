@@ -8,7 +8,7 @@ need. It counts what you already own, sends the rest to Auctionator as a shoppin
 quantities, and checks your buffs before the pull.
 
 - Ready-made lists for every class and spec, auto-detected from your talents
-- Checkboxes to choose between alternatives (Distilled Firewater vs Juju Might, Titans vs a Natural flask)
+- Tick boxes to choose between alternatives (Distilled Firewater vs Juju Might, Titans vs a Natural flask)
 - A General list plus per-raid changes for **Barrow Deeps**, **Hyjal Summit** and **Onyxia's Lair**
 - Amounts from raid length and the deaths you expect, using the game's real buff durations
 - Bag, bank and alt counts (alts through Syndicator / Baganator)
@@ -189,7 +189,7 @@ category, or onto another item to place it just above that one.
 
 | Column | Meaning |
 |---|---|
-| Checkbox | Ticked = you'll use it and buy it. Unticked = kept on the list as an alternative. |
+| Tick box | Ticked = you'll use it and buy it. Unticked = kept on the list as an alternative. |
 | Consumable | Item name in its quality colour, followed by markers (see below) |
 | Plan | How the amount is worked out: `60 min`, `2 / attempt`, `4 / h` or `5 / raid` |
 | Have | How many you own (bags, bank, and alts if enabled) |
@@ -228,7 +228,7 @@ are (bags, bank, alts). **Shift-click** links it in chat.
 - **Add item**: opens the editor for a new item. You can also drag an item from your bags onto the
   list.
 - **New category**
-- **Hide unchecked buffs**: shows only what you'll actually use.
+- **Hide unticked items**: shows only what you'll actually use.
 - The **summary** counts your ticked items and shows warnings (items that don't stack, too many
   potions for the cooldown).
 - **Send to Auctionator**: for the raid you're viewing, or in General for the raid picked on the
@@ -364,7 +364,7 @@ In edit mode, click an item (or its pencil icon) to open the editor.
 | Per attempt, trash per hour, uses per hour, amount per raid | For the other methods |
 | Only needed in | Tick raids to limit the item to them; none ticked = everywhere; an item limited to raids doesn't count for open world, dungeons or PvP (General list only) |
 | Note | Shown in the tooltip |
-| Use it | Same as the row's checkbox |
+| Ticked | Same as the row's tick box |
 
 **What's shared and what's per spec:** name, ID, category and note are shared by all specs.
 Amounts, raids and on/off are separate for each spec. In a raid view, the editor changes that
