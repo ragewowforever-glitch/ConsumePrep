@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.5.0
 
 ### New
 - **Item browser**: *Add item* opens a searchable window of every consumable ConsumePrep knows,
   with type, level and buyable filters and one-click **Add**.
-- **Own item database**: ConsumePrep ships its own Forever consumable list and learns new items
-  from your bags, bank and the Auction House. No other addon needed.
+- **Own item database**: ConsumePrep learns consumables from your bags, bank and Auction House
+  scans and keeps them on your account. No other addon needed.
 - **ConsumePrep tab at the Auction House**: your shopping list for a raid or activity with
   have / need, prices and a **Buy** button that opens the game's buy page with the amount filled in.
 - **Auction House scan**: *Scan consumables* on that tab, also in Settings > Item database

@@ -366,8 +366,8 @@ want; the list, counts and Auctionator use that one. In a raid view the pick is 
 
 ### The item database
 
-ConsumePrep ships its own list of Forever consumables (`ItemDB.lua`, built from the game with
-`/cprep builddb`) and learns new ones by itself: anything that passes through your bags or bank,
+ConsumePrep has its own item database: its built-in items, a list built from the game with
+`/cprep builddb` (`ItemDB.lua`, filled in by the author after a scan), and items it learns by itself: anything that passes through your bags or bank,
 and everything listed on the Auction House when you press **Scan consumables** on the ConsumePrep
 tab at the Auction House (or *Settings → Item database → Scan the Auction House*, with the Auction
 House open). The
