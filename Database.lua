@@ -11,7 +11,7 @@ local AH = { open = false } -- Auction House scan (below)
 local searchCache -- lowercase names for the browser search, rebuilt when the database changes
 
 -- record fields (same layout in ItemDB.lua and learned records)
-local NAME, SUB, MINLVL, QUALITY, BIND, ICON, SPELL, DUR, PROF = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local NAME, SUB, MINLVL, QUALITY, BIND, ICON, DUR = 1, 2, 3, 4, 5, 6, 8
 
 ns.ITEM_SUBCLASSES = {
 	[0] = "Explosives & devices",
@@ -246,7 +246,10 @@ function DB.Search(opts)
 		consider(id, r[NAME], r[SUB], r[MINLVL], r[QUALITY], r[BIND], r[ICON], "learned")
 	end
 	-- built-in list items (some aren't consumables in the game's eyes, e.g. camp objects)
-	local _, myClass = UnitClass and UnitClass("player")
+	local myClass
+	if UnitClass then
+		myClass = select(2, UnitClass("player"))
+	end
 	for _, def in pairs(ns.ITEMS) do
 		if def.id and not (opts.usable and def.classes and myClass and not def.classes[myClass]) then
 			consider(def.id, def.name, nil, nil, nil, nil, nil, "builtin")

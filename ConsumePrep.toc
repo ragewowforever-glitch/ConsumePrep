@@ -20,5 +20,12 @@ WhatsNew.lua
 Core.lua
 Database.lua
 UI.lua
+UIPrepare.lua
+UIReadiness.lua
+UICheck.lua
+UISettings.lua
+UIDialogs.lua
+UIGuide.lua
+UIAuctionHouse.lua
 Widgets.lua
 DBBuilder.lua

@@ -1,0 +1,917 @@
+local _, ns = ...
+local UI = ns.UI
+local U = UI._
+local ROW_H = U.ROW_H
+local MODE_LABEL = U.MODE_LABEL
+local Button = U.Button
+local Text = U.Text
+local Check = U.Check
+local EditBox = U.EditBox
+local Panel = U.Panel
+local OpenMenu = U.OpenMenu
+local filterState = U.filterState
+local SearchBox = U.SearchBox
+local FilterBar = U.FilterBar
+local CreateList = U.CreateList
+local SetConflictIcon = U.SetConflictIcon
+local AddItemHover = U.AddItemHover
+local FitItemHover = U.FitItemHover
+local InsertLink = U.InsertLink
+
+-------------------------------------------------------------------------------------------
+-- Small dialogs: text input and confirm
+-------------------------------------------------------------------------------------------
+local ask
+function UI.AskText(title, initial, onOk)
+	if not ask then
+		ask = Panel(UIParent, "ConsumePrepAskText")
+		tinsert(UISpecialFrames, "ConsumePrepAskText")
+		ask:SetSize(320, 110)
+		ask:SetPoint("CENTER", 0, 120)
+		ask:SetFrameStrata("DIALOG")
+		ask:EnableMouse(true)
+		ask.title = Text(ask, "GameFontNormal", "")
+		ask.title:SetPoint("TOP", 0, -14)
+		ask.edit = EditBox(ask, 260)
+		ask.edit:SetPoint("TOP", 0, -40)
+		ask.ok = Button(ask, OKAY or "OK", 90, 22)
+		ask.ok:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -4, 12)
+		ask.cancel = Button(ask, CANCEL or "Cancel", 90, 22)
+		ask.cancel:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 12)
+		ask.cancel:SetScript("OnClick", function()
+			ask:Hide()
+		end)
+		ask.ok:SetScript("OnClick", function()
+			ask:Hide()
+			if ask.onOk then
+				ask.onOk(ask.edit:GetText())
+			end
+		end)
+		ask.edit:SetScript("OnEnterPressed", function()
+			ask.ok:Click()
+		end)
+		ask.edit:SetScript("OnEscapePressed", function()
+			ask:Hide()
+		end)
+	end
+	ask.title:SetText(title)
+	ask:SetHeight(96 + math.max(0, (ask.title:GetStringHeight() or 14) - 14))
+	ask:Raise()
+	ask.edit:SetText(initial or "")
+	ask.onOk = onOk
+	ask:Show()
+	ask.edit:SetFocus()
+	ask.edit:HighlightText()
+end
+
+local confirm
+-- okOnly: a notice with a single OK button.
+function UI.Confirm(message, onYes, okOnly)
+	if not confirm then
+		confirm = Panel(UIParent, "ConsumePrepConfirm")
+		tinsert(UISpecialFrames, "ConsumePrepConfirm")
+		confirm:SetSize(340, 110)
+		confirm:SetPoint("CENTER", 0, 120)
+		confirm:SetFrameStrata("FULLSCREEN_DIALOG")
+		confirm:EnableMouse(true)
+		confirm.text = Text(confirm, "GameFontHighlight", "")
+		confirm.text:SetPoint("TOPLEFT", 14, -14)
+		confirm.text:SetPoint("TOPRIGHT", -14, -14)
+		confirm.text:SetJustifyH("CENTER")
+		confirm.yes = Button(confirm, YES or "Yes", 90, 22)
+		confirm.yes:SetPoint("BOTTOMRIGHT", confirm, "BOTTOM", -4, 12)
+		confirm.no = Button(confirm, NO or "No", 90, 22)
+		confirm.no:SetPoint("BOTTOMLEFT", confirm, "BOTTOM", 4, 12)
+		confirm.no:SetScript("OnClick", function()
+			confirm:Hide()
+		end)
+		confirm.yes:SetScript("OnClick", function()
+			confirm:Hide()
+			if confirm.onYes then
+				confirm.onYes()
+			end
+		end)
+	end
+	confirm.text:SetText(message)
+	-- grow with the message so long text never runs into the buttons
+	confirm:SetHeight(math.max(90, (confirm.text:GetStringHeight() or 14) + 62))
+	confirm:Raise()
+	confirm.onYes = onYes
+	confirm.no:SetShown(not okOnly)
+	confirm.yes:ClearAllPoints()
+	if okOnly then
+		confirm.yes:SetText(OKAY or "OK")
+		confirm.yes:SetPoint("BOTTOM", confirm, "BOTTOM", 0, 12)
+	else
+		confirm.yes:SetText(YES or "Yes")
+		confirm.yes:SetPoint("BOTTOMRIGHT", confirm, "BOTTOM", -4, 12)
+	end
+	confirm:Show()
+end
+
+-------------------------------------------------------------------------------------------
+-- Send dialog: pick items and quantities before creating the Auctionator list
+-------------------------------------------------------------------------------------------
+local SD
+
+local function CreateSendRow(parent)
+	local row = CreateFrame("Button", nil, parent)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.check:SetSize(20, 20)
+	row.check:SetPoint("LEFT", 4, 0)
+	row.check:SetScript("OnClick", function(self)
+		local c = row.cand
+		c.checked = self:GetChecked() and true or false
+		ns.SetSendChoice(SD.specKey, c.key, c.checked)
+		UI.RefreshSendDialog(true)
+	end)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(18, 18)
+	row.icon:SetPoint("LEFT", row.check, "RIGHT", 2, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
+	row.name = Text(row, "GameFontHighlight", "")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	row.name:SetWidth(230)
+	row.name:SetWordWrap(false)
+	row.have = Text(row, "GameFontHighlight", "")
+	row.have:SetPoint("LEFT", 300, 0)
+	row.need = Text(row, "GameFontHighlight", "")
+	row.need:SetPoint("LEFT", 350, 0)
+	row.qty = EditBox(row, 46)
+	row.qty:SetPoint("LEFT", 404, 0)
+	row.qty:SetJustifyH("CENTER")
+	row.qty:SetScript("OnTextChanged", function(self, user)
+		if user and row.cand then
+			local n = tonumber(self:GetText())
+			row.cand.qty = n and math.max(0, math.floor(n)) or 0
+			-- typing an amount ticks the item
+			if row.cand.qty > 0 and not row.cand.checked then
+				row.cand.checked = true
+				row.check:SetChecked(true)
+				ns.SetSendChoice(SD.specKey, row.cand.key, true)
+			end
+			UI.RefreshSendDialog(true)
+		end
+	end)
+	row.qty:SetScript("OnTabPressed", function(self)
+		self:ClearFocus()
+	end)
+	-- send the crafting / quest materials instead of the item
+	row.mats = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.mats:SetSize(20, 20)
+	row.mats:SetPoint("LEFT", 474, 0)
+	row.mats:SetScript("OnClick", function(self)
+		local c = row.cand
+		c.asMats = self:GetChecked() and true or false
+		ns.SetSendAsMats(SD.specKey, c.key, c.asMats)
+		c.sendable = not c.soulbound or c.asMats
+		if not c.sendable then
+			c.checked = false
+		elseif c.soulbound and c.asMats and not c.checked then
+			c.checked = true
+		end
+		UI.RefreshSendDialog()
+	end)
+	row.mats:SetScript("OnEnter", function(self)
+		local c = row.cand
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("As materials", 1, 1, 1)
+		if c and c.recipe then
+			GameTooltip:AddLine(c.recipe.quest and ("Send the items for the " .. c.recipe.quest .. ":") or "Send what it's crafted from instead:", 0.8, 0.8, 0.8, true)
+			local crafts = math.ceil((c.qty or 0) / math.max(1, c.recipe.makes or 1))
+			for _, m in ipairs(c.recipe.mats) do
+				GameTooltip:AddDoubleLine(m[3], tostring(m[2] * math.max(crafts, 1)), 1, 1, 1, 1, 1, 1)
+			end
+			if c.recipe.learned then
+				GameTooltip:AddLine("Recipe read from your profession window.", 0.5, 0.5, 0.5)
+			end
+		end
+		GameTooltip:Show()
+	end)
+	row.mats:SetScript("OnLeave", GameTooltip_Hide)
+	AddItemHover(row, function(r)
+		return r.cand and r.cand.def
+	end)
+	row:SetScript("OnClick", function(self)
+		self.check:Click()
+	end)
+	return row
+end
+
+local function CreateSendDialog()
+	SD = Panel(UIParent, "ConsumePrepSendDialog")
+	SD:SetSize(580, 470)
+	SD:SetPoint("CENTER", 0, 20)
+	SD:SetFrameStrata("DIALOG")
+	SD:EnableMouse(true)
+	SD:SetMovable(true)
+	SD:RegisterForDrag("LeftButton")
+	SD:SetScript("OnDragStart", SD.StartMoving)
+	SD:SetScript("OnDragStop", SD.StopMovingOrSizing)
+	SD:Hide()
+	tinsert(UISpecialFrames, "ConsumePrepSendDialog")
+
+	SD.title = Text(SD, "GameFontNormalLarge", "Send to Auctionator")
+	SD.title:SetPoint("TOPLEFT", 14, -12)
+	local close = CreateFrame("Button", nil, SD, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+	SD.sub = Text(SD, "GameFontHighlightSmall", "")
+	SD.sub:SetPoint("TOPLEFT", 14, -34)
+	SD.sub:SetPoint("RIGHT", SD, "RIGHT", -14, 0)
+
+	local hdr = CreateFrame("Frame", nil, SD)
+	hdr:SetPoint("TOPLEFT", 12, -56)
+	hdr:SetPoint("TOPRIGHT", -30, -56)
+	hdr:SetHeight(16)
+	local function col(text, x)
+		local fs = Text(hdr, "GameFontNormalSmall", text)
+		fs:SetPoint("LEFT", x, 0)
+	end
+	col("Consumable", 28)
+	col("Have", 300)
+	col("Need", 350)
+	col("Send", 410)
+	col("As mats", 462)
+
+	SD.filter = FilterBar(SD, "send", false)
+	SD.filter:SetPoint("TOPRIGHT", -30, -8)
+
+	SD.list = CreateList(SD)
+	SD.list:SetPoint("TOPLEFT", 12, -74)
+	SD.list:SetPoint("BOTTOMRIGHT", -12, 76)
+
+	local all = Button(SD, "All", 60, 20)
+	all:SetPoint("BOTTOMLEFT", 12, 46)
+	all:SetScript("OnClick", function()
+		for _, c in ipairs(SD.cands) do
+			if UI.FilterMatch("send", c.name) then
+			c.checked = true
+			ns.SetSendChoice(SD.specKey, c.key, true)
+			end
+		end
+		UI.RefreshSendDialog()
+	end)
+	local none = Button(SD, "None", 60, 20)
+	none:SetPoint("LEFT", all, "RIGHT", 4, 0)
+	none:SetScript("OnClick", function()
+		for _, c in ipairs(SD.cands) do
+			if UI.FilterMatch("send", c.name) then
+			c.checked = false
+			ns.SetSendChoice(SD.specKey, c.key, false)
+			end
+		end
+		UI.RefreshSendDialog()
+	end)
+	local missing = Button(SD, "Only missing", 100, 20)
+	missing:SetPoint("LEFT", none, "RIGHT", 4, 0)
+	missing:SetScript("OnClick", function()
+		ns.ClearSendChoices(SD.specKey)
+		UI.OpenSendDialog(SD.raidKey)
+	end)
+	missing:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Only missing", 1, 1, 1)
+		GameTooltip:AddLine("Forget your ticks and amounts: tick only what you're short of, with the missing amount.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	missing:SetScript("OnLeave", GameTooltip_Hide)
+
+	SD.total = Text(SD, "GameFontHighlightSmall", "")
+	SD.total:SetPoint("BOTTOMRIGHT", -14, 50)
+	SD.total:SetJustifyH("RIGHT")
+
+	local hint = Text(SD, "GameFontDisableSmall", "Ticks are remembered per spec. Soulbound items can't be bought: they're left out, or sent as their quest materials. Tick As mats to buy what an item is made from.")
+	hint:SetPoint("BOTTOMLEFT", 14, 16)
+	hint:SetPoint("RIGHT", SD, "RIGHT", -200, 0)
+
+	SD.send = Button(SD, "Send", 90, 22)
+	SD.send:SetPoint("BOTTOMRIGHT", -12, 12)
+	SD.send:SetScript("OnClick", function()
+		local entries = ns.ExpandEntries(SD.cands)
+		if ns.SendEntries(ns.ListNameFor(SD.specKey, SD.raidKey), entries) then
+			SD:Hide()
+		end
+	end)
+	local cancel = Button(SD, "Cancel", 80, 22)
+	cancel:SetPoint("RIGHT", SD.send, "LEFT", -4, 0)
+	cancel:SetScript("OnClick", function()
+		SD:Hide()
+	end)
+end
+
+-- raidKey nil = the Prepare plan; otherwise one raid from the Raid Ready tab.
+function UI.OpenSendDialog(raidKey)
+	if not ns.AuctionatorAvailable() then
+		ns.Print("Auctionator is not loaded. Use the Import / Export tab to copy the list instead.")
+		return
+	end
+	if not SD then
+		CreateSendDialog()
+	end
+	SD.specKey = UI.GetViewSpec()
+	SD.raidKey = raidKey
+	SD.cands = ns.SendCandidates(SD.specKey, raidKey)
+	local raid = raidKey and ns.RaidByKey(raidKey)
+	SD.title:SetText(raid and ("Send to Auctionator - " .. raid.name) or "Send to Auctionator")
+	local scope = raid and string.format("%s, %.1f h", raid.name, ns.db.settings.raidHours[raidKey] or 2)
+		or string.format("%.1f h plan", ns.db.settings.hours)
+	SD.sub:SetText(string.format("%s (%s)  ->  list \"%s\"", ns.SpecLabel(SD.specKey), scope, ns.ListNameFor(SD.specKey, raidKey)))
+	SD:Show()
+	SD:Raise()
+	UI.RefreshSendDialog()
+end
+
+-- keepRows: only update totals (avoid rebuilding while typing in a quantity box)
+function UI.RefreshSendDialog(keepRows)
+	if not SD or not SD:IsShown() then
+		return
+	end
+	-- what will actually be sent (materials added up, soulbound items left out)
+	local entries = ns.ExpandEntries(SD.cands)
+	local count, units = #entries, 0
+	for _, e in ipairs(entries) do
+		units = units + e.qty
+	end
+	local text = string.format("Sending |cffffffff%d|r items, |cffffffff%d|r units", count, units)
+	if ns.PricesAvailable() then
+		local cost, _, unpriced = ns.CostOf(ns.ExpandEntries(SD.cands), function(d) return d.qty end)
+		if cost > 0 then
+			text = text .. string.format(", about %s%s", ns.FormatMoney(cost),
+				unpriced > 0 and string.format(" |cff888888(%d not priced)|r", unpriced) or "")
+		end
+	end
+	SD.total:SetText(text)
+	SD.send:SetEnabled(count > 0)
+	if keepRows then
+		for _, row in ipairs(SD.list.used) do
+			if row.cand then
+				row:SetAlpha(row.cand.checked and 1 or 0.5)
+			end
+		end
+		return
+	end
+	local list = SD.list
+	list:Begin()
+	if #SD.cands == 0 then
+		local row = list:Acquire("empty", function(parent)
+			local r = CreateFrame("Frame", nil, parent)
+			r.text = Text(r, "GameFontDisableSmall", "")
+			r.text:SetPoint("LEFT", 8, 0)
+			return r
+		end, 20)
+		row.text:SetText("Nothing planned for this scope.")
+	end
+	for _, c in ipairs(SD.cands) do
+		if UI.FilterMatch("send", c.name) then
+		local row = list:Acquire("send", CreateSendRow, ROW_H)
+		row.cand = c
+		row.check:SetChecked(c.checked)
+		row.icon:SetTexture(ns.ItemIcon(c.def))
+		row.lock:SetShown(c.soulbound and true or false)
+		row.name:SetText(ns.ItemQualityColor(c.def) .. c.name .. "|r" .. (c.soulbound and " |cffff8800(soulbound)|r" or ""))
+		SetConflictIcon(row, c.def, row.name)
+		row.mats:SetShown(c.recipe ~= nil)
+		row.mats:SetChecked(c.asMats and true or false)
+		row.check:SetEnabled(c.sendable ~= false)
+		FitItemHover(row)
+		row.have:SetText((c.short == 0 and "|cff55ff55" or "|cffffcc44") .. c.have .. "|r")
+		row.need:SetText(c.need)
+		row.qty:SetText(tostring(c.qty))
+		row:SetAlpha(c.checked and 1 or 0.5)
+		end
+	end
+	list:Finish()
+end
+
+-------------------------------------------------------------------------------------------
+-- Item editor (add / edit)
+-------------------------------------------------------------------------------------------
+
+local function parseNum(text)
+	local s = (text or ""):gsub(",", ".")
+	return tonumber(strtrim(s))
+end
+
+local function CreateEditor()
+	U.E = Panel(UIParent, "ConsumePrepEditor")
+	U.E:SetSize(440, 470)
+	U.E:SetPoint("CENTER", 240, 0)
+	U.E:SetFrameStrata("DIALOG")
+	U.E:EnableMouse(true)
+	U.E:SetMovable(true)
+	U.E:RegisterForDrag("LeftButton")
+	U.E:SetScript("OnDragStart", U.E.StartMoving)
+	U.E:SetScript("OnDragStop", U.E.StopMovingOrSizing)
+	U.E:Hide()
+	tinsert(UISpecialFrames, "ConsumePrepEditor")
+	UI.editor = U.E
+
+	U.E.title = Text(U.E, "GameFontNormalLarge", "")
+	U.E.title:SetPoint("TOPLEFT", 14, -12)
+	local close = CreateFrame("Button", nil, U.E, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+
+	-- item slot: drag an item here
+	local slot = CreateFrame("Button", nil, U.E, "BackdropTemplate")
+	slot:SetSize(40, 40)
+	slot:SetPoint("TOPLEFT", 14, -40)
+	slot.icon = slot:CreateTexture(nil, "ARTWORK")
+	slot.icon:SetAllPoints()
+	slot:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	local function takeCursor()
+		local kind, id = GetCursorInfo()
+		if kind == "item" and id then
+			ClearCursor()
+			U.E.id:SetText(tostring(id))
+			local name = C_Item.GetItemNameByID(id)
+			if name then
+				U.E.name:SetText(name)
+			else
+				ns.RequestItem(id)
+				C_Timer.After(0.5, function()
+					local n = C_Item.GetItemNameByID(id)
+					if n and U.E:IsShown() then
+						U.E.name:SetText(n)
+					end
+				end)
+			end
+			U.E:RefreshIcon()
+		end
+	end
+	slot:SetScript("OnReceiveDrag", takeCursor)
+	slot:SetScript("OnClick", takeCursor)
+	slot:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		local id = tonumber(U.E.id:GetText())
+		if id then
+			GameTooltip:SetItemByID(id)
+		else
+			GameTooltip:SetText("Drop an item here", 1, 1, 1)
+			GameTooltip:AddLine("Drag an item from your bags (or pick one up and click) to fill in its name and ID.", nil, nil, nil, true)
+		end
+		GameTooltip:Show()
+	end)
+	slot:SetScript("OnLeave", GameTooltip_Hide)
+	U.E.slot = slot
+
+	function U.E:RefreshIcon()
+		local id = tonumber(self.id:GetText())
+		self.slot.icon:SetTexture(id and C_Item.GetItemIconByID(id) or 134400)
+	end
+
+	local y = -40
+	local function label(text, x, yy)
+		local fs = Text(U.E, "GameFontNormalSmall", text)
+		fs:SetPoint("TOPLEFT", x, yy)
+		return fs
+	end
+
+	label("Name", 64, y)
+	U.E.name = EditBox(U.E, 250)
+	U.E.name:SetPoint("TOPLEFT", 66, y - 14)
+	U.E.pick = Button(U.E, "Database", 80, 20)
+	U.E.pick:SetPoint("LEFT", U.E.name, "RIGHT", 6, 0)
+	U.E.pick:SetScript("OnClick", function(self)
+		UI.OpenDatabaseMenu(self)
+	end)
+	y = y - 44
+	label("Item ID", 14, y)
+	U.E.id = EditBox(U.E, 90, true)
+	U.E.id:SetPoint("TOPLEFT", 16, y - 14)
+	U.E.id:SetScript("OnTextChanged", function()
+		U.E:RefreshIcon()
+	end)
+	label("Category", 130, y)
+	U.E.cat = Button(U.E, "", 160, 20)
+	U.E.cat:SetPoint("TOPLEFT", 130, y - 14)
+	U.E.cat:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			for _, c in ipairs(ns.db.categories) do
+				root:CreateRadio(c.name, function()
+					return U.E.state.cat == c.key
+				end, function()
+					U.E.state.cat = c.key
+					U.E:Update()
+				end)
+			end
+			root:CreateDivider()
+			root:CreateButton("New category...", function()
+				UI.AskText("New category name", "", function(text)
+					local cat = ns.AddCategory(text)
+					if cat then
+						U.E.state.cat = cat.key
+						U.E:Update()
+					end
+				end)
+			end)
+		end)
+	end)
+	y = y - 46
+
+	label("How to compute the amount", 14, y)
+	U.E.mode = Button(U.E, "", 260, 20)
+	U.E.mode:SetPoint("TOPLEFT", 16, y - 14)
+	U.E.mode:SetScript("OnClick", function(self)
+		OpenMenu(self, function(_, root)
+			for _, m in ipairs({ "duration", "perBoss", "perHour", "fixed" }) do
+				root:CreateRadio(MODE_LABEL[m], function()
+					return U.E.state.mode == m
+				end, function()
+					U.E.state.mode = m
+					U.E:Update()
+				end)
+			end
+		end)
+	end)
+	y = y - 44
+
+	-- mode-specific fields
+	U.E.durGroup = CreateFrame("Frame", nil, U.E)
+	U.E.durGroup:SetPoint("TOPLEFT", 0, y)
+	U.E.durGroup:SetSize(440, 70)
+	local function glabel(parent, text, x, yy)
+		local fs = Text(parent, "GameFontNormalSmall", text)
+		fs:SetPoint("TOPLEFT", x, yy)
+		return fs
+	end
+	glabel(U.E.durGroup, "Buff duration (min)", 14, 0)
+	U.E.dur = EditBox(U.E.durGroup, 60, true)
+	U.E.dur:SetPoint("TOPLEFT", 16, -14)
+	glabel(U.E.durGroup, "Charges per item", 140, 0)
+	U.E.charges = EditBox(U.E.durGroup, 50, true)
+	U.E.charges:SetPoint("TOPLEFT", 142, -14)
+	glabel(U.E.durGroup, "Applied at once", 260, 0)
+	U.E.mult = EditBox(U.E.durGroup, 50, true)
+	U.E.mult:SetPoint("TOPLEFT", 262, -14)
+	U.E.persist = Check(U.E.durGroup, "Survives death (flask / weapon buff)", nil, "If unticked, a re-buff is counted for each expected death.")
+	U.E.persist:SetPoint("TOPLEFT", 12, -40)
+	U.E.durHint = Text(U.E.durGroup, "GameFontDisableSmall", "")
+	U.E.durHint:SetPoint("LEFT", U.E.persist.label, "RIGHT", 10, 0)
+
+	U.E.rateGroup = CreateFrame("Frame", nil, U.E)
+	U.E.rateGroup:SetPoint("TOPLEFT", 0, y)
+	U.E.rateGroup:SetSize(440, 70)
+	glabel(U.E.rateGroup, "Uses per raid hour", 14, 0)
+	U.E.rate = EditBox(U.E.rateGroup, 60, true)
+	U.E.rate:SetPoint("TOPLEFT", 16, -14)
+	local rh = Text(U.E.rateGroup, "GameFontDisableSmall", "e.g. mana potions on cooldown: ~4-6 per hour of fights")
+	rh:SetPoint("TOPLEFT", 100, -18)
+
+	U.E.bossGroup = CreateFrame("Frame", nil, U.E)
+	U.E.bossGroup:SetPoint("TOPLEFT", 0, y)
+	U.E.bossGroup:SetSize(440, 70)
+	glabel(U.E.bossGroup, "Uses per attempt", 14, 0)
+	U.E.perBoss = EditBox(U.E.bossGroup, 60, true)
+	U.E.perBoss:SetPoint("TOPLEFT", 16, -14)
+	glabel(U.E.bossGroup, "+ per hour of trash", 140, 0)
+	U.E.trash = EditBox(U.E.bossGroup, 60, true)
+	U.E.trash:SetPoint("TOPLEFT", 142, -14)
+	local bh = Text(U.E.bossGroup, "GameFontDisableSmall", "Need = per attempt x (bosses + deaths) + trash x raid hours.\n0.5 = every other attempt. Deaths are set on Readiness.")
+	bh:SetPoint("TOPLEFT", 16, -38)
+	bh:SetJustifyH("LEFT")
+
+	U.E.fixedGroup = CreateFrame("Frame", nil, U.E)
+	U.E.fixedGroup:SetPoint("TOPLEFT", 0, y)
+	U.E.fixedGroup:SetSize(440, 70)
+	glabel(U.E.fixedGroup, "Amount per raid night", 14, 0)
+	U.E.fixed = EditBox(U.E.fixedGroup, 60, true)
+	U.E.fixed:SetPoint("TOPLEFT", 16, -14)
+	local fh = Text(U.E.fixedGroup, "GameFontDisableSmall", "Not scaled by raid time (e.g. fire protection for Onyxia)")
+	fh:SetPoint("TOPLEFT", 100, -18)
+	y = y - 74
+
+	U.E.raidsLabel = label("Only needed in (none ticked = everywhere)", 14, y)
+	U.E.raidsLabel:SetWidth(420)
+	U.E.raidsLabel:SetJustifyH("LEFT")
+	U.E.raidChecks = {}
+	local prev
+	for i, raid in ipairs(ns.RAIDS) do
+		local c = Check(U.E, raid.name)
+		if prev then
+			c:SetPoint("LEFT", prev.label, "RIGHT", 10, -1)
+		else
+			c:SetPoint("TOPLEFT", 12, y - 14)
+		end
+		U.E.raidChecks[raid.key] = c
+		prev = c
+	end
+	y = y - 44
+
+	label("Note (shown in tooltip)", 14, y)
+	U.E.note = EditBox(U.E, 400)
+	U.E.note:SetPoint("TOPLEFT", 16, y - 14)
+	y = y - 44
+
+	U.E.on = Check(U.E, "Ticked - untick to keep it as an alternative", nil)
+	U.E.on:SetPoint("TOPLEFT", 12, y)
+
+	U.E.scope = Text(U.E, "GameFontDisableSmall", "Name, ID, category and note are shared by all specs. Amount settings, raids and on/off are per spec.")
+	U.E.scope:SetPoint("BOTTOMLEFT", 14, 44)
+	U.E.scope:SetPoint("RIGHT", U.E, "RIGHT", -14, 0)
+	U.E.scope:SetJustifyH("LEFT")
+
+	U.E.save = Button(U.E, "Save", 90, 22)
+	U.E.save:SetPoint("BOTTOMRIGHT", -12, 12)
+	U.E.cancel = Button(U.E, "Cancel", 80, 22)
+	U.E.cancel:SetPoint("RIGHT", U.E.save, "LEFT", -4, 0)
+	U.E.cancel:SetScript("OnClick", function()
+		U.E:Hide()
+	end)
+	U.E.remove = Button(U.E, "Remove", 80, 22)
+	U.E.remove:SetPoint("BOTTOMLEFT", 12, 12)
+	U.E.remove:SetScript("OnClick", function()
+		if U.E.key then
+			ns.RemoveItemFromSpec(UI.GetViewSpec(), U.E.key)
+		end
+		U.E:Hide()
+		UI.Refresh()
+	end)
+	U.E.reset = Button(U.E, "Defaults", 80, 22)
+	U.E.reset:SetPoint("LEFT", U.E.remove, "RIGHT", 4, 0)
+	U.E.reset:SetScript("OnClick", function()
+		if not U.E.key then
+			return
+		end
+		local entry = ns.GetSpecState(UI.GetViewSpec()).items[U.E.key]
+		if entry then
+			for _, f in ipairs(ns.PLAN_FIELDS) do
+				entry[f] = nil
+			end
+		end
+		ns.db.overrides[U.E.key] = nil
+		UI.OpenEditor(U.E.key)
+		UI.Refresh()
+	end)
+
+	U.E.save:SetScript("OnClick", function()
+		UI.SaveEditor()
+	end)
+
+	function U.E:Update()
+		local cat = ns.GetCategory(self.state.cat)
+		self.cat:SetText(cat and cat.name or "Other")
+		self.mode:SetText(MODE_LABEL[self.state.mode] or "?")
+		self.durGroup:SetShown(self.state.mode == "duration")
+		self.rateGroup:SetShown(self.state.mode == "perHour")
+		self.bossGroup:SetShown(self.state.mode == "perBoss")
+		self.fixedGroup:SetShown(self.state.mode == "fixed")
+	end
+end
+
+-- Opens the editor. key=nil creates a new item (optionally in category catKey).
+-------------------------------------------------------------------------------------------
+-- Item browser: search every known consumable and add it to your list
+-------------------------------------------------------------------------------------------
+local BR
+local BROWSER_LIMIT = 250
+
+-- How a newly added item is planned, from its type.
+local function defaultsFor(sub, id)
+	local dur = ns.Database.Duration(id)
+	if sub == 3 then
+		return { mode = "duration", dur = dur or 120 }
+	elseif sub == 2 or sub == 5 or sub == 6 or sub == 4 then
+		return { mode = "duration", dur = dur or 60 }
+	elseif sub == 1 or sub == 0 or sub == 7 then
+		return { mode = "perBoss", perBoss = 1 }
+	end
+	return { mode = "fixed", fixed = 1 }
+end
+
+-- Adds an item (built-in or not) to the current spec's list, in a category. Returns its key.
+function UI.AddFromBrowser(result, catKey)
+	local spec = UI.GetViewSpec()
+	local key = ns.FindItemKey(result.id, nil)
+	if not key then
+		local fields = defaultsFor(result.sub, result.id)
+		fields.name, fields.id, fields.cat = result.name, result.id, catKey or "OTHER"
+		key = ns.CreateCustomItem(fields)
+	elseif catKey and ns.GetDef(key).cat ~= catKey and not ns.GetSpecState(spec).items[key] then
+		ns.SetDefFields(key, { cat = catKey })
+	end
+	local entry = ns.AddItemToSpec(spec, key, true)
+	entry.on = true
+	ns.db.collapsed[ns.GetDef(key).cat] = nil
+	UI.Refresh()
+	return key
+end
+
+local function onList(id)
+	local key = ns.FindItemKey(id, nil)
+	return key and ns.GetSpecState(UI.GetViewSpec()).items[key] ~= nil
+end
+
+local function CreateBrowserRow(parent)
+	local row = CreateFrame("Button", nil, parent)
+	local hl = row:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	row.icon = row:CreateTexture(nil, "ARTWORK")
+	row.icon:SetSize(20, 20)
+	row.icon:SetPoint("LEFT", 6, 0)
+	row.lock = UI.SoulboundBadge(row, row.icon)
+	row.name = Text(row, "GameFontHighlight", "")
+	row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+	row.name:SetPoint("RIGHT", row, "RIGHT", -300, 0)
+	row.name:SetWordWrap(false)
+	row.kind = Text(row, "GameFontDisableSmall", "")
+	row.kind:SetPoint("LEFT", row, "RIGHT", -296, 0)
+	row.kind:SetWidth(120)
+	row.kind:SetWordWrap(false)
+	row.price = Text(row, "GameFontHighlightSmall", "")
+	row.price:SetPoint("LEFT", row, "RIGHT", -172, 0)
+	row.price:SetWidth(80)
+	row.price:SetJustifyH("RIGHT")
+	row.add = Button(row, "Add", 70, 20)
+	row.add:SetPoint("RIGHT", -6, 0)
+	row.add:SetScript("OnClick", function()
+		UI.AddFromBrowser(row.result, BR.cat)
+		UI.RefreshBrowser()
+	end)
+	AddItemHover(row, function(r)
+		return r.result and { id = r.result.id, name = r.result.name, plain = true }
+	end)
+	row:SetScript("OnClick", function(self)
+		if IsShiftKeyDown() and self.result then
+			InsertLink({ id = self.result.id, name = self.result.name })
+		end
+	end)
+	return row
+end
+
+function UI.OpenBrowser(catKey)
+	if not BR then
+		BR = Panel(UIParent, "ConsumePrepBrowser")
+		BR:SetSize(680, 540)
+		BR:SetPoint("CENTER", 40, 0)
+		BR:SetFrameStrata("DIALOG")
+		BR:EnableMouse(true)
+		BR:SetMovable(true)
+		BR:RegisterForDrag("LeftButton")
+		BR:SetScript("OnDragStart", BR.StartMoving)
+		BR:SetScript("OnDragStop", BR.StopMovingOrSizing)
+		tinsert(UISpecialFrames, "ConsumePrepBrowser")
+		local title = Text(BR, "GameFontNormalLarge", "Find a consumable")
+		title:SetPoint("TOPLEFT", 14, -12)
+		local close = CreateFrame("Button", nil, BR, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		BR.info = Text(BR, "GameFontDisableSmall", "")
+		BR.info:SetPoint("LEFT", title, "RIGHT", 12, -1)
+
+		-- wait for a short pause in typing: the database can hold thousands of items
+		local typed = 0
+		BR.search = SearchBox(BR, "browser", 220, function()
+			typed = typed + 1
+			local mine = typed
+			C_Timer.After(0.15, function()
+				if mine == typed then
+					UI.RefreshBrowser()
+				end
+			end)
+		end)
+		BR.search:SetPoint("TOPLEFT", 16, -44)
+		BR.type = Button(BR, "", 160, 22)
+		BR.type:SetPoint("LEFT", BR.search, "RIGHT", 10, 0)
+		BR.type:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				root:CreateRadio("All types", function() return BR.sub == nil end, function()
+					BR.sub = nil
+					UI.RefreshBrowser()
+				end)
+				for _, sub in ipairs({ 3, 2, 1, 5, 6, 4, 7, 0, 8 }) do
+					root:CreateRadio(ns.SubclassName(sub), function() return BR.sub == sub end, function()
+						BR.sub = sub
+						UI.RefreshBrowser()
+					end)
+				end
+			end)
+		end)
+		BR.catBtn = Button(BR, "", 200, 22)
+		BR.catBtn:SetPoint("TOPRIGHT", -16, -44)
+		BR.catBtn:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				root:CreateTitle("Add to category")
+				for _, c in ipairs(ns.db.categories) do
+					root:CreateRadio(c.name, function() return BR.cat == c.key end, function()
+						BR.cat = c.key
+						UI.RefreshBrowser()
+					end)
+				end
+			end)
+		end)
+		local addTo = Text(BR, "GameFontHighlightSmall", "Add to")
+		addTo:SetPoint("RIGHT", BR.catBtn, "LEFT", -6, 0)
+
+		BR.usable = Check(BR, "Usable at my level", function(on)
+			BR.onlyUsable = on
+			UI.RefreshBrowser()
+		end, "Hide items that need a higher level than yours.")
+		BR.usable:SetPoint("TOPLEFT", 12, -70)
+		BR.buyable = Check(BR, "Buyable only (no soulbound)", function(on)
+			BR.onlyBuyable = on
+			UI.RefreshBrowser()
+		end, "Hide soulbound items, which can't be bought on the Auction House.")
+		BR.buyable:SetPoint("LEFT", BR.usable.label, "RIGHT", 16, -1)
+
+		local head = BR:CreateTexture(nil, "ARTWORK")
+		head:SetColorTexture(1, 0.82, 0, 0.3)
+		head:SetHeight(1)
+		head:SetPoint("TOPLEFT", 12, -98)
+		head:SetPoint("TOPRIGHT", -12, -98)
+		BR.list = CreateList(BR)
+		BR.list:SetPoint("TOPLEFT", 10, -102)
+		BR.list:SetPoint("BOTTOMRIGHT", -10, 44)
+
+		BR.count = Text(BR, "GameFontDisableSmall", "")
+		BR.count:SetPoint("BOTTOMLEFT", 16, 18)
+		BR.manual = Button(BR, "Add manually...", 120, 22)
+		BR.manual:SetPoint("BOTTOMRIGHT", -14, 12)
+		BR.manual:SetScript("OnClick", function()
+			BR:Hide()
+			UI.OpenEditor(nil, BR.cat)
+		end)
+		BR.scan = Button(BR, "Scan the Auction House", 170, 22)
+		BR.scan:SetPoint("RIGHT", BR.manual, "LEFT", -6, 0)
+		BR.scan:SetScript("OnClick", function()
+			UI.StartAHScan()
+		end)
+		ns.AHScan.onChange = function()
+			if BR and BR:IsShown() then
+				UI.RefreshBrowser()
+			end
+			UI.RefreshSettings()
+		end
+	end
+	BR.cat = catKey or BR.cat or "OTHER"
+	BR.usable:SetChecked(BR.onlyUsable and true or false)
+	BR.buyable:SetChecked(BR.onlyBuyable and true or false)
+	BR:Show()
+	BR.search:SetFocus()
+	UI.RefreshBrowser()
+end
+
+function UI.RefreshBrowser()
+	if not BR or not BR:IsShown() then
+		return
+	end
+	local cat = ns.GetCategory(BR.cat)
+	BR.catBtn:SetText((cat and cat.name or "Other") .. "  v")
+	BR.type:SetText((BR.sub and ns.SubclassName(BR.sub) or "All types") .. "  v")
+	local shipped, learned = ns.Database.Count()
+	BR.info:SetText(string.format("%d consumables in the database%s", shipped + learned,
+		learned > 0 and string.format(" (%d learned)", learned) or ""))
+	local text = filterState("browser").text or ""
+	local results = ns.Database.Search({ text = text, sub = BR.sub, usable = BR.onlyUsable, buyable = BR.onlyBuyable })
+	local list = BR.list
+	list:Begin()
+	local prices = ns.PricesAvailable()
+	for i = 1, math.min(#results, BROWSER_LIMIT) do
+		local r = results[i]
+		local row = list:Acquire("result", CreateBrowserRow, ROW_H + 2)
+		row.result = r
+		local def = { id = r.id, name = r.name }
+		row.icon:SetTexture(r.icon or ns.ItemIcon(def))
+		row.lock:SetShown(r.soulbound or (not r.bindKnown and ns.IsSoulbound(r.id)) or false)
+		row.name:SetText(ns.ItemQualityColor(def) .. r.name .. "|r")
+		local kind = r.sub and ns.SubclassName(r.sub) or ""
+		if (r.minLevel or 0) > 1 then
+			kind = kind .. string.format("  |cff%sLv %d|r", r.minLevel > (ns.PlayerLevel() or 60) and "ff5555" or "888888", r.minLevel)
+		end
+		row.kind:SetText(kind)
+		local price = prices and ns.ItemPrice(r.id)
+		row.price:SetText(price and ns.FormatMoney(price) or "")
+		local listed = onList(r.id)
+		row.add:SetText(listed and "On list" or "Add")
+		row.add:SetEnabled(not listed)
+	end
+	if #results == 0 then
+		local row = list:Acquire("empty", function(parent)
+			local f = CreateFrame("Frame", nil, parent)
+			f.text = Text(f, "GameFontDisableSmall", "")
+			f.text:SetPoint("LEFT", 12, 0)
+			return f
+		end, 24)
+		row.text:SetText(shipped + learned == 0 and "The item database is empty. Scan the Auction House, or add the item manually." or "Nothing matches. Try fewer letters, another type, or Add manually.")
+	end
+	list:Finish()
+	BR.count:SetText(#results > BROWSER_LIMIT and string.format("Showing %d of %d. Type more to narrow it down.", BROWSER_LIMIT, #results)
+		or string.format("%d found", #results))
+	local scanning = ns.AHScan.scanning
+	BR.scan:SetText(scanning and "Scanning..." or "Scan the Auction House")
+	BR.scan:SetEnabled(not scanning)
+end
+
+-- From Settings or the browser: warns when the Auction House isn't open.
+function UI.StartAHScan()
+	local ok, why = ns.AHScan.Start()
+	if not ok then
+		UI.Confirm(why, nil, true)
+	end
+end
+
+U.parseNum = parseNum
+U.CreateEditor = CreateEditor
+U.onList = onList

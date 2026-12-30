@@ -10,7 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Install LuaJIT
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+      - name: Install LuaJIT and luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit lua-check
+      - name: Lint (luacheck, settings in .luacheckrc)
+        run: luacheck . --no-color
       - name: Run offline test harness
         run: luajit tests/run.lua .

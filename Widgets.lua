@@ -4,9 +4,6 @@
 --   * Minimap button with the ConsumePrep logo.
 local _, ns = ...
 
-local issecretvalue = issecretvalue or function()
-	return false
-end
 
 local ICON_FILE = "Interface\\AddOns\\ConsumePrep\\media\\icon"
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
@@ -81,7 +78,7 @@ local Tracker = {}
 ns.Tracker = Tracker
 
 local T -- the frame
-local lastCells, lastChecked, staleInCombat, lastEntries
+local lastCells, staleInCombat, lastEntries
 
 local CELL_W, CELL_H, PAD, LABEL_W = 54, 26, 4, 34
 
@@ -672,7 +669,7 @@ function Tracker.Update()
 		local ok, entries = pcall(ns.BuildSelfCheck, ns.GetCurrentSpec(), raidKey)
 		if ok then
 			cells = ns.TrackerCells(entries)
-			lastCells, lastChecked, staleInCombat = cells, GetTime(), false
+			lastCells, staleInCombat = cells, false
 			lastEntries = entries
 		end
 	else
@@ -725,7 +722,10 @@ function Tracker.ShouldShow(allUp)
 	end
 	local mode = s.trackerShow or "always"
 	if mode == "instance" then
-		local inInstance, kind = IsInInstance and IsInInstance()
+		local inInstance, kind = false, "none"
+		if IsInInstance then
+			inInstance, kind = IsInInstance()
+		end
 		return (inInstance and kind ~= "none") or (IsInGroup and IsInGroup()) or false
 	elseif mode == "missing" then
 		return not allUp

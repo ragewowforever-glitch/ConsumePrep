@@ -25,7 +25,8 @@ jobs:
 
       - name: Run tests
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+          sudo apt-get update -qq && sudo apt-get install -y -qq luajit lua-check
+          luacheck . --no-color
           luajit tests/run.lua .
 
       - name: Package and upload

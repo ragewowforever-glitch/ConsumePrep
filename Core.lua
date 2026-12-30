@@ -1734,7 +1734,7 @@ ns.bagCounts, ns.bagNameCounts = {}, {}
 local function scanContainers(bags, counts, names)
 	local any = false
 	for _, bag in ipairs(bags) do
-		local ok = pcall(function()
+		pcall(function()
 			local slots = C_Container.GetContainerNumSlots(bag) or 0
 			if slots > 0 then
 				any = true
@@ -1893,7 +1893,7 @@ end
 
 -- wipes: deaths you re-buff after (buffs that don't persist through death get one more each).
 function ns.ComputeNeed(def, hours, wipes, bufferPct, bosses)
-	local need = 0
+	local need
 	if def.mode == "duration" then
 		local dur = math.max(1, tonumber(def.dur) or 60)
 		local apps = math.ceil(hours * 60 / dur - 1e-9)
@@ -2481,7 +2481,10 @@ function ns.DebugCheck()
 	for _, e in ipairs(entries) do
 		local names = {}
 		for _, d in ipairs(e.used) do
-			local _, sid = C_Item.GetItemSpell and C_Item.GetItemSpell(d.id or 0)
+			local sid
+			if C_Item.GetItemSpell then
+				sid = select(2, C_Item.GetItemSpell(d.id or 0))
+			end
 			names[#names + 1] = string.format("%s[%s spell %s]", d.displayName, tostring(d.id), tostring(sid))
 		end
 		ns.Print("  %s (%s): %s - %s", e.group, e.used[1].cat, e.status, table.concat(names, ", "))

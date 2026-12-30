@@ -173,7 +173,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
+for _, file in ipairs({ "Data.lua", "Guides.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "Database.lua", "UI.lua", "UIPrepare.lua", "UIReadiness.lua", "UICheck.lua", "UISettings.lua", "UIDialogs.lua", "UIGuide.lua", "UIAuctionHouse.lua", "Widgets.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1551,6 +1551,15 @@ do -- setup CSV keeps per-hour amounts, "Onyxia only" and your own items' defini
 	check(found and found.mode == "perHour" and found.need == 4, "your own item keeps its amount: " .. tostring(found and found.need))
 	ns.ResetSpec(spec)
 	ns.ResetSpec(other)
+end
+
+do -- item browser: "usable by me" leaves out other classes' reagents
+	local ankh, feather = false, false
+	for _, r in ipairs(ns.Database.Search({ text = "", usable = true })) do
+		if r.id == 17030 then ankh = true end
+		if r.id == 17056 then feather = true end
+	end
+	check(not ankh and not feather, "warrior's browser hides Ankh and Light Feather")
 end
 
 do -- tracker: when it shows
