@@ -525,7 +525,7 @@ local SCHOOL_ELIXIR = { shadow = 9264, fire = 6373, frost = 17708, nature = 2503
 -- Spec-specific tweaks on top of the role profile.
 local SPEC_TWEAKS = {
 	WARRIOR_ARMS = { E(13442, ON) },
-	WARRIOR_FURY = { E(13442, ON), E(18262, ON, { mult = 2 }) },
+	WARRIOR_FURY = { E(13442, ON), E(18262, ON) },
 	WARRIOR_PROT = { E(13442, ON, { perBoss = 0.5 }), E(15993, OFF) },
 	PALADIN_PROT = { E(13444, ON, { perBoss = 1, trash = 0 }), E(13454, OFF), E(21546, OFF) },
 	PALADIN_RET = { E(13444, OFF, { perBoss = 1, trash = 0 }), E(21546, OFF) },
@@ -541,6 +541,10 @@ local SPEC_TWEAKS = {
 local SPEC_FINAL = {
 	-- Windfury Weapon uses the same temporary enchant slot, so a stone would be wasted
 	SHAMAN_ENH = { E(18262, OFF), E("L_SHARP", OFF) },
+	-- poisons go on both weapons, so a stone has no hand left
+	ROGUE_ASSA = { E(18262, OFF), E("L_SHARP", OFF) },
+	ROGUE_COMBAT = { E(18262, OFF), E("L_SHARP", OFF) },
+	ROGUE_SUB = { E(18262, OFF), E("L_SHARP", OFF) },
 	-- no weapon buffs in cat or bear form
 	DRUID_CAT = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },
 	DRUID_BEAR = { E(18262, nil, { drop = true }), E(12404, nil, { drop = true }), E(12643, nil, { drop = true }), E(23122, nil, { drop = true }), E("L_SHARP", nil, { drop = true }) },

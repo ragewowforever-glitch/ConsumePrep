@@ -1294,11 +1294,11 @@ do -- camp kits and objects
 	ns.db.settings.showCamp = false
 	local hidden = true
 	for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { all = true })) do if d.cat == "CAMP" then hidden = false end end
-	check(hidden, "Camp is hidden until you switch it on")
-	ns.ApplyPreset("LEVEL")
-	check(ns.CampShown(), "Leveling setup switches Camp on")
+	check(hidden, "Camp is hidden when switched off")
+	ns.db.settings.showCamp = nil
+	check(ns.CampShown(), "Camp is on by default")
 	ns.ApplyPreset("RAID")
-	check(not ns.CampShown(), "Raiding setup leaves Camp off")
+	check(ns.CampShown(), "a setup choice keeps Camp on")
 	ns.db.settings.activityOff = nil
 	ns.db.settings.showCamp = true
 	local hasCamp = false
@@ -1478,12 +1478,32 @@ do -- weapon enchants: the right stone, per hand
 	local p = need("ROGUE_COMBAT", "8928")
 	check(p and p.mult == 2 and p.multAuto, "rogue poisons counted for both hands")
 	ns.SetSpecFields("WARRIOR_ARMS", "12404", { on = true })
+	ns.SetSpecFields("WARRIOR_ARMS", "18262", { on = false })
 	check(need("WARRIOR_ARMS", "12404").mult == 1, "two-hander: one stone")
 	GetInventoryItemID = function(_, slot) return (slot == 16 or slot == 17) and 99001 or nil end
 	p = need("WARRIOR_ARMS", "12404")
 	check(p.mult == 2 and p.need == 4, "your own spec holding two weapons: x2, got " .. tostring(p.need))
 	ns.SetSpecFields("WARRIOR_ARMS", "12404", { mult = 1 })
 	check(need("WARRIOR_ARMS", "12404").mult == 1, "a multiplier you set wins")
+	-- two hands are shared: stone + poison on a rogue = one each, not two each
+	ns.SetSpecFields("ROGUE_COMBAT", "20844", { on = true })
+	ns.SetSpecFields("ROGUE_COMBAT", "18262", { on = false })
+	local inst, dead = need("ROGUE_COMBAT", "8928"), need("ROGUE_COMBAT", "20844")
+	check(inst.mult == 1 and dead.mult == 1 and inst.need == 2, "two poisons: one per hand (" .. tostring(inst.need) .. ")")
+	ns.SetSpecFields("ROGUE_COMBAT", "20844", { on = false })
+	check(need("ROGUE_COMBAT", "8928").mult == 2, "one poison: both hands")
+	check(not ns.BuildDefaultProfile("ROGUE_COMBAT")[1] or (function()
+		for _, e in ipairs(ns.BuildDefaultProfile("ROGUE_COMBAT")) do
+			if e.key == "18262" then return e.on == false end
+		end
+		return true
+	end)(), "rogues: no sharpening stone by default")
+	local fury = ns.GetSpecState("WARRIOR_FURY")
+	fury.items["18262"] = fury.items["18262"] or {}
+	fury.items["18262"].mult = 2
+	ns.root.migrations.furyAutoHands = nil
+	ns.MigrateLists(ns.root)
+	check(fury.items["18262"].mult == nil, "Fury's old fixed x2 moves to the automatic count")
 	ns.GetCurrentSpec = saveSpec
 	GetInventoryItemID, C_Item.GetItemInfoInstant = realInv, realInstant
 	GetWeaponEnchantInfo = nil

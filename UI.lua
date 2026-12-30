@@ -1125,7 +1125,7 @@ local function CreateSetup()
 		c:SetPoint("TOPLEFT", (n % 2 == 1) and 60 or 220, y - math.floor((n - 1) / 2) * 26)
 		SU.checks[g.key] = c
 	end
-	do -- Camp is opt-in too
+	do -- Camp (on unless unticked)
 		local c = Check(SU, "Camp", function(on)
 			ns.db.settings.showCamp = on and true or false
 		end)

@@ -21,6 +21,7 @@ end
 -- Saved variables
 -------------------------------------------------------------------------------------------
 local DEFAULT_SETTINGS = {
+	showCamp = true,
 	hours = 3,
 	buffer = 0,
 	subtractOwned = true,
@@ -232,13 +233,11 @@ local function rateToPerBoss(entry, key)
 end
 
 local MIGRATIONS = {
-	-- Camp became opt-in: keep it for anyone who already ticked a camp item
-	campOptIn = function(state)
-		for _, key in ipairs(ns.CAMP_KEYS or {}) do
-			local e = state.items[key]
-			if e and e.on ~= false then
-				ns.db.settings.showCamp = true
-			end
+	-- Fury's stone had a fixed x2; dual wielding is counted per hand now
+	furyAutoHands = function(state, specKey)
+		local e = state.items["18262"]
+		if specKey == "WARRIOR_FURY" and e and e.mult == 2 then
+			e.mult = nil
 		end
 	end,
 	levelingRows = function(state, specKey)
@@ -1641,9 +1640,9 @@ function ns.LevelHidden(def, level)
 	return min ~= nil and min > level
 end
 
--- Camp (WoW Forever camping) is opt-in: Settings > General, or the Leveling setup.
+-- Camp (WoW Forever camping) is on unless you switch it off (Settings > General, or the setup).
 function ns.CampShown()
-	return ns.db and ns.db.settings.showCamp == true
+	return ns.db and ns.db.settings.showCamp ~= false
 end
 
 function ns.ItemHidden(def)
@@ -2001,6 +2000,22 @@ function ns.BuildPlan(specKey, opts)
 			rows[#rows + 1] = def
 		end
 	end
+	-- Dual wield: two hands, one weapon buff each, shared by stones and poisons. One ticked item
+	-- covers both hands (x2); two or more split them (x1 each). A multiplier you set wins.
+	local handItems = {}
+	for _, d in ipairs(rows) do
+		if d.multAuto and d.on and d.applies then
+			handItems[#handItems + 1] = d
+		end
+	end
+	if #handItems >= 2 then
+		for _, d in ipairs(handItems) do
+			d.mult = 1
+			d.handShared = true
+			d.need = ns.ComputeNeed(d, hours, wipes, s.buffer, bosses)
+			d.buy = s.subtractOwned and math.max(0, d.need - d.have) or d.need
+		end
+	end
 	ns.MarkConflicts(rows, raidSet, raid ~= nil)
 	ns.MarkSharedCooldowns(rows, hours, raidSet, raid ~= nil, bosses)
 	rows.hours, rows.bosses = hours, bosses
@@ -2201,7 +2216,7 @@ end
 -- One-click setups for what you play; anything else is "CUSTOM".
 ns.ACTIVITY_PRESETS = {
 	{ key = "RAID", label = "Raiding", desc = "Raids only", groups = { RAID = true } },
-	{ key = "LEVEL", label = "Leveling", desc = "Open world, dungeons and camp", groups = { WORLD = true, DUNGEON = true }, camp = true },
+	{ key = "LEVEL", label = "Leveling", desc = "Open world and dungeons", groups = { WORLD = true, DUNGEON = true } },
 	{ key = "PVP", label = "PvP", desc = "Open world and PvP", groups = { WORLD = true, PVP = true } },
 }
 
@@ -2213,7 +2228,6 @@ function ns.ApplyPreset(key)
 				off[g.key] = (not p.groups[g.key]) or nil
 			end
 			ns.db.settings.activityOff = off
-			ns.db.settings.showCamp = p.camp == true
 			return true
 		end
 	end
