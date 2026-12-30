@@ -18,6 +18,8 @@ players' names or guild tags are left out.
 | `quick-check.png` | Quick check opened for Weapon | Buff tracker and quick check |
 | `tracker-menu.png` | Tracker right-click menu (track for, show) | Buff tracker and quick check |
 | `settings.png` | Settings, General section (sidebar) | Settings |
+| `coverage.png` | Coverage tab: buffs on the pull (Battle Shout stacking), slot table, stats panel | The Prepare tab (Coverage) |
+| `character-stats.png` | ConsumePrep stats next to the character sheet, toggle button in its corner (title bar with the character name cropped off) | The Prepare tab (Coverage) |
 
 To retake: `editor.png` (from before the setup / tutorial / leveling options),
 `prepare.png` with the search box (the current one predates it).

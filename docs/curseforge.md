@@ -60,6 +60,10 @@ mage, drop off your shopping list. A **stats panel**, next to the window and nex
 character sheet (C), shows Strength, attack power, health, mana, crit and more **without buffs
 and with your plan**.
 
+![The Coverage tab with the stats panel](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/coverage.png)
+
+![ConsumePrep stats next to the character sheet](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/character-stats.png)
+
 **7. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
 a warning icon tells you which ones clash and why (following Wowhead's WoW Forever stacking
 guide: one crit elixir, one per stat, one Blasted Lands buff). Potions and runes that share a

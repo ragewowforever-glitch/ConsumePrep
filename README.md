@@ -84,6 +84,10 @@ it sends for.
     (one blessing per paladin, so three paladins give Kings, Might and Wisdom). Consumables a group
     buff replaces (Intellect, Spirit, Stamina scrolls and elixirs) are marked not needed and aren't
     bought.
+
+<p align="center"><img src="docs/screenshots/coverage.png" alt="The Coverage tab with the stats panel" width="760"></p>
+<p align="center"><img src="docs/screenshots/character-stats.png" alt="ConsumePrep stats next to the character sheet" width="520"></p>
+
 - **WoWSims picks** (list menu): defaults follow the WoW Forever simulator; some specs have more
   than one build (Survival melee, pre-BiS tank). Paste a WoWSims export into Import to use yours.
 
