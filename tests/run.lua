@@ -1722,6 +1722,30 @@ do -- prices from Auctionator's scans
 	ns.UI.SetReadyRaid("HS")
 	ns.UI.Refresh()
 	check((ns.UI.readyCostText and ns.UI.readyCostText() or ""):find("to use"), "gold total at the bottom of Readiness")
+	-- cheapest version: Mighty Rage (13442) at 5g, Great Rage (5633) at 1g
+	Auctionator.API.v1.GetAuctionPriceByItemID = function(_, id)
+		return ({ [13442] = 50000, [5633] = 10000, [5631] = 30000 })[id]
+	end
+	local id, price = ns.CheapestVersion({ id = 13442 })
+	check(id == 5633 and price == 10000, "cheapest version found (" .. tostring(id) .. ")")
+	check(ns.CheapestVersion({ id = 5633, alts = ns.Alternatives(13442) }) == nil, "already the cheapest")
+	ns.SetSpecFields("WARRIOR_FURY", "13442", { on = true })
+	local cands = ns.SendCandidates("WARRIOR_FURY", "HS")
+	local rage
+	for _, c in ipairs(cands) do if c.key == "13442" then rage = c end end
+	check(rage and rage.cheapID == 5633, "send knows the cheaper version")
+	if rage then
+		rage.checked, rage.qty = true, 4
+		ns.db.settings.sendCheapest = true
+		local sentID
+		for _, e in ipairs(ns.ExpandEntries({ rage })) do sentID = e.id end
+		check(sentID == 5633, "Buy the cheapest version sends Great Rage Potion")
+		ns.db.settings.sendCheapest = nil
+		for _, e in ipairs(ns.ExpandEntries({ rage })) do sentID = e.id end
+		check(sentID == 13442, "off: sends the ticked item")
+	end
+	ns.UI.OpenSendDialog("HS")
+	_G.ConsumePrepSendDialog:Hide()
 	Auctionator.API.v1.GetAuctionPriceByItemID = nil
 	ns.UI.SelectTab(1)
 end

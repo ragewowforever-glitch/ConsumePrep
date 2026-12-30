@@ -3177,6 +3177,27 @@ function ns.ItemPrice(id)
 	return nil
 end
 
+-- The cheapest version you can buy of an item with weaker versions (Mighty / Great / Rage
+-- Potion): its ID and price per item, or nil when there's nothing cheaper with a known price.
+function ns.CheapestVersion(def)
+	local alts = def and (def.alts or (ns.Alternatives and ns.Alternatives(def.id)))
+	if not alts or not ns.PricesAvailable() then
+		return nil
+	end
+	local current = ns.ItemPrice(def.id)
+	local bestID, bestPrice
+	for _, id in ipairs(alts) do
+		local p = not ns.IsSoulbound(id) and ns.ItemPrice(id)
+		if p and (not bestPrice or p < bestPrice) then
+			bestID, bestPrice = id, p
+		end
+	end
+	if bestID and bestID ~= def.id and (not current or bestPrice < current) then
+		return bestID, bestPrice, current
+	end
+	return nil
+end
+
 -- Days since Auctionator last saw the item (nil if unknown).
 function ns.ItemPriceAge(id)
 	local fn = ns.PricesAvailable() and Auctionator.API.v1.GetAuctionAgeByItemID
@@ -3309,10 +3330,14 @@ function ns.SendCandidates(specKey, raidKey)
 		end
 		-- a soulbound item can only be sent as its materials
 		local sendable = not soulbound or asMats
+		local cheapID, cheapPrice, curPrice = ns.CheapestVersion(def)
 		list[#list + 1] = {
 			key = def.key,
 			def = def,
 			name = def.displayName,
+			cheapID = cheapID,
+			cheapPrice = cheapPrice,
+			curPrice = curPrice,
 			have = def.have,
 			need = def.need,
 			short = short,
@@ -3355,6 +3380,9 @@ function ns.ExpandEntries(cands)
 					end
 					mats[m[1]].qty = mats[m[1]].qty + crafts * m[2]
 				end
+			elseif c.cheapID and ns.db.settings.sendCheapest then
+				-- "Buy the cheapest version": the same amount of the cheapest weaker version
+				add(ns.ItemName({ id = c.cheapID, name = ns.Database and ns.Database.Name(c.cheapID) }), c.cheapID, c.qty)
 			else
 				add(c.name, c.def and c.def.id, c.qty)
 			end

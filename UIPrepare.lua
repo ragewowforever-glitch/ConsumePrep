@@ -806,6 +806,14 @@ function UI.RefreshPrepare()
 					row.have:SetText((active and (def.have > 0 and "|cffffffff" or "|cff888888") or "|cffaaaaaa") .. def.have .. "|r")
 					if def.alts and UI.altOpen[def.key] then
 						local top = def.topID or def.id
+						-- the cheapest version on the Auction House (Auctionator prices)
+						local cheapest, cheapestPrice
+						for _, altID in ipairs(def.alts) do
+							local p = ns.PricesAvailable() and not ns.IsSoulbound(altID) and ns.ItemPrice(altID)
+							if p and (not cheapestPrice or p < cheapestPrice) then
+								cheapest, cheapestPrice = altID, p
+							end
+						end
 						for _, altID in ipairs(def.alts) do
 							local ar = list:Acquire("alt", UI.CreateAltRow, ROW_H - 2)
 							ar.parentDef, ar.altID = def, altID
@@ -822,8 +830,17 @@ function UI.RefreshPrepare()
 							ar.name:SetText(label)
 							local price = ns.PricesAvailable() and ns.ItemPrice(altID)
 							local have = ns.bagCounts[altID] or 0
-							ar.info:SetText(string.format("%s%d in bags|r%s", have > 0 and "|cffffffff" or "|cff888888", have,
-								price and ("   " .. ns.FormatMoney(price)) or ""))
+							local cost = ""
+							if price then
+								cost = "   " .. ns.FormatMoney(price)
+								if (def.need or 0) > 0 then
+									cost = cost .. string.format(" |cff888888(%s for %d)|r", ns.FormatMoney(price * def.need), def.need)
+								end
+								if altID == cheapest and #def.alts > 1 then
+									cost = cost .. " |cff55ff55cheapest|r"
+								end
+							end
+							ar.info:SetText(string.format("%s%d in bags|r%s", have > 0 and "|cffffffff" or "|cff888888", have, cost))
 						end
 					end
 				end

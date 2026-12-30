@@ -279,6 +279,12 @@ local function CreateSendDialog()
 	end)
 	missing:SetScript("OnLeave", GameTooltip_Hide)
 
+	SD.cheap = Check(SD, "Buy the cheapest version", function(on)
+		ns.db.settings.sendCheapest = on or nil
+		UI.RefreshSendDialog()
+	end, "Items with weaker versions (Mighty / Great Rage Potion, Elemental / Dense Sharpening Stone) are sent as whichever version is cheapest on the Auction House right now, same amount. Needs Auctionator prices.")
+	SD.cheap:SetPoint("BOTTOMLEFT", 240, 44)
+
 	SD.total = Text(SD, "GameFontHighlightSmall", "")
 	SD.total:SetPoint("BOTTOMRIGHT", -14, 50)
 	SD.total:SetJustifyH("RIGHT")
@@ -345,6 +351,15 @@ function UI.RefreshSendDialog(keepRows)
 	end
 	SD.total:SetText(text)
 	SD.send:SetEnabled(count > 0)
+	local swaps = 0
+	for _, c in ipairs(SD.cands) do
+		if c.cheapID and c.checked then
+			swaps = swaps + 1
+		end
+	end
+	SD.cheap:SetShown(swaps > 0)
+	SD.cheap:SetChecked(ns.db.settings.sendCheapest and true or false)
+	SD.cheap.label:SetText(string.format("Buy the cheapest version (%d item%s)", swaps, swaps == 1 and "" or "s"))
 	if keepRows then
 		for _, row in ipairs(SD.list.used) do
 			if row.cand then
