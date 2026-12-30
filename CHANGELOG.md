@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.1
+
+- The CurseForge links (Settings → About, the update notice, the bug-report form) use the new
+  address, curseforge.com/wow/addons/consumeprep.
+
 ## v0.8.0
 
 ### Added
