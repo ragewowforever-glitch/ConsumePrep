@@ -18,6 +18,9 @@
 - **Ready check**: when one starts, you're told what you're missing and the quick check opens
   with Use buttons. When you start it, you see who has no flask, elixir or food (or post it to
   the group: Settings > Notifications). `/cprep report` posts it any time.
+- **Ready check button** in Check > Raid (leader or assist; `/cprep readycheck` for macros). The
+  buff report follows it and is posted to the group by default; the checkbox *Post the buff
+  report after my ready check* next to it switches that to just you.
 - **Expiry warnings**: a message and sound 3 minutes before a flask, elixir, food or weapon buff
   runs out, in instances and groups.
 - **Usage log**: what you used per raid night, counted from your bags inside instances

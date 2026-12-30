@@ -277,9 +277,36 @@ function UI.BuildCheckPage(page)
 		GameTooltip:Show()
 	end)
 	C.report:SetScript("OnLeave", GameTooltip_Hide)
+	C.ready = Button(page, "Ready check", 100, 22)
+	C.ready:SetPoint("RIGHT", C.report, "LEFT", -6, 0)
+	C.ready:SetScript("OnClick", function()
+		ns.Raid.StartReadyCheck()
+	end)
+	C.ready:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Ready check", 1, 1, 1)
+		local mode = ns.db.settings.readyCheckReport or "group"
+		local after = mode == "group" and "a second later who has no flask, elixir or food is posted to the group"
+			or mode == "me" and "a second later you see who has no flask, elixir or food"
+			or "no buff report follows (Settings > Notifications)"
+		GameTooltip:AddLine("Starts WoW's ready check; " .. after .. ".", nil, nil, nil, true)
+		if not ns.Raid.CanReadyCheck() then
+			GameTooltip:AddLine("Only the raid leader or an assist can start one.", 1, 0.4, 0.4, true)
+		end
+		GameTooltip:Show()
+	end)
+	C.ready:SetScript("OnLeave", GameTooltip_Hide)
+	-- raid view: the "When I start a ready check" setting, as a quick checkbox
+	C.postReport = U.Check(page, "Post the buff report after my ready check", function(on)
+		ns.db.settings.readyCheckReport = on and "group" or "me"
+		if UI.RefreshSettings then
+			UI.RefreshSettings()
+		end
+	end, "When you start a ready check, who has no flask, elixir or food is posted to raid/party chat a second later. Unticked: only you see it. Settings > Notifications can also switch it off.")
+	C.postReport:SetPoint("BOTTOMLEFT", 0, 2)
 	C.footer = Text(page, "GameFontDisableSmall", "")
 	C.footer:SetPoint("BOTTOMLEFT", 2, 8)
-	C.footer:SetPoint("RIGHT", C.report, "LEFT", -10, 0)
+	C.footer:SetPoint("RIGHT", C.ready, "LEFT", -10, 0)
 end
 
 local checkRaidKey = function()
@@ -294,6 +321,11 @@ function UI.RefreshCheck()
 	C.meList:SetShown(isMe)
 	C.raidList:SetShown(not isMe)
 	C.report:SetShown(not isMe)
+	C.ready:SetShown(not isMe)
+	C.postReport:SetShown(not isMe)
+	C.postReport:SetChecked((ns.db.settings.readyCheckReport or "group") == "group")
+	C.footer:SetShown(isMe)
+	C.ready:SetEnabled(ns.Raid.CanReadyCheck())
 	C.forLabel:SetShown(isMe)
 	local raidKey, inRaid = checkRaidKey()
 	C.forBtn:SetShown(isMe)
@@ -421,8 +453,7 @@ function UI.RefreshCheck()
 			end
 		end
 		list:Finish()
-		C.status:SetText(string.format("%d players  |  flask: |cffffffff%d/%d|r   food: |cffffffff%d/%d|r", #group, flasked, counted, fed, counted))
-		C.footer:SetText("Hover a player for their buffs and time left. Only players near you can be checked.")
+		C.status:SetText(string.format("%d players  |  flask: |cffffffff%d/%d|r   food: |cffffffff%d/%d|r  |  |cff888888hover a player for details; only players near you can be checked|r", #group, flasked, counted, fed, counted))
 	end
 end
 

@@ -119,8 +119,10 @@ you can post in group chat (`/cprep report`).
 ## Raid night
 
 - **Ready check**: you're told what you're missing and the quick check opens with Use buttons.
-  When you start the ready check, you also see who has no flask, elixir or food, or post it to
-  the group (Settings → Notifications).
+  Start one from **Check → Raid → Ready check** (leader or assist, or `/cprep readycheck`) and a
+  second later who has no flask, elixir or food is posted to the group. Untick *Post the buff
+  report after my ready check* to see it just yourself (or switch it off in Settings →
+  Notifications).
 - **Expiry warnings**: a message and sound 3 minutes before a buff runs out (in instances and
   groups, out of combat).
 - **Usage log**: what left your bags inside a raid or dungeon, per night (not while trading or at

@@ -595,7 +595,7 @@ function UI.BuildSettingsPage(outer)
 				OpenMenu(self, function(_, root)
 					for _, m in ipairs(modes) do
 						root:CreateRadio(m.name, function()
-							return (st().readyCheckReport or "me") == m.key
+							return (st().readyCheckReport or "group") == m.key
 						end, function()
 							st().readyCheckReport = m.key
 							UI.RefreshSettings()
@@ -604,7 +604,7 @@ function UI.BuildSettingsPage(outer)
 				end)
 			end)
 			U.S.updaters[#U.S.updaters + 1] = function()
-				local mode = st().readyCheckReport or "me"
+				local mode = st().readyCheckReport or "group"
 				for _, m in ipairs(modes) do
 					if m.key == mode then
 						b:SetText(m.name .. "  v")

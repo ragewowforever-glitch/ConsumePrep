@@ -1980,6 +1980,34 @@ do -- setup CSV export / import round trip
 	ns.SetRaidFields(spec, raid, "13510", { on = true })
 end
 
+do -- ready check button
+	check(ns.DEFAULT_SETTINGS == nil or ns.DEFAULT_SETTINGS.readyCheckReport == nil or ns.DEFAULT_SETTINGS.readyCheckReport == "group", "posts to the group by default")
+	local db = { profiles = { A = { settings = { readyCheckReport = "me" } }, B = { settings = { readyCheckReport = "off" } } }, migrations = {} }
+	ns.MigrateLists(db)
+	check(db.profiles.A.settings.readyCheckReport == "group" and db.profiles.B.settings.readyCheckReport == "off", "old 'me' setting moves to group once, 'off' stays")
+	db.profiles.A.settings.readyCheckReport = "me"
+	ns.MigrateLists(db)
+	check(db.profiles.A.settings.readyCheckReport == "me", "a later choice of 'me' sticks")
+	local started = 0
+	local rIG, rIR, rL, rA = IsInGroup, IsInRaid, UnitIsGroupLeader, UnitIsGroupAssistant
+	DoReadyCheck = function() started = started + 1 end
+	IsInGroup, IsInRaid = function() return true end, function() return true end
+	UnitIsGroupLeader, UnitIsGroupAssistant = function() return false end, function() return false end
+	check(not ns.Raid.StartReadyCheck() and started == 0, "raid member: can't start one")
+	UnitIsGroupAssistant = function() return true end
+	check(ns.Raid.StartReadyCheck() and started == 1, "assist: starts WoW's ready check")
+	IsInRaid = function() return false end
+	UnitIsGroupAssistant = function() return false end
+	check(ns.Raid.CanReadyCheck(), "party: anyone can")
+	IsInGroup, IsInRaid, UnitIsGroupLeader, UnitIsGroupAssistant, DoReadyCheck = rIG, rIR, rL, rA, nil
+	-- the same setting as a checkbox in Check > Raid
+	ns.db.settings.readyCheckReport = "off"
+	ns.UI.SelectTab(3)
+	ns.UI.RefreshCheck()
+	check(true, "check tab draws with the report setting off")
+	ns.db.settings.readyCheckReport = nil
+end
+
 do -- update notice: versions heard from guild and group members
 	local real, realPrint = ns.AddonVersion, ns.Print
 	local printed = {}
@@ -2429,7 +2457,8 @@ do -- raid night: ready check, expiry warnings, usage log
 	local n = #printed
 	R.OnReadyCheck("Someone")
 	check(#printed > n and lastPrint():find("Ready check: missing"), "ready check: missing buffs printed")
-	-- you started it: the group report is printed for you (default), or posted
+	-- you started it: the group report is printed for you ("me"), or posted (default)
+	ns.db.settings.readyCheckReport = "me"
 	n = #printed
 	R.OnReadyCheck("Tester")
 	local found = false

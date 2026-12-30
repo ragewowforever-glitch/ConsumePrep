@@ -72,12 +72,34 @@ function Raid.OnReadyCheck(initiator)
 		end
 	end
 	-- you started it: who in the group has no flask, elixir or food
-	local mode = st().readyCheckReport or "me"
+	local mode = st().readyCheckReport or "group"
 	if mode ~= "off" and startedByMe(initiator) then
 		C_Timer.After(1, function()
 			Raid.Report(mode == "group")
 		end)
 	end
+end
+
+-- Leader or assist (or in a party, where anyone can): may start a ready check.
+function Raid.CanReadyCheck()
+	if not (IsInGroup and IsInGroup()) then
+		return false
+	end
+	if IsInRaid and IsInRaid() then
+		return (UnitIsGroupLeader and UnitIsGroupLeader("player")) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player")) or false
+	end
+	return true
+end
+
+function Raid.StartReadyCheck()
+	if not Raid.CanReadyCheck() then
+		ns.Print("Only the raid leader or an assist can start a ready check.")
+		return false
+	end
+	if DoReadyCheck then
+		DoReadyCheck()
+	end
+	return true
 end
 
 -- The group buff report: posted to raid/party chat, or printed for you only.

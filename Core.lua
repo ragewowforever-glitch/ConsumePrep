@@ -30,7 +30,7 @@ local DEFAULT_SETTINGS = {
 	listName = "ConsumePrep",
 	readyAlert = true,
 	readyCheckSelf = true, -- on a ready check, tell me what I'm missing
-	readyCheckReport = "me", -- when I start one: "me" (print who's missing buffs), "group" (post it), "off"
+	readyCheckReport = "group", -- when I start one: "group" (post who's missing buffs), "me" (print it), "off"
 	expiryWarn = true,
 	expiryWarnMin = 3,
 	usageLog = true,
@@ -350,6 +350,15 @@ function ns.MigrateLists(db)
 			end
 			db.migrations[name] = true
 		end
+	end
+	-- the ready check report was "me" before 0.7.0 shipped: post to the group instead
+	if not db.migrations.readyCheckGroup then
+		for _, profile in pairs(db.profiles) do
+			if profile.settings and profile.settings.readyCheckReport == "me" then
+				profile.settings.readyCheckReport = "group"
+			end
+		end
+		db.migrations.readyCheckGroup = true
 	end
 end
 
@@ -4131,6 +4140,8 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.StartTutorial()
 	elseif msg == "report" then
 		ns.Raid.Report(true)
+	elseif msg == "readycheck" or msg == "rc" then
+		ns.Raid.StartReadyCheck()
 	elseif msg == "usage" then
 		local lines = ns.Raid.SessionLines(5)
 		if #lines == 0 then
@@ -4180,6 +4191,7 @@ ns.SLASH_HELP = {
 	{ "news", "what's new in this version" },
 	{ "where", "the raid instance you're in (and its ID)" },
 	{ "report", "post who's missing flask, elixir or food to raid/party chat" },
+	{ "readycheck", "start a ready check (leader or assist); the buff report follows" },
 	{ "usage", "what you used on your last raid nights" },
 	{ "bug", "report a bug (link to a GitHub form)" },
 	{ "idea", "suggest a feature" },
