@@ -163,7 +163,8 @@ The button at the top left picks **which list you're editing**: *General (everyt
   still reach the raid.
   - Changed items get a blue `*` and a **reset arrow**. Click the arrow to follow General again;
     hover it to compare the raid's setting with General.
-  - **Reset to General** removes every change for that raid.
+  - Next to the list name you see how many changes it has (*3 changes from General*). In edit
+    mode, **Reset to General** in the footer removes every change for that raid.
   - Items added in a raid view go on the General list unticked and are ticked for that raid only.
   - Items limited to other raids start unticked, e.g. Natural flasks in Onyxia's Lair. You can
     still tick one for a raid if you want it there.

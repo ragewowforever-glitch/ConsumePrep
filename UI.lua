@@ -213,7 +213,8 @@ end
 local function Check(parent, label, onClick, tip)
 	local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	c:SetSize(22, 22)
-	c.label = Text(parent, "GameFontHighlightSmall", label)
+	-- the label is the box's child, so it hides with it
+	c.label = Text(c, "GameFontHighlightSmall", label)
 	c.label:SetPoint("LEFT", c, "RIGHT", 1, 1)
 	c:SetHitRectInsets(0, -((c.label:GetStringWidth() or 60) + 4), 0, 0)
 	c:SetScript("OnClick", function(self)
@@ -1637,6 +1638,7 @@ end
 -- Prepare page
 -------------------------------------------------------------------------------------------
 P = {}
+UI.prepare = P
 
 local function CreateHeaderRow(parent)
 	local row = CreateFrame("Button", nil, parent)
@@ -2097,8 +2099,7 @@ function UI.BuildPreparePage(page)
 	local raidLabel = Text(page, "GameFontNormalSmall", "Raids:")
 	raidLabel:SetPoint("LEFT", view, "RIGHT", 14, 0)
 	P.raidLabel = raidLabel
-	local revertAll = Button(page, "Reset to General", 120, 20)
-	revertAll:SetPoint("LEFT", view, "RIGHT", 14, 0)
+	local revertAll = Button(page, "Reset to General", 120, 22)
 	revertAll:SetScript("OnClick", function()
 		local raid = UI.PrepRaid()
 		if raid then
@@ -2109,8 +2110,15 @@ function UI.BuildPreparePage(page)
 		end
 	end)
 	P.revertAll = revertAll
+	revertAll:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Reset to General", 1, 1, 1)
+		GameTooltip:AddLine("Removes this list's changes, so it follows your General list again.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	revertAll:SetScript("OnLeave", GameTooltip_Hide)
 	P.overrideInfo = Text(page, "GameFontDisableSmall", "")
-	P.overrideInfo:SetPoint("LEFT", revertAll, "RIGHT", 8, 0)
+	P.overrideInfo:SetPoint("LEFT", view, "RIGHT", 10, 0)
 	P.raidChecks = {}
 	local prev = raidLabel
 	for _, raid in ipairs(ns.RAIDS) do
@@ -2206,6 +2214,7 @@ function UI.BuildPreparePage(page)
 		ns.db.settings.hideDisabled = on
 		UI.Refresh()
 	end)
+	revertAll:SetPoint("LEFT", addCat, "RIGHT", 4, 0)
 	hide:SetPoint("LEFT", addCat, "RIGHT", 6, 0)
 	P.hideCheck = hide
 
@@ -2274,12 +2283,17 @@ function UI.RefreshPrepare()
 		c:SetShown(not raid)
 		c:SetChecked(s.raidFilter[key] and true or false)
 	end
-	P.revertAll:SetShown(raid ~= nil)
+	-- Reset to General: in edit mode, in the footer
+	local showRevert = raid ~= nil and UI.editMode and true or false
+	P.revertAll:SetShown(showRevert)
+	P.hideCheck:ClearAllPoints()
+	P.hideCheck:SetPoint("LEFT", showRevert and P.revertAll or P.addCat, "RIGHT", 6, 0)
 	P.overrideInfo:SetShown(raid ~= nil)
 	if raid then
 		local n = ns.CountRaidOverrides(specKey, raid)
 		P.revertAll:SetEnabled(n > 0)
-		P.overrideInfo:SetText(n > 0 and string.format("|cff66bbff%d changed|r", n) or "Same as General")
+		P.overrideInfo:SetText(n > 0 and string.format("|cff66bbff%d %s from General|r", n, n == 1 and "change" or "changes")
+			or "Same as General")
 	end
 	P.hideCheck:SetChecked(s.hideDisabled)
 	P.editBtn:SetText(UI.editMode and "Done" or "Edit")

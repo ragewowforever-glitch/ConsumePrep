@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Raid filter labels (BD, Hyjal, Ony) no longer show up over the text in a raid's list.
+
+### Changed
+- **Reset to General** moved to the footer in edit mode; the list name shows how many changes
+  it has.
+
 ## v0.6.0
 
 ### New

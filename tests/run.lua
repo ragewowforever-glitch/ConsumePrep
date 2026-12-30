@@ -1952,5 +1952,31 @@ do -- what's new: grouped by version, version picker
 	wn:Hide()
 end
 
+do -- raid view: no stray raid filter labels; Reset to General only in edit mode
+	local UI = ns.UI
+	if not (UI.prepPage or true) then return end
+	ns.UI.SelectTab(1)
+	ns.db.prepView = "BD"
+	UI.editMode = false
+	UI.Refresh()
+	local P = UI.prepare
+	if P then
+		for _, c in pairs(P.raidChecks) do
+			check(not c:IsShown(), "raid filter box hidden in a raid view (its label is its child)")
+		end
+		check(not P.revertAll:IsShown() and P.overrideInfo:IsShown(), "Reset to General hidden outside edit mode")
+		UI.ToggleEditMode(true)
+		check(P.revertAll:IsShown(), "Reset to General in edit mode")
+		UI.ToggleEditMode(false)
+		ns.db.prepView = nil
+		UI.Refresh()
+		for _, c in pairs(P.raidChecks) do
+			check(c:IsShown(), "General view: raid filters back")
+		end
+	else
+		check(false, "prepare page handle")
+	end
+end
+
 print(string.format("%d passed, %d failed", passes, fails))
 os.exit(fails == 0 and 0 or 1)
