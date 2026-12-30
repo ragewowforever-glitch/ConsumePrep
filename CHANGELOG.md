@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.8.0
 
 ### Added
 - **Class buffs from your group** in Check → Me and the ready-check chat line: Fortitude, Mark of
-  the Wild, Arcane Intellect, Divine Spirit, Battle Shout (your party), one blessing per paladin,
+  the Wild, Arcane Intellect, Divine Spirit, Battle Shout (the whole raid in Forever), one blessing per paladin,
   and a healthstone when there's a warlock, each with who to ask. Mana and melee buffs only for
   those who use them.
 - **Coverage** tab: a stats panel next to the window (like the character sheet; *Show stats*

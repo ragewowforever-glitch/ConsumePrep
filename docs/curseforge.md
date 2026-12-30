@@ -51,7 +51,16 @@ flasks, elixirs and food for your whole group.
 
 ![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/quick-check.png)
 
-**6. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
+**6. See your raid night before it starts.** The **Coverage** tab shows your buffs on the pull
+as a buff bar: one icon per slot (flask, food, each stat, crit, weapon), gold where your
+consumable and a group buff **stack**, blue where your group covers it, grey where it's still
+empty. Click a slot to fill it. Tick the group buffs you'll have, or let it **follow your group**
+(one blessing per paladin): consumables a raid buff replaces, like Intellect scrolls next to a
+mage, drop off your shopping list. A **stats panel**, next to the window and next to your
+character sheet (C), shows Strength, attack power, health, mana, crit and more **without buffs
+and with your plan**.
+
+**7. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
 a warning icon tells you which ones clash and why (following Wowhead's WoW Forever stacking
 guide: one crit elixir, one per stat, one Blasted Lands buff). Potions and runes that share a
 cooldown are marked too, so you don't plan more than you can drink. Dual wield is handled:
@@ -59,6 +68,9 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 
 ## Raid night
 
+- **Class buffs**: Check shows the buffs your group can give you (Fortitude, Mark, Arcane
+  Intellect, Divine Spirit, Battle Shout, a blessing per paladin, a warlock's healthstone) and who
+  to ask.
 - **Ready check**: a chat line tells you what you're missing. Leading? Hit **Ready check** in
   Check > Raid and a second later the group sees who has no flask, elixir or food.
 - **Expiry warnings**: a message and sound 3 minutes before a flask, elixir, food or weapon buff
@@ -87,8 +99,10 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 - Create, rename and reorder categories; change any amount, duration or the raids an item is for.
 - Search and category filters on every tab.
 - Profiles, and a resizable window you can scale up to 200 %.
-- Import a plain-text list (`12x Major Mana Potion`, item links, `[Category]` headers) or export
-  yours to share with your guild.
+- **Share in chat**: post a link to your setup; guildies with ConsumePrep click it to import it.
+  Or import a plain-text list (`12x Major Mana Potion`, item links, `[Category]` headers) or a
+  **WoWSims export**, and export yours.
+- **WoWSims builds** for specs with more than one (Survival melee, pre-BiS tank).
 - A short **guided tutorial** walks you through it the first time, and a **What's new** note
   after each update.
 - Works in **every client language**.
@@ -106,10 +120,10 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 ## Works with
 
 - **Auctionator** (optional): shopping lists with quantities, and gold costs from its price scans.
-- **Syndicator / Baganator** (optional): its alt data is used when installed.
+- **Syndicator / Baganator** (optional): its alt data is combined with ConsumePrep's own.
 
-ConsumePrep works fine without either: bags and bank are always counted, and the shopping list
-can be exported as text.
+ConsumePrep works fine without either: bags, bank, mailbox and your other characters are always
+counted, and the shopping list can be exported as text.
 
 ---
 

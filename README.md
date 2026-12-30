@@ -16,6 +16,9 @@ your buffs before the pull.
 - Bag, bank, mailbox and alt counts (no bag addon needed)
 - One-click Auctionator shopping list, and a ConsumePrep tab at the Auction House
 - Buff check for you and your raid, with **Use** buttons, and a small on-screen tracker
+- **Coverage**: your buffs on the pull, what stacks with your group's buffs, and your stats
+  without buffs and with your plan (also next to the character sheet)
+- Class buffs your group can give you, and sharing your setup as a chat link
 - Warnings for elixirs that don't stack and potions that share a cooldown
 - Works in any client language
 
