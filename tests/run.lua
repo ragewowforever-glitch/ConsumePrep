@@ -167,7 +167,7 @@ C_Timer.NewTicker = function() end
 
 -- load addon files
 local ns = {}
-for _, file in ipairs({ "Data.lua", "Recipes.lua", "WhatsNew.lua", "Core.lua", "UI.lua", "Widgets.lua" }) do
+for _, file in ipairs({ "Data.lua", "Recipes.lua", "ItemDB.lua", "WhatsNew.lua", "Core.lua", "UI.lua", "Widgets.lua", "DBBuilder.lua" }) do
 	local chunk = assert(loadfile(ADDON_DIR .. "/" .. file))
 	chunk("ConsumePrep", ns)
 end
@@ -1708,6 +1708,39 @@ do -- old text size setting carries over as the window size; display settings fo
 	ns.SetProfile("Default")
 	ns.DeleteProfile("ScaleTest")
 	ns.db.settings.uiScale = 1
+end
+
+do -- item database builder
+	local realInstant, realInfo = C_Item.GetItemInfoInstant, C_Item.GetItemInfo
+	local fake = { [5631] = { "Rage Potion", 1 }, [13442] = { "Mighty Rage Potion", 1 }, [2589] = { "Linen Cloth", nil } }
+	C_Item.GetItemInfoInstant = function(id)
+		local f = fake[id]
+		if not f then return nil end
+		return id, "x", "y", "", 134804, f[2] and 0 or 7, f[2] or 5
+	end
+	C_Item.GetItemInfo = function(id)
+		local f = fake[id]
+		if not f then return nil end
+		return f[1], "link", 1, 22, 22, "Consumable", "Potion", 5, "", 134804, 10, 0, 1, id == 13442 and 0 or 1
+	end
+	ns.root.itemScan = nil
+	ns.DBBuilder.Start()
+	local s = ns.root.itemScan
+	check(s and s.done and s.count == 2, "scan finds the consumables only (" .. tostring(s and s.count) .. ")")
+	check(s.items[5631][1] == "Rage Potion" and s.items[5631][5] == 1 and s.items[13442][5] == 0, "records name and bind")
+	check(not ns.DBBuilder.IsRunning() and ns.DBBuilder.Status():find("done"), "status after finishing")
+	-- converter
+	local tmp = os.tmpname()
+	local f = io.open(tmp, "w")
+	f:write("ConsumePrepDB = { itemScan = { done = true, finished = 'today', client = '1.60.1', items = { [5631] = { 'Rage Potion', 1, 22, 1, 1, 134804, 6612, 0, '', 5 } } } }\n")
+	f:close()
+	local out = os.tmpname()
+	local ok = os.execute(string.format("luajit %s/tools/build_itemdb.lua %s %s >/dev/null", ADDON_DIR, tmp, out))
+	local g = io.open(out):read("*a")
+	check((ok == 0 or ok == true) and g:find('%[5631%] = { "Rage Potion", 1, 22, 1, 1, 134804, 6612, 0, "", 5 }'), "converter writes ItemDB.lua")
+	os.remove(tmp); os.remove(out)
+	C_Item.GetItemInfoInstant, C_Item.GetItemInfo = realInstant, realInfo
+	ns.root.itemScan = nil
 end
 
 print(string.format("%d passed, %d failed", passes, fails))

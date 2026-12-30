@@ -3633,6 +3633,15 @@ SlashCmdList.CONSUMEPREP = function(msg)
 		ns.UI.SelectTab(3)
 	elseif msg == "debug" then
 		ns.DebugCheck()
+	elseif msg:match("^builddb") then
+		local sub = msg:match("^builddb%s+(%S+)")
+		if sub == "stop" then
+			ns.DBBuilder.Stop()
+		elseif sub == "status" then
+			ns.Print("Item database scan: %s.", ns.DBBuilder.Status())
+		else
+			ns.DBBuilder.Start(sub == "fresh")
+		end
 	elseif msg:match("^tooltip") then
 		ns.DebugTooltip(msg:match("item:(%d+)") or msg:match("(%d+)"))
 	elseif msg == "setup" then
