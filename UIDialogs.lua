@@ -912,6 +912,199 @@ function UI.StartAHScan()
 	end
 end
 
+function UI.OpenEditor(key, catKey, prefill)
+	if not U.E then
+		U.CreateEditor()
+	end
+	local specKey = UI.GetViewSpec()
+	local raid = UI.PrepRaid()
+	U.E.key = key
+	U.E.raid = raid
+	U.E.specKey = specKey -- saving goes to this spec, even if you switch spec while it's open
+	local def = key and ns.GetEffective(specKey, key, raid) or {
+		name = "", mode = "fixed", dur = 60, fixed = 1, rate = 1, mult = 1, charges = 1, on = true,
+		cat = catKey or "OTHER",
+	}
+	if prefill then
+		for k, v in pairs(prefill) do
+			def[k] = v
+		end
+	end
+	U.E.title:SetText((key and "Edit consumable" or "Add consumable") .. (raid and (" |cff66bbff- " .. ns.RaidByKey(raid).name .. " only|r") or ""))
+	U.E.raidsLabel:SetText(raid and ("Amounts and tick here apply to " .. ns.RaidByKey(raid).name .. " only. Name, item and category are shared.")
+		or "Only needed in (none ticked = everywhere)")
+	for _, c in pairs(U.E.raidChecks) do
+		c:SetShown(not raid)
+	end
+	U.E.name:SetText(def.name or "")
+	U.E.id:SetText(def.id and tostring(def.id) or "")
+	U.E.dur:SetText(tostring(def.dur or 60))
+	U.E.charges:SetText(tostring(def.charges or 1))
+	U.E.mult:SetText(tostring(def.mult or 1))
+	U.E.persist:SetChecked(def.persist and true or false)
+	U.E.rate:SetText(tostring(def.rate or 1))
+	U.E.fixed:SetText(tostring(def.fixed or 1))
+	U.E.perBoss:SetText(tostring(def.perBoss or 1))
+	U.E.trash:SetText(tostring(def.trash or 0))
+	U.E.note:SetText(def.note or "")
+	U.E.on:SetChecked(def.on ~= false)
+	for rk, c in pairs(U.E.raidChecks) do
+		c:SetChecked(def.raids and def.raids[rk] and true or false)
+	end
+	U.E.state = { cat = def.cat or "OTHER", mode = def.mode or "fixed" }
+	U.E.durHint:SetText(def.durLearned == "buff" and "(measured from your buff)" or (def.durLearned and "(duration read from tooltip)" or ""))
+	U.E.remove:SetShown(key ~= nil)
+	U.E.reset:SetShown(key ~= nil and ns.IsBuiltin(key))
+	U.E.pick:SetShown(key == nil)
+	U.E:Update()
+	U.E:RefreshIcon()
+	U.E:Show()
+	U.E:Raise()
+end
+
+function UI.SaveEditor()
+	local specKey = U.E.specKey or UI.GetViewSpec()
+	local name = strtrim(U.E.name:GetText() or "")
+	local id = tonumber(U.E.id:GetText())
+	if name == "" and id then
+		name = C_Item.GetItemNameByID(id) or ("item:" .. id)
+	end
+	if name == "" then
+		ns.Print("Please enter a name or drop an item.")
+		return
+	end
+	local key = U.E.key
+	if not key then
+		key = ns.FindItemKey(id, name)
+		if not key then
+			key = ns.CreateCustomItem({ name = name, id = id, cat = U.E.state.cat, mode = U.E.state.mode })
+		end
+		UI.AddToView(specKey, key)
+	end
+	local note = strtrim(U.E.note:GetText() or "")
+	ns.SetDefFields(key, { name = name, id = id or false, cat = U.E.state.cat, note = note })
+	if ns.db.custom[key] and not id then
+		ns.db.custom[key].id = nil
+	end
+	if ns.db.overrides[key] and ns.db.overrides[key].id == false then
+		ns.db.overrides[key].id = nil
+	end
+
+	local raids = {}
+	for rk, c in pairs(U.E.raidChecks) do
+		if c:GetChecked() then
+			raids[rk] = true
+		end
+	end
+	local base = ns.ITEMS[key] or ns.db.custom[key] or {}
+	local fields = {
+		on = U.E.on:GetChecked() and true or false,
+		mode = U.E.state.mode,
+		raids = next(raids) and raids or (base.raids and {} or "__nil"),
+	}
+	local dur, charges, mult = U.parseNum(U.E.dur:GetText()), U.parseNum(U.E.charges:GetText()), U.parseNum(U.E.mult:GetText())
+	local rate, fixed = U.parseNum(U.E.rate:GetText()), U.parseNum(U.E.fixed:GetText())
+	if U.E.state.mode == "duration" then
+		local learned = id and (ns.db.learned.auraDur[id] or ns.db.learned.dur[id])
+		if dur and dur > 0 and dur ~= (learned or base.dur) then
+			fields.dur = dur
+		end
+		fields.charges = charges and charges >= 1 and math.floor(charges) or nil
+		fields.mult = mult and mult >= 1 and math.floor(mult) or nil
+		fields.persist = U.E.persist:GetChecked() and true or false
+	elseif U.E.state.mode == "perHour" then
+		fields.rate = rate and rate >= 0 and rate or 0
+	elseif U.E.state.mode == "perBoss" then
+		local pb, tr = U.parseNum(U.E.perBoss:GetText()), U.parseNum(U.E.trash:GetText())
+		fields.perBoss = pb and pb >= 0 and pb or 0
+		fields.trash = tr and tr >= 0 and tr or 0
+	else
+		fields.fixed = fixed and fixed >= 0 and math.floor(fixed) or 0
+	end
+	if U.E.raid then
+		fields.raids = nil
+		for _, f in ipairs({ "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist" }) do
+			if fields[f] == nil then
+				fields[f] = "__nil"
+			end
+		end
+		-- untouched values equal General and are dropped by SetRaidFields
+		local general = ns.GetEffective(specKey, key, U.E.raid, true)
+		for _, f in ipairs({ "dur", "charges", "mult" }) do
+			if fields[f] == "__nil" and general[f] ~= nil and U.E.state.mode == "duration" then
+				fields[f] = general[f]
+			end
+		end
+		ns.SetRaidFields(specKey, U.E.raid, key, fields)
+	else
+		ns.SetSpecFields(specKey, key, fields)
+	end
+	U.E:Hide()
+	UI.Refresh()
+end
+
+-- Menu of built-in items not yet on the current spec's list.
+function UI.OpenDatabaseMenu(owner)
+	local specKey = UI.GetViewSpec()
+	local state = ns.GetSpecState(specKey)
+	OpenMenu(owner, function(_, root)
+		root:CreateTitle("Built-in consumables")
+		for _, cat in ipairs(ns.DEFAULT_CATEGORIES) do
+			local entries = {}
+			for key, item in pairs(ns.ITEMS) do
+				if item.cat == cat.key then
+					entries[#entries + 1] = item
+				end
+			end
+			if #entries > 0 then
+				table.sort(entries, function(a, b)
+					return a.name < b.name
+				end)
+				local sub = root:CreateButton(cat.name)
+				for _, item in ipairs(entries) do
+					local listed = state.items[item.key] ~= nil
+					local prof = ns.ItemProfession(item)
+					local profNote = ""
+					if prof and not ns.PlayerProfessions()[prof] then
+						profNote = " |cffff7777(needs " .. prof .. ")|r"
+					end
+					sub:CreateButton((listed and "|cff888888" or "") .. item.name .. (listed and " (on list)|r" or "") .. profNote, function()
+						U.E:Hide()
+						UI.AddToView(specKey, item.key)
+						UI.Refresh()
+						UI.OpenEditor(item.key)
+					end)
+				end
+			end
+		end
+	end)
+end
+
+-- Item dropped on the list or the Add button: open the editor pre-filled.
+function UI.HandleCursorItemDrop()
+	local kind, id = GetCursorInfo()
+	if kind ~= "item" or not id then
+		return
+	end
+	ClearCursor()
+	local specKey = UI.GetViewSpec()
+	local key = ns.FindItemKey(id)
+	if key then
+		UI.AddToView(specKey, key)
+		UI.Refresh()
+		UI.OpenEditor(key)
+		return
+	end
+	ns.RequestItem(id)
+	UI.OpenEditor(nil, nil, { id = id, name = C_Item.GetItemNameByID(id) or "" })
+	C_Timer.After(0.5, function()
+		local n = C_Item.GetItemNameByID(id)
+		if n and U.E and U.E:IsShown() and U.E.name:GetText() == "" then
+			U.E.name:SetText(n)
+		end
+	end)
+end
+
 U.parseNum = parseNum
 U.CreateEditor = CreateEditor
 U.onList = onList

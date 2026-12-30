@@ -38,7 +38,35 @@ Enum = { PlayerInteractionType = { Banker = 8 } }
 local printed = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) printed[#printed + 1] = m end }
 
--- generic widget mock: any method exists and returns sensible values
+-- Real WoW widget methods (and Blizzard child frames) the addon may use. The mock answers
+-- any of these with a no-op; anything else is recorded and fails the run at the end, so a
+-- typo or a method this client doesn't have can't hide behind the mock.
+local WOW_API = {}
+for name in ([[
+AddDoubleLine AddLine AddMessage ClearAllPoints ClearFocus Click CreateButton CreateCheckbox
+CreateDivider CreateFontString CreateRadio CreateTexture CreateTitle Disable Enable EnableMouse
+EnableMouseWheel GetBottom GetCenter GetChecked GetChildren GetEffectiveScale GetFontString
+GetFrameLevel GetHeight GetLeft GetLineHeight GetOwner GetParent GetPoint GetRight GetScale
+GetScript GetStringHeight GetStringWidth GetText GetThumbTexture GetTop GetValue GetVerticalScroll
+GetWidth HasFocus Hide HighlightText HookScript Insert IsMouseOver IsOwned IsShown IsVisible
+LockHighlight Raise RegisterEvent RegisterForClicks RegisterForDrag SelectBrowseResult
+SetAllPoints SetAlpha SetAttribute SetAutoFocus SetBackdrop SetBackdropBorderColor
+SetBackdropColor SetChecked SetClampedToScreen SetColorTexture SetDesaturated SetDisplayMode
+SetDrawLayer SetEnabled SetFocus SetFontObject SetFrameLevel SetFrameStrata SetHeight
+SetHighlightTexture SetHitRectInsets SetItemByID SetJustifyH SetMinMaxValues
+SetMotionScriptsWhileDisabled SetMovable SetMultiLine SetNormalTexture SetNumeric
+SetObeyStepOnDrag SetOrientation SetOwner SetParent SetPoint SetPushedTexture SetResizable
+SetResizeBounds SetScale SetScript SetScrollChild SetSearchText SetShown SetSize SetSpacing
+SetTexCoord SetText SetTextColor SetTextInsets SetTexture SetThumbTexture SetToplevel SetValue
+SetValueStep SetVertexColor SetVerticalScroll SetWidth SetWordWrap Show StartMoving StartSearch
+StopMovingOrSizing UnlockHighlight SetUserPlaced UnregisterEvent SetJustifyV SetMaxLetters
+GetItemID SetQuantitySelected SetQuantity GetNumPoints SetIgnoreParentScale SetDontSavePosition
+SetMask
+CommoditiesBuyFrame BuyDisplay QuantityInput SearchBar Tabs
+]]):gmatch("%S+") do WOW_API[name] = true end
+local unknownAPI = {}
+
+-- generic widget mock: real methods exist and return sensible values
 local function mockObject(kind)
 	local o = { _kind = kind, _shown = true, _text = "", _checked = false, _value = 0, _scripts = {} }
 	local methods = {
@@ -68,7 +96,10 @@ local function mockObject(kind)
 	}
 	return setmetatable(o, { __index = function(t, k)
 		if methods[k] then return methods[k] end
-		if type(k) == "string" and k:match("^%u") then return function() end end
+		if type(k) == "string" and k:match("^%u") then
+			if not WOW_API[k] then unknownAPI[k] = true end
+			return function() end
+		end
 		return nil
 	end })
 end
@@ -2230,6 +2261,13 @@ do -- feedback button next to the cogwheel
 	ok, err = pcall(ns.UI.OpenFeedback, "bug")
 	check(ok and _G.ConsumePrepLink:IsShown(), "Report a bug opens the link window: " .. tostring(err))
 	_G.ConsumePrepLink:Hide()
+end
+
+do -- the addon only called real WoW widget methods
+	local list = {}
+	for k in pairs(unknownAPI) do list[#list + 1] = k end
+	table.sort(list)
+	check(#list == 0, "methods the game doesn't have (or a typo): " .. table.concat(list, ", "))
 end
 
 print(string.format("%d passed, %d failed", passes, fails))
