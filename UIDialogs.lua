@@ -2262,23 +2262,57 @@ end
 
 -- A small button in the character sheet's bottom-right corner: shows / hides the panel.
 local CB_BTN
+local TAB_W, TAB_H = 118, 22
+
+-- Below the sheet's bottom-right corner, like WowSims' button; moved left past any other
+-- addon's button hanging there (WowSims' included), so none overlap.
+local function placeCharTab(cf, b)
+	b:ClearAllPoints()
+	local cfRight, cfBottom = cf.GetRight and cf:GetRight(), cf.GetBottom and cf:GetBottom()
+	local right = cfRight
+	if cfRight and cfBottom and cf.GetChildren then
+		local hanging = {}
+		for _, child in ipairs({ cf:GetChildren() }) do
+			local cname = child.GetName and child:GetName()
+			-- (the game's own bottom tabs stay put on the left)
+			local blizzTab = type(cname) == "string" and cname:find("^CharacterFrameTab") ~= nil
+			if child ~= b and child ~= CP and not blizzTab and child.IsShown and child:IsShown() and child.GetTop then
+				local top, l, r = child:GetTop(), child:GetLeft(), child:GetRight()
+				if top and l and r and math.abs(top - cfBottom) <= 8 and r > cfRight - 400 then
+					hanging[#hanging + 1] = { l, r }
+				end
+			end
+		end
+		for _ = 1, 10 do
+			local moved = false
+			for _, h in ipairs(hanging) do
+				if h[1] < right and h[2] > right - TAB_W then
+					right, moved = h[1] - 2, true
+				end
+			end
+			if not moved then
+				break
+			end
+		end
+	end
+	b:SetPoint("TOPRIGHT", cf, "BOTTOMRIGHT", right and cfRight and (right - cfRight) or 0, 0)
+end
+
 local function charToggleButton(cf)
 	if CB_BTN then
 		return CB_BTN
 	end
-	local b = CreateFrame("Button", "ConsumePrepCharStatsToggle", cf)
-	b:SetSize(28, 28)
-	b:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -6, 6)
-	b:SetFrameStrata("HIGH")
-	b:SetNormalTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
-	b:SetPushedTexture("Interface\\AddOns\\ConsumePrep\\media\\icon")
-	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	local b = CreateFrame("Button", "ConsumePrepCharStatsToggle", cf, "UIPanelButtonTemplate")
+	b:SetSize(TAB_W, TAB_H)
+	b:SetFrameLevel((cf.GetFrameLevel and cf:GetFrameLevel() or 1) + 10)
+	b:SetText("|TInterface\\AddOns\\ConsumePrep\\media\\icon:16:16:0:0|t ConsumePrep")
+	b:RegisterForClicks("AnyUp")
 	b:SetScript("OnClick", function()
 		ns.db.settings.charStats = not charPanelWanted()
 		UI.RefreshCharStats()
 	end)
 	b:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
 		GameTooltip:SetText("ConsumePrep stats", 1, 1, 1)
 		GameTooltip:AddLine(charPanelWanted() and "Click to hide your stats with your planned consumables and group buffs."
 			or "Click to show your stats without buffs and with your planned consumables and group buffs.", 0.8, 0.8, 0.8, true)
@@ -2297,6 +2331,7 @@ function UI.RefreshCharStats()
 	local cf = _G.CharacterFrame
 	if cf and ns.db then
 		local btn = charToggleButton(cf)
+		placeCharTab(cf, btn)
 		if btn.LockHighlight then
 			if charPanelWanted() then
 				btn:LockHighlight()
@@ -2319,7 +2354,7 @@ function UI.RefreshCharStats()
 		close:SetScript("OnClick", function()
 			ns.db.settings.charStats = false
 			CP:Hide()
-			ns.Print("Stats next to the character sheet are off. The ConsumePrep button in its corner turns them back on.")
+			ns.Print("Stats next to the character sheet are off. The ConsumePrep tab below the sheet turns them back on.")
 		end)
 		CP.title:SetText("ConsumePrep stats")
 	end

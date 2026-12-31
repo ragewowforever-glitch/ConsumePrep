@@ -13,6 +13,11 @@
 - The stats panel next to the character sheet no longer covers the sheet's side tabs
   (Reputation, PvP and the rest): it sits clear of them.
 
+### Changed
+- The character sheet's ConsumePrep button is now a **ConsumePrep** tab (with the icon) hanging
+  below the sheet's bottom-right corner, like WowSims' button, and placed beside other addons'
+  buttons there instead of over them.
+
 ## v0.8.3
 
 ### Changed
