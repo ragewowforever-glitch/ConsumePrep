@@ -99,7 +99,7 @@ stones and oils share your two hands, poisons stack with a stone, oils go on the
 
 ## Make it yours
 
-- **781 WoW Forever consumables built in**: Add item finds any of them straight away, with the
+- **781 WoW Forever consumables built in**: + Item finds any of them straight away, with the
   junk (plain food, enchants, writs, fishing gear) left out.
 - Create, rename and reorder categories; change any amount, duration or the raids an item is for.
 - Search and category filters on every tab.

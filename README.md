@@ -59,12 +59,13 @@ it sends for.
 ## Prepare
 
 - **General** is your default list. Pick a raid or activity in the list menu to change items or
-  amounts for it only (a blue `*` marks changes; *Reset to General* undoes them in edit mode).
+  amounts for it only (a blue `*` marks changes; the reset icon next to "N changes from General"
+  undoes them).
 - **All consumables I can use** shows every built-in item for your level and class.
-- **Add item** opens the item browser (search, filters, soulbound marks); drop an item from your
-  bags on the list to add it.
-- **Edit** turns on edit mode: new categories, rename / move / delete, drag items between
-  categories, and the editor (click an item).
+- The **pencil** turns on edit mode (click the tick to finish): **+ Item** opens the item browser
+  (search, filters, soulbound marks), **+ Category** makes your own, and you can rename / move /
+  delete, drag items between categories, and open the editor (click an item). Dropping an item
+  from your bags on the list adds it any time.
 - **Hide unticked items** shows only what you'll use. Search and the category filter sit on top.
 - Items with weaker versions (Mighty → Great Rage Potion) fold them underneath; pick one instead
   when it's cheaper or what you have.

@@ -1471,7 +1471,7 @@ UI.TUTORIAL = {
 	{ tab = 1, target = function() return U.P.list end, title = "Your consumables",
 		text = "Tick what you use, untick alternatives you don't buy (e.g. Juju vs Firewater). Plan is how much you need, Have is what you own. Hover an icon or name for its tooltip." },
 	{ tab = 1, target = function() return U.P.editBtn end, title = "Edit mode",
-		text = "Add item finds any consumable. Turn on Edit to make categories, move or remove items, and change amounts, durations or the raids an item is for." },
+		text = "The pencil turns on Edit: + Item finds any consumable, + Category makes your own, and you can move or remove items and change amounts, durations or the raids an item is for. Click the tick to finish." },
 	{ tab = 1, target = function() return U.P.send end, title = "Send to Auctionator",
 		text = "Opens a list of what to buy. Untick items or raise amounts, then send it as an Auctionator shopping list (needs Auctionator)." },
 	{ tab = 2, target = function() return U.F.tabs[2] end, title = "Readiness",

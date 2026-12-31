@@ -10,7 +10,8 @@
   General list (same as *Reset to General*).
 
 ### Changed
-- *Add item* needs Edit mode again, like *New category* (its tooltip says so).
+- Prepare's bottom bar: **Edit** is a pencil icon (a tick while editing), and the add buttons are
+  **+ Item** and **+ Category**. Both need edit mode (their tooltips say so).
 - The Readiness footer says what's counted: bags, bank, mail and your other characters.
 
 ## v0.9.0

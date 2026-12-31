@@ -609,21 +609,25 @@ function UI.BuildPreparePage(page)
 
 	-- bottom bar
 	-- edit mode: category controls and the Add item / New category buttons
-	local editBtn = Button(page, "Edit", 60, 22)
+	-- Edit: a pencil (a tick while editing, to finish)
+	local editBtn = Button(page, "", 28, 22)
 	editBtn:SetPoint("BOTTOMLEFT", 0, 4)
+	editBtn.icon = editBtn:CreateTexture(nil, "OVERLAY")
+	editBtn.icon:SetSize(16, 16)
+	editBtn.icon:SetPoint("CENTER", 0, 0)
 	editBtn:SetScript("OnClick", function()
 		UI.ToggleEditMode()
 	end)
 	editBtn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(UI.editMode and "Done editing" or "Edit mode", 1, 1, 1)
-		GameTooltip:AddLine("Shows the add, rename, move and delete buttons on category headers and the edit and remove buttons on items, and enables Add item and New category. Clicking an item opens its editor only in edit mode.", nil, nil, nil, true)
+		GameTooltip:SetText(UI.editMode and "Done editing" or "Edit", 1, 1, 1)
+		GameTooltip:AddLine("Shows the add, rename, move and delete buttons on category headers and the edit and remove buttons on items, and enables + Item and + Category. Clicking an item opens its editor only in edit mode.", nil, nil, nil, true)
 		GameTooltip:AddLine("In edit mode, drag an item onto a category to move it there, or onto another item to put it above that one.", 0.4, 0.8, 1, true)
 		GameTooltip:Show()
 	end)
 	editBtn:SetScript("OnLeave", GameTooltip_Hide)
 	U.P.editBtn = editBtn
-	local addItem = Button(page, "Add item", 90, 22)
+	local addItem = Button(page, "+ Item", 64, 22)
 	addItem:SetPoint("LEFT", editBtn, "RIGHT", 4, 0)
 	addItem:SetScript("OnClick", function()
 		UI.OpenBrowser()
@@ -633,7 +637,7 @@ function UI.BuildPreparePage(page)
 	end)
 	addItem:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Add item", 1, 1, 1)
+		GameTooltip:SetText("Add an item", 1, 1, 1)
 		if not UI.editMode then
 			GameTooltip:AddLine("Click Edit first.", 1, 0.82, 0, true)
 		end
@@ -645,7 +649,18 @@ function UI.BuildPreparePage(page)
 
 	addItem:SetMotionScriptsWhileDisabled(true) -- (its tooltip says to click Edit)
 	U.P.addItem = addItem
-	local addCat = Button(page, "New category", 100, 22)
+	local addCat = Button(page, "+ Category", 84, 22)
+	addCat:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("New category", 1, 1, 1)
+		if not UI.editMode then
+			GameTooltip:AddLine("Click Edit first.", 1, 0.82, 0, true)
+		end
+		GameTooltip:AddLine("Make your own category, then drag items into it in edit mode.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	addCat:SetScript("OnLeave", GameTooltip_Hide)
+	addCat:SetMotionScriptsWhileDisabled(true)
 	U.P.addCat = addCat
 	addCat:SetPoint("LEFT", addItem, "RIGHT", 4, 0)
 	addCat:SetScript("OnClick", function()
@@ -740,7 +755,8 @@ function UI.RefreshPrepare()
 		U.P.resetIcon:SetPoint("LEFT", U.P.overrideInfo, "LEFT", math.min(w, (U.P.overrideInfo:GetWidth() or w)) + 4, 0)
 	end
 	U.P.hideCheck:SetChecked(s.hideDisabled)
-	U.P.editBtn:SetText(UI.editMode and "Done" or "Edit")
+	U.P.editBtn.icon:SetTexture(UI.editMode and "Interface\\Buttons\\UI-CheckBox-Check"
+		or "Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
 	if UI.editMode then
 		U.P.editBtn:LockHighlight()
 	else
@@ -900,7 +916,7 @@ function UI.RefreshPrepare()
 					return r
 				end, 18)
 				row.text:SetText(UI.editMode and "Empty - use + on the header or drag an item here."
-					or "Empty - drag an item here, or use Add item.")
+					or "Empty - drag an item here, or use + Item (in edit mode).")
 			end
 		end
 		end
