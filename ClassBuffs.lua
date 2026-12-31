@@ -522,6 +522,9 @@ local function dbCandidates(specKey)
 			return
 		end
 		local wslot = weaponSlot(lname, physical, class)
+		if sub == 8 and not wslot and DB.IsBuffFood(id) then
+			sub = 5 -- food the game files under "Other" (feasts, some Forever food)
+		end
 		if wslot == false or (sub == 8 and not wslot) then
 			return
 		end

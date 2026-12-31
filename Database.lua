@@ -243,7 +243,7 @@ local STAT_WORDS = {
 	{ "all stats", "all" }, { "all attributes", "all" }, { "strength", "str" }, { "agility", "agi" },
 	{ "stamina", "sta" }, { "intellect", "int" }, { "spirit", "spi" }, { "attack power", "ap" },
 	{ "critical", "crit" }, { "spell damage", "sp" }, { "damage done by magical spells", "sp" },
-	{ "spell power", "sp" }, { "healing done", "heal" }, { "healing spells", "heal" }, { "healing effects", "heal" },
+	{ "spell power", "sp" }, { "healing power", "heal" }, { "healing done", "heal" }, { "healing spells", "heal" }, { "healing effects", "heal" },
 	{ "maximum health", "hp" }, { "max health", "hp" }, { "armor", "armor" },
 	{ "health every 5", "hp5" }, { "health per 5", "hp5" }, { "mana every 5", "mp5" }, { "mana per 5", "mp5" },
 	{ "shadow damage", "sp", "shadow" }, { "fire damage", "sp", "fire" }, { "frost damage", "sp", "frost" },
@@ -286,7 +286,8 @@ local function useText(id)
 		local t = line.leftText
 		if t and not issecretvalue(t) then
 			local l = strlower(t)
-			if l:find("^use:") or l:find("well fed", 1, true) or l:find("^increases") then
+			if l:find("^use:") or l:find("well fed", 1, true) or l:find("^increases")
+				or l:find("if you eat for", 1, true) then
 				parts[#parts + 1] = l
 			end
 		end
@@ -294,6 +295,12 @@ local function useText(id)
 	return table.concat(parts, " ")
 end
 DB.UseText = useText
+
+-- Food by what it does (WoW Forever files some of its food, and feasts, under "Other").
+function DB.IsBuffFood(id)
+	local t = useText(id)
+	return t and (t:find("well fed", 1, true) or t:find("if you eat for", 1, true)) and true or false
+end
 
 local function numberNear(text, s, e)
 	local after = text:sub(e + 1, e + 50)
