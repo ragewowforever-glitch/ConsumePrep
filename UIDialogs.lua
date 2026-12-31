@@ -1135,7 +1135,6 @@ U.onList = onList
 local CV
 local SP -- the stats side panel
 local CV_TEX = { ok = U.TEX.ready, group = U.TEX.ready, clash = U.TEX.notReady, open = U.TEX.waiting }
-local COL = { slot = 26, list = 170, group = 420, result = 570 }
 
 local function raidTag(d, general)
 	if not general or not d.raids or not next(d.raids) then
@@ -1261,48 +1260,6 @@ end
 
 UI.CoverageToggle = toggleSlot
 
-local function fillSlot(sl, owner, button)
-	if button == "RightButton" then
-		slotMenu(owner, sl)
-	else
-		toggleSlot(sl)
-	end
-end
-
-local function CreateCoverageRow(parent)
-	local row = CreateFrame("Button", nil, parent)
-	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	row:SetScript("OnClick", function(self, button)
-		if self.slot then
-			fillSlot(self.slot, self, button)
-		end
-	end)
-	local hl = row:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.05)
-	row.status = row:CreateTexture(nil, "ARTWORK")
-	row.status:SetSize(14, 14)
-	row.status:SetPoint("LEFT", 6, 0)
-	local function cell(x, w, font)
-		local fs = Text(row, font or "GameFontHighlightSmall", "")
-		fs:SetPoint("LEFT", x, 0)
-		fs:SetWidth(w)
-		fs:SetJustifyH("LEFT")
-		fs:SetWordWrap(false)
-		return fs
-	end
-	row.label = cell(COL.slot, COL.list - COL.slot - 6, "GameFontHighlight")
-	row.list = cell(COL.list, COL.group - COL.list - 8)
-	row.group = cell(COL.group, COL.result - COL.group - 8)
-	row.result = cell(COL.result, 170)
-	row:EnableMouse(true)
-	row:SetScript("OnEnter", function(self)
-		UI.CoverageTooltip(self)
-	end)
-	row:SetScript("OnLeave", GameTooltip_Hide)
-	return row
-end
-
 function UI.CoverageTooltip(self)
 	do
 		local sl = self.slot
@@ -1345,7 +1302,6 @@ function UI.CoverageTooltip(self)
 	end
 end
 
-local TILE_W, TILE_H = 60, 58
 local BORDER = { ok = { 0.25, 0.85, 0.3 }, group = { 0.3, 0.65, 1 }, clash = { 1, 0.35, 0.3 }, open = { 0.35, 0.35, 0.35 },
 	stack = { 1, 0.82, 0.1 } }
 
@@ -1357,90 +1313,6 @@ end
 local function groupIcon(g)
 	local b = g and ns.ClassBuffs.ByKey(g.key)
 	return b and ns.ClassBuffs.Icon(b)
-end
-
-local function CreateTile(parent)
-	local t = CreateFrame("Button", nil, parent)
-	t:SetSize(TILE_W, TILE_H)
-	t.border = t:CreateTexture(nil, "BACKGROUND")
-	t.border:SetSize(40, 40)
-	t.border:SetPoint("TOP", 0, -1)
-	t.icon = t:CreateTexture(nil, "ARTWORK")
-	t.icon:SetSize(36, 36)
-	t.icon:SetPoint("CENTER", t.border, "CENTER")
-	t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	t.corner = t:CreateTexture(nil, "OVERLAY")
-	t.corner:SetSize(20, 20)
-	t.corner:SetPoint("BOTTOMRIGHT", t.border, "BOTTOMRIGHT", 5, -5)
-	t.plus = Text(t, "GameFontNormalLarge", "|cffffd100+|r")
-	t.plus:SetPoint("BOTTOMLEFT", t.border, "BOTTOMLEFT", 1, -1)
-	t.badge = Text(t, "NumberFontNormal", "")
-	t.badge:SetPoint("TOPLEFT", t.border, "TOPLEFT", 2, -2)
-	t.label = Text(t, "GameFontHighlightSmall", "")
-	t.label:SetPoint("TOP", t.border, "BOTTOM", 0, -2)
-	t.label:SetWidth(TILE_W)
-	t.label:SetWordWrap(false)
-	local hl = t:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints(t.border)
-	hl:SetColorTexture(1, 1, 1, 0.15)
-	-- the table row's tooltip and click
-	t:SetScript("OnEnter", function(self)
-		local onEnter = CV.rowEnter
-		if onEnter then
-			onEnter(self)
-		end
-	end)
-	t:SetScript("OnLeave", GameTooltip_Hide)
-	t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	t:SetScript("OnClick", function(self, button)
-		if self.slot then
-			CV.fill(self.slot, self, button)
-		end
-	end)
-	return t
-end
-
-local function drawTiles(slots, general)
-	local area = CV.tileArea
-	local perRow = math.max(1, math.floor((CV:GetWidth() - 24) / TILE_W))
-	for i, sl in ipairs(slots) do
-		local t = CV.tiles[i] or CreateTile(area)
-		CV.tiles[i] = t
-		t.slot, t.general = sl, general
-		t:ClearAllPoints()
-		t:SetPoint("TOPLEFT", ((i - 1) % perRow) * TILE_W, -math.floor((i - 1) / perRow) * TILE_H)
-		local stacked = stacks(sl)
-		local c = BORDER[stacked and "stack" or sl.state]
-		t.border:SetColorTexture(c[1], c[2], c[3], 1)
-		t.plus:SetShown(stacked)
-		local mine = sl.items[1] or sl.partial[1]
-		local g = sl.group[1]
-		local sug = sl.options[1] or sl.extra[1]
-		local icon
-		if mine then
-			icon = ns.ItemIcon(mine)
-		elseif g then
-			icon = groupIcon(g)
-		elseif sug then
-			icon = ns.ItemIcon(sug)
-		else
-			icon = "Interface\\Icons\\INV_Misc_QuestionMark"
-		end
-		t.icon:SetTexture(icon)
-		t.icon:SetDesaturated(sl.state == "open")
-		t.icon:SetAlpha(sl.state == "open" and 0.45 or 1)
-		-- a group buff on top of your own consumable (stacking), shown in the corner
-		t.corner:SetTexture(mine and g and groupIcon(g) or nil)
-		t.corner:SetShown(mine ~= nil and g ~= nil)
-		t.badge:SetText(sl.state == "clash" and ("|cffff7766x" .. #sl.items .. "|r") or "")
-		t.label:SetText((sl.state == "open" and "|cff888888" or stacked and "|cffffd100" or "") .. (ns.ClassBuffs.SLOT_SHORT[sl.slot] or sl.label))
-		t:Show()
-	end
-	for i = #slots + 1, #CV.tiles do
-		CV.tiles[i]:Hide()
-	end
-	local rows = math.max(1, math.ceil(#slots / perRow))
-	area:SetHeight(rows * TILE_H)
 end
 
 -------------------------------------------------------------------------------------------
@@ -1578,8 +1450,8 @@ end
 
 local function CreateSlotView()
 	local SV = CreateFrame("Frame", nil, CV)
-	SV:SetPoint("TOPLEFT", 14, -128)
-	SV:SetPoint("BOTTOMRIGHT", -14, 14)
+	SV:SetPoint("TOPLEFT", 14, -148)
+	SV:SetPoint("BOTTOMRIGHT", -14, 70)
 	CV.slotView = SV
 	SV.left = CreateList(SV)
 	SV.left:SetPoint("TOPLEFT", 0, 0)
@@ -1601,17 +1473,52 @@ local function CreateSlotView()
 	SV.right = CreateList(SV)
 	SV.right:SetPoint("TOPLEFT", SV.left, "TOPRIGHT", 20, -40)
 	SV.right:SetPoint("BOTTOMRIGHT", 0, 0)
-	SV:Hide()
+	-- the weapon slot with two weapons: a tab per hand
+	SV.tabs = {}
+	for i, t in ipairs({ { "main", "Main hand" }, { "off", "Off hand" } }) do
+		local b = Button(SV, t[2], 84, 20)
+		b:SetPoint("TOPRIGHT", SV, "TOPRIGHT", -(2 - i) * 88, 0)
+		b:SetScript("OnClick", function()
+			CV.hand = t[1]
+			UI.RefreshCoverage()
+		end)
+		b.hand = t[1]
+		SV.tabs[i] = b
+	end
 	return SV
 end
 
--- every item for one slot: yours first, then the rest of your list, then the rest you could use
-local function slotItems(sl)
+local function CreateSlotHeader(parent)
+	local row = CreateFrame("Frame", nil, parent)
+	row.text = Text(row, "GameFontNormalSmall", "")
+	row.text:SetPoint("BOTTOMLEFT", 2, 3)
+	local line = row:CreateTexture(nil, "ARTWORK")
+	line:SetColorTexture(1, 0.82, 0, 0.25)
+	line:SetPoint("BOTTOMLEFT", 0, 1)
+	line:SetPoint("BOTTOMRIGHT", 0, 1)
+	line:SetHeight(1)
+	return row
+end
+
+-- every item for one slot: yours first, then the rest of your list, then the rest you could use.
+-- hand ("main" / "off"): the weapon slot for one hand (no oils on the off hand).
+local function slotItems(sl, hand)
 	local out, seen = {}, {}
+	local function fits(d)
+		return not (hand == "off" and d.mainHand)
+	end
 	local function add(d, kind)
-		if d and not seen[d.key] then
+		if d and not seen[d.key] and fits(d) then
 			seen[d.key] = true
 			out[#out + 1] = { def = d, kind = kind }
+		end
+	end
+	if hand and sl.hands then
+		for _, d in ipairs(sl.hands[hand]) do
+			add(d, #sl.hands[hand] > 1 and "clash" or "ticked")
+		end
+		for _, d in ipairs(sl.items) do
+			add(d, "otherhand")
 		end
 	end
 	for _, d in ipairs(sl.items) do
@@ -1655,6 +1562,7 @@ local KIND_TEXT = {
 	partial = "|cff888888ticked, part replaced|r",
 	skip = "|cff55ff55ticked, not needed|r",
 	listed = "|cff888888on your list|r",
+	otherhand = "|cff888888ticked, other hand|r",
 	extra = "|cff666666not on your list|r",
 }
 
@@ -1682,7 +1590,13 @@ local function fillSlotView(slots)
 		local mine = sl.items[1] or sl.partial[1] or sl.skip[1]
 		local g = sl.group[1]
 		local name, icon, n
-		if mine then
+		if sl.hands and (sl.hands.main[1] or sl.hands.off[1]) then
+			local mh, oh = sl.hands.main[1], sl.hands.off[1]
+			name = (mh and (mh.displayName or mh.name) or "|cff666666none|r") .. " |cff888888/|r "
+				.. (oh and (oh.displayName or oh.name) or "|cff666666none|r")
+			icon = ns.ItemIcon(mh or oh)
+			n = ns.GetHave(mh or oh)
+		elseif mine then
 			name, icon = mine.displayName or mine.name, ns.ItemIcon(mine)
 			n = ns.GetHave(mine)
 			if g then
@@ -1711,8 +1625,83 @@ local function fillSlotView(slots)
 		right:Finish()
 		return
 	end
-	local items = slotItems(sel)
-	SV.head:SetText(sel.label .. string.format("  |cff888888%d usable|r", #items))
+	local hand = sel.hands and (CV.hand or "main") or nil
+	for _, b in ipairs(SV.tabs) do
+		b:SetShown(hand ~= nil)
+		if hand == b.hand then
+			b:LockHighlight()
+		else
+			b:UnlockHighlight()
+		end
+	end
+	local items = slotItems(sel, hand)
+	SV.head:SetText((hand and (hand == "main" and "Main hand weapon" or "Off hand weapon") or sel.label)
+		.. string.format("  |cff888888%d usable|r", #items))
+	-- food: grouped by the stat it gives; the spell-school slot: by school
+	local foodStat, sectionLabel
+	if sel.sections then
+		local rank = {}
+		for i, k in ipairs(ns.ClassBuffs.SCHOOL_SLOTS) do
+			rank[k] = i
+		end
+		for _, it in ipairs(items) do
+			it.stat = it.def.stack or "other"
+			it.ticked = it.kind ~= "listed" and it.kind ~= "extra"
+		end
+		table.sort(items, function(a, b)
+			if a.stat ~= b.stat then
+				return (rank[a.stat] or 99) < (rank[b.stat] or 99)
+			end
+			if a.ticked ~= b.ticked then
+				return a.ticked
+			end
+			return (tonumber(a.def.id) or 0) > (tonumber(b.def.id) or 0)
+		end)
+		foodStat = true
+		sectionLabel = function(stat)
+			return ns.ClassBuffs.SLOT_LABELS[stat] or "Other"
+		end
+	elseif sel.slot == "food" then
+		local ST = ns.Stats
+		local order = { "str", "agi", "sta", "int", "spi", "crit", "ap", "sp", "heal", "hp5", "mp5" }
+		local rank = {}
+		for i, k in ipairs(order) do
+			rank[k] = i
+		end
+		foodStat = function(d)
+			local st = ST and ST.ITEMS[tonumber(d.id) or 0]
+			local best, v = nil, -1
+			for k, x in pairs(st or {}) do
+				if type(x) == "number" and x > v and k ~= "natural" then
+					best, v = k, x
+				end
+			end
+			return best or "other", v
+		end
+		for _, it in ipairs(items) do
+			it.stat, it.value = foodStat(it.def)
+			it.ticked = it.kind ~= "listed" and it.kind ~= "extra"
+		end
+		-- the stat group with your ticked food first, then the usual order; strongest first
+		local first
+		for _, it in ipairs(items) do
+			if it.ticked then
+				first = first or it.stat
+			end
+		end
+		table.sort(items, function(a, b)
+			if a.stat ~= b.stat then
+				if a.stat == first or b.stat == first then
+					return a.stat == first
+				end
+				return (rank[a.stat] or 99) < (rank[b.stat] or 99)
+			end
+			if a.ticked ~= b.ticked then
+				return a.ticked
+			end
+			return (a.value or 0) > (b.value or 0)
+		end)
+	end
 	local reason = ns.STACK_REASONS[sel.slot]
 	SV.hint:SetText(reason and ("|cffbbaa66" .. reason .. "|r") or "Click an item to tick or untick it. Only one item counts per slot.")
 	for _, g in ipairs(sel.group) do
@@ -1728,13 +1717,20 @@ local function fillSlotView(slots)
 		row.have:SetText("")
 		row:SetAlpha(1)
 	end
+	local lastStat
 	for _, it in ipairs(items) do
 		local d = it.def
+		if foodStat and it.stat ~= lastStat then
+			lastStat = it.stat
+			local h = right:Acquire("hdr", CreateSlotHeader, 22)
+			h.text:SetText(sectionLabel and sectionLabel(it.stat)
+				or ((ns.Stats.LABELS[it.stat] or (it.stat == "hp5" and "Health regeneration") or "Other") .. " food"))
+		end
 		local row = right:Acquire("item", CreateSlotItemRow, ITEM_H)
 		SV.shownItems[#SV.shownItems + 1] = row
 		local n, detail = ns.GetHave(d)
 		row.def, row.groupBuff, row.haveN, row.haveDetail = d, nil, n, detail
-		local ticked = it.kind == "ticked" or it.kind == "clash" or it.kind == "partial" or it.kind == "skip"
+		local ticked = it.kind == "ticked" or it.kind == "clash" or it.kind == "partial" or it.kind == "skip" or it.kind == "otherhand"
 		row.box:Show()
 		row.tick:SetShown(ticked)
 		row.icon:SetTexture(ns.ItemIcon(d))
@@ -1785,18 +1781,6 @@ local function CreateCoverage(page)
 		UI.RefreshCoverage()
 	end, "Your stats without buffs and with your plan, in a panel next to the window.")
 	CV.statsCheck:SetPoint("TOPRIGHT", -100, -30)
-	-- two views of the same coverage: the buff bar, or a slot list with every item for a slot
-	local function setView(v)
-		ns.db.settings.coverageView = v
-		UI.RefreshCoverage()
-	end
-	CV.viewBar = Check(CV, "Buff bar", function() setView("bar") end,
-		"Your buffs on the pull as one icon per slot, with a slot-by-slot table.")
-	CV.viewBar:SetPoint("TOPRIGHT", -310, -30)
-	CV.viewSlots = Check(CV, "Slot list", function() setView("slots") end,
-		"Your slots on the left; pick one to see every consumable that fills it, what it does and how many you have.")
-	CV.viewSlots:SetPoint("TOPRIGHT", -215, -30)
-
 	-- 1. the group buffs to simulate
 	local head = Text(CV, "GameFontNormal", "1. Group buffs you'll have")
 	head:SetPoint("TOPLEFT", 14, -56)
@@ -1838,67 +1822,26 @@ local function CreateCoverage(page)
 		CV.checks[#CV.checks + 1] = c
 	end
 
-	-- the Buff bar view (sections 2-4); the Slot list view is built after it
-	local BV = CreateFrame("Frame", nil, CV)
-	BV:SetAllPoints(CV)
-	CV.barView = BV
-
-	-- 2. the end result: your buff bar on the pull
-	local head2 = Text(BV, "GameFontNormal", "2. Your buffs on the pull")
+	-- 2. your slots: on the left what fills each, on the right every item for the picked one
+	local head2 = Text(CV, "GameFontNormal", "2. Your slots")
 	head2:SetPoint("TOPLEFT", 14, -126)
-	CV.verdict = Text(BV, "GameFontNormal", "")
+	CV.verdict = Text(CV, "GameFontNormal", "")
 	CV.verdict:SetPoint("LEFT", head2, "RIGHT", 12, 0)
-	CV.all = Check(BV, "Show every slot", function(on)
+	CV.all = Check(CV, "Show every slot", function(on)
 		ns.db.settings.coverageAll = on or nil
 		UI.RefreshCoverage()
 	end, "Also show slots your role doesn't usually use (e.g. Intellect for a warrior).")
 	CV.all:SetPoint("TOPRIGHT", -130, -122)
-	local barBg = BV:CreateTexture(nil, "ARTWORK")
-	barBg:SetColorTexture(0.15, 0.15, 0.15, 1)
-	barBg:SetPoint("TOPLEFT", 14, -146)
-	barBg:SetPoint("TOPRIGHT", -14, -146)
-	barBg:SetHeight(8)
-	CV.barW = 760 - 28
-	CV.barFill = BV:CreateTexture(nil, "OVERLAY")
-	CV.barFill:SetPoint("TOPLEFT", barBg, "TOPLEFT")
-	CV.barFill:SetHeight(8)
-	CV.barGroup = BV:CreateTexture(nil, "OVERLAY")
-	CV.barGroup:SetPoint("TOPLEFT", CV.barFill, "TOPRIGHT")
-	CV.barGroup:SetHeight(8)
-	CV.tileArea = CreateFrame("Frame", nil, BV)
-	CV.tileArea:SetPoint("TOPLEFT", 12, -160)
-	CV.tileArea:SetPoint("TOPRIGHT", -12, -160)
-	CV.tileArea:SetHeight(TILE_H)
-	CV.tiles = {}
-	local legend = Text(BV, "GameFontDisableSmall", "|cffffd100gold +|r yours and a group buff stack (best)   |cff55ff55green|r your consumable   |cff66bbffblue|r your group   |cffff7766red|r two that don't stack   |cff888888grey|r empty   click to toggle, right-click to choose")
-	legend:SetPoint("TOPLEFT", CV.tileArea, "BOTTOMLEFT", 2, -2)
-	CV.legend = legend
+	CreateSlotView()
 
-	-- 3. the details
-	local head3 = Text(BV, "GameFontNormal", "3. Slot by slot")
-	head3:SetPoint("TOPLEFT", legend, "BOTTOMLEFT", 0, -8)
-	local cols = CreateFrame("Frame", nil, BV)
-	cols:SetPoint("TOPLEFT", head3, "BOTTOMLEFT", -2, -4)
-	cols:SetPoint("RIGHT", CV, "RIGHT", -12, 0)
-	cols:SetHeight(14)
-	for key, label in pairs({ slot = "Slot", list = "From your list", group = "From your group", result = "Result" }) do
-		local fs = Text(cols, "GameFontNormalSmall", label)
-		fs:SetPoint("LEFT", COL[key], 0)
-	end
-	CV.list = CreateList(BV)
-	CV.list:SetPoint("TOPLEFT", cols, "BOTTOMLEFT", 0, -2)
-	CV.list:SetPoint("BOTTOMRIGHT", -12, 92)
-
-	-- 4. what you don't need
-	CV.skipHead = Text(BV, "GameFontNormal", "4. Not needed with these group buffs")
-	CV.skipHead:SetPoint("BOTTOMLEFT", 14, 68)
-	CV.skipText = Text(BV, "GameFontHighlightSmall", "")
-	CV.skipText:SetPoint("BOTTOMLEFT", 14, 44)
+	-- 3. what you don't need with these group buffs
+	CV.skipText = Text(CV, "GameFontHighlightSmall", "")
+	CV.skipText:SetPoint("BOTTOMLEFT", 14, 42)
 	CV.skipText:SetPoint("RIGHT", CV, "RIGHT", -150, 0)
 	CV.skipText:SetJustifyH("LEFT")
 	CV.skipText:SetHeight(22)
-	CV.untick = Button(BV, "Untick them", 120, 22)
-	CV.untick:SetPoint("BOTTOMRIGHT", -14, 44)
+	CV.untick = Button(CV, "Untick them", 120, 22)
+	CV.untick:SetPoint("BOTTOMRIGHT", -14, 42)
 	CV.untick:SetScript("OnClick", function()
 		local spec, raid = UI.CoverageScope()
 		local n = 0
@@ -1920,10 +1863,6 @@ local function CreateCoverage(page)
 		GameTooltip:Show()
 	end)
 	CV.untick:SetScript("OnLeave", GameTooltip_Hide)
-
-	CreateSlotView()
-	CV.fill = fillSlot
-	CV.rowEnter = UI.CoverageTooltip
 	CV.summary = Text(CV, "GameFontHighlightSmall", "")
 	CV.summary:SetPoint("BOTTOMLEFT", 14, 16)
 	CV.summary:SetPoint("RIGHT", CV, "RIGHT", -14, 0)
@@ -2110,6 +2049,7 @@ function UI.RefreshCoverage()
 	local spec, raid = UI.CoverageScope()
 	local r = raid and ns.RaidByKey(raid)
 	local general = raid == nil
+	CV.general = general
 	CV.sub:SetText(ns.SpecLabel(spec) .. "  |cff888888" .. (r and r.name or "General list (every raid and activity)") .. "|r")
 	local following = ns.ClassBuffs.FollowGroup() and IsInGroup and IsInGroup()
 	CV.follow:SetChecked(ns.ClassBuffs.FollowGroup())
@@ -2120,80 +2060,22 @@ function UI.RefreshCoverage()
 	end
 	CV.all:SetChecked(ns.db.settings.coverageAll == true)
 	local slots = ns.ClassBuffs.Coverage(spec, raid, ns.db.settings.coverageAll)
-	local list = CV.list
-	list:Begin()
-	local filled, clashes, open = 0, 0, 0
+	local filled, clashes, open, groupN, stackN = 0, 0, 0, 0, 0
 	for _, sl in ipairs(slots) do
-		local row = list:Acquire("cv", CreateCoverageRow, 22)
-		row.slot, row.general = sl, general
-		row.status:SetTexture(CV_TEX[sl.state])
-		row.label:SetText(sl.label)
-		local parts = {}
-		if #sl.items > 0 then
-			parts[#parts + 1] = itemList(sl.items, general)
-		end
-		if #sl.skip > 0 then
-			parts[#parts + 1] = itemList(sl.skip, general, true) .. " |cff55ff55(not needed)|r"
-		end
-		if #sl.partial > 0 then
-			parts[#parts + 1] = itemList(sl.partial, general, true) .. " |cff888888(part replaced)|r"
-		end
-		row.list:SetText(#parts > 0 and table.concat(parts, ", ") or "|cff666666-|r")
-		local g = {}
-		for _, x in ipairs(sl.group) do
-			g[#g + 1] = "|cff66bbff" .. x.name .. "|r"
-		end
-		row.group:SetText(#g > 0 and table.concat(g, ", ") or "|cff666666-|r")
 		if sl.state == "clash" then
 			clashes, filled = clashes + 1, filled + 1
-			row.result:SetText("|cffff7766Two ticked, one counts|r")
 		elseif sl.state == "ok" then
 			filled = filled + 1
-			row.result:SetText(#sl.group > 0 and ("|cffffd100Stacked: yours + " .. sl.group[1].name .. "|r") or "|cff55ff55Covered|r")
 		elseif sl.state == "group" then
-			filled = filled + 1
-			local replaces = sl.group[1] and sl.group[1].replaces
-			row.result:SetText(#sl.skip > 0 and "|cff55ff55Group covers it: skip yours|r"
-				or replaces and "|cff55ff55Group covers it|r"
-				or "|cff66bbffGroup covers it|r |cffffd100- yours would stack|r")
+			filled, groupN = filled + 1, groupN + 1
 		else
 			open = open + 1
-			local sug = sl.options[1] or sl.extra[1]
-			row.result:SetText(sug and ("|cffffcc44Empty|r |cff888888- e.g. " .. (sug.displayName or sug.name) .. "|r") or "|cffffcc44Empty|r")
 		end
-	end
-	if #slots == 0 then
-		local row = list:Acquire("cv", CreateCoverageRow, 22)
-		row.slot = nil
-		row.status:SetTexture(nil)
-		row.label:SetText("")
-		row.list:SetText("|cff888888Nothing on this list gives a buff yet.|r")
-		row.group:SetText("")
-		row.result:SetText("")
-	end
-	list:Finish()
-	drawTiles(#slots > 0 and slots or {}, general)
-	-- the bar: your consumables, then the group's share
-	local mineN, groupN = 0, 0
-	for _, sl in ipairs(slots) do
-		if sl.state == "ok" or sl.state == "clash" then
-			mineN = mineN + 1
-		elseif sl.state == "group" then
-			groupN = groupN + 1
-		end
-	end
-	local total = math.max(1, #slots)
-	local w = CV:GetWidth() - 28
-	CV.barFill:SetColorTexture(0.25, 0.85, 0.3, 1)
-	CV.barFill:SetWidth(math.max(0.01, w * mineN / total))
-	CV.barGroup:SetColorTexture(0.3, 0.65, 1, 1)
-	CV.barGroup:SetWidth(math.max(0.01, w * groupN / total))
-	local stackN = 0
-	for _, sl in ipairs(slots) do
 		if stacks(sl) then
 			stackN = stackN + 1
 		end
 	end
+	fillSlotView(slots)
 	local stackText = stackN > 0 and string.format("  |cffffd100+%d stacking|r", stackN) or ""
 	if #slots == 0 then
 		CV.verdict:SetText("")
@@ -2210,20 +2092,11 @@ function UI.RefreshCoverage()
 		CV.verdict:SetText(string.format("|cffffffff%d / %d|r covered  ", filled, #slots) .. table.concat(bits, ", ") .. stackText)
 	end
 	UI.RefreshCoverageStats(spec, raid)
-	local slotsView = ns.db.settings.coverageView == "slots"
-	CV.viewBar:SetChecked(not slotsView)
-	CV.viewSlots:SetChecked(slotsView)
-	CV.barView:SetShown(not slotsView)
-	CV.slotView:SetShown(slotsView)
-	CV.general = general
-	if slotsView then
-		fillSlotView(slots)
-	end
 	local skip = ns.ClassBuffs.Skippable(spec, raid)
-	CV.skipText:SetText(#skip > 0 and ("|cff55ff55" .. itemList(skip, general) .. "|r  |cff888888- these aren't bought now.|r")
-		or "|cff888888Nothing: tick a group buff above (Arcane Intellect, Divine Spirit, Fortitude replace consumables).|r")
+	CV.skipText:SetText(#skip > 0 and ("|cffffd100Not needed with these group buffs:|r |cff55ff55" .. itemList(skip, general) .. "|r  |cff888888- these aren't bought now.|r")
+		or "|cff888888Not needed with these group buffs: nothing (Arcane Intellect, Divine Spirit and Fortitude replace consumables).|r")
 	CV.untick:SetEnabled(#skip > 0)
-	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Hover a row for details.", filled, #slots,
+	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Gold: yours and a group buff stack. Right-click a slot to choose its items.", filled, #slots,
 		clashes > 0 and string.format(", |cffff7766%d with two items that don't stack|r", clashes) or "",
 		open > 0 and string.format(", |cffffcc44%d empty|r", open) or ""))
 end

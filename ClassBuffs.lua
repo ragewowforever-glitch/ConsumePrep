@@ -227,11 +227,15 @@ CB.SLOT_LABELS = {
 	poison = "Poison", mageblood = "Mana regeneration", alcohol = "Alcohol", physdmg = "+1 physical damage",
 	imbue = "Scroll imbue", heal = "Healing", juju_res = "Resistance (Juju)", blasted = "Blasted Lands buff",
 	shadow = "Shadow damage", fire = "Fire damage", frost = "Frost damage", nature = "Nature damage",
-	holy = "Holy damage", chili = "Dragonbreath Chili", arthas = "Gift of Arthas", brute = "Brute Force",
+	holy = "Holy damage", chili = "Dragonbreath Chili", arthas = "Gift of Arthas",
 }
-local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "crit", "int", "spirit", "stam", "sp", "shadow", "fire",
-	"frost", "nature", "holy", "heal", "mageblood", "armor", "hp", "regen", "physdmg", "weapon", "poison", "imbue",
-	"alcohol", "chili", "arthas", "blasted", "juju_res", "brute" }
+-- The sidebar's order, by how much each slot matters: the big buffs first, the niche ones last.
+local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "int", "sp", "heal", "stam", "crit", "spirit", "mageblood",
+	"weapon", "poison", "imbue", "armor", "hp", "regen", "physdmg", "blasted", "juju_res", "school", "chili",
+	"arthas", "alcohol" }
+-- the spell schools share one slot (a section each on the right)
+CB.SCHOOL_SLOTS = { "shadow", "fire", "frost", "nature", "holy" }
+
 
 -- The buffs a spec gets from your current group (you included: a priest buffs herself).
 local NO_MANA = { WARRIOR = true, ROGUE = true }
@@ -331,9 +335,11 @@ CB.SLOT_SHORT = {
 	ap = "Attack pwr", weapon = "Weapon", poison = "Poison", mageblood = "Mana regen", alcohol = "Alcohol",
 	physdmg = "+1 dmg", imbue = "Imbue", heal = "Healing", juju_res = "Resist", blasted = "Blasted L.",
 	shadow = "Shadow", fire = "Fire", frost = "Frost", nature = "Nature", holy = "Holy", chili = "Chili",
-	arthas = "Arthas", brute = "Brute F.", allstats = "All stats",
+	arthas = "Arthas", allstats = "All stats",
 }
 table.insert(SLOT_ORDER, 3, "allstats")
+CB.SLOT_LABELS.school = "Spell school damage"
+CB.SLOT_SHORT.school = "Schools"
 
 local function buffName(key)
 	local b = CB.ByKey(key)
@@ -362,11 +368,11 @@ end
 -- options = {unticked defs on your list}, group = { {key=, name=, replaces=} },
 -- state = "ok" | "group" | "clash" | "open" }.
 -- Slots that matter for a role (others are shown with "Show every slot").
-local PHYS = { "flask", "food", "str", "agi", "ap", "crit", "stam", "physdmg", "weapon", "alcohol", "chili", "blasted", "brute" }
+local PHYS = { "flask", "food", "str", "agi", "ap", "crit", "stam", "physdmg", "weapon", "alcohol", "chili", "blasted" }
 local CAST = { "flask", "food", "int", "spirit", "stam", "crit", "sp", "shadow", "fire", "frost", "nature", "holy", "mageblood", "weapon", "blasted" }
 local HEAL = { "flask", "food", "int", "spirit", "stam", "crit", "heal", "mageblood", "weapon", "blasted" }
 local ROLE_SLOTS = { MSTR = PHYS, MAGI = PHYS, HUNTER = PHYS, CASTER = CAST, HEALER = HEAL,
-	TANK = { "flask", "food", "str", "agi", "ap", "stam", "armor", "hp", "regen", "arthas", "physdmg", "weapon", "alcohol", "chili", "blasted", "brute", "juju_res" } }
+	TANK = { "flask", "food", "str", "agi", "ap", "stam", "armor", "hp", "regen", "arthas", "physdmg", "weapon", "alcohol", "chili", "blasted", "juju_res" } }
 local function roleSlots(specKey)
 	local spec = ns.SPECS[specKey]
 	local set = {}
@@ -409,7 +415,8 @@ function CB.Coverage(specKey, raidKey, showAll)
 		if def.notListed then
 			-- not on your list: a suggestion for an empty slot (built-in, usable at your level)
 			for _, stack in ipairs(ns.StacksOf(def)) do
-				if CB.SLOT_LABELS[stack] and (relevant[stack] or showAll) and def.stack == stack then
+				if CB.SLOT_LABELS[stack] and (relevant[stack] or showAll)
+					and (def.stack == stack or not CB.SLOT_LABELS[def.stack]) then
 					local sl = slotFor(stack)
 					sl.extra[#sl.extra + 1] = def
 				end
@@ -433,12 +440,82 @@ function CB.Coverage(specKey, raidKey, showAll)
 			end
 		end
 	end
-	-- the strongest suggestions first (built-in order: newer/higher items are listed later)
+	-- your items in your list's order (the first one is the one that counts); the strongest
+	-- suggestions first (built-in order: newer/higher items are listed later)
+	local function byPos(a, b)
+		if (a.pos or 9999) ~= (b.pos or 9999) then
+			return (a.pos or 9999) < (b.pos or 9999)
+		end
+		return a.key < b.key
+	end
 	for _, sl in pairs(slots) do
+		table.sort(sl.items, byPos)
+		table.sort(sl.skip, byPos)
+		table.sort(sl.partial, byPos)
+		table.sort(sl.options, byPos)
 		table.sort(sl.extra, function(a, b) return (tonumber(a.id) or 0) > (tonumber(b.id) or 0) end)
 	end
+	-- the five spell schools: one slot, the items keep their school (sections on the right)
+	local school
+	for _, k in ipairs(CB.SCHOOL_SLOTS) do
+		local sl = slots[k]
+		if sl then
+			school = school or { slot = "school", label = CB.SLOT_LABELS.school, items = {}, skip = {}, partial = {},
+				options = {}, extra = {}, group = {}, sections = true }
+			for _, list in ipairs({ "items", "skip", "partial", "options", "extra" }) do
+				for _, d in ipairs(sl[list]) do
+					table.insert(school[list], d)
+				end
+			end
+			slots[k] = nil
+		end
+		if relevant[k] then
+			relevant.school = true
+		end
+	end
+	slots.school = school
+	-- Two weapons: the weapon slot says what's on each hand (sl.hands.main / .off). One stone
+	-- covers both hands; two ticked items go one per hand; oils only on the main hand.
+	local wsl = slots.weapon
+	if wsl and ns.SpecDualWields(specKey) then
+		local main, off = {}, {}
+		local mainPick
+		for _, d in ipairs(wsl.items) do
+			if d.mainHand then
+				mainPick = mainPick or d
+			end
+		end
+		mainPick = mainPick or wsl.items[1]
+		if mainPick then
+			main[1] = mainPick
+		end
+		for _, d in ipairs(wsl.items) do
+			if d ~= mainPick then
+				if d.mainHand or #off > 0 then
+					main[#main + 1] = d -- a second oil, or a third item: only one counts
+				else
+					off[1] = d
+				end
+			end
+		end
+		if #off == 0 and mainPick and not mainPick.mainHand and #wsl.items == 1 then
+			off[1] = mainPick -- one stone, both hands
+		end
+		wsl.hands = { main = main, off = off }
+	end
 	local out = {}
+	local order = {}
 	for _, key in ipairs(SLOT_ORDER) do
+		if relevant[key] then
+			order[#order + 1] = key
+		end
+	end
+	for _, key in ipairs(SLOT_ORDER) do
+		if not relevant[key] then
+			order[#order + 1] = key
+		end
+	end
+	for _, key in ipairs(order) do
 		local sl = slots[key]
 		-- shown: what your list or group fills, and the slots your role uses
 		if sl and (showAll or relevant[key] or #sl.items > 0 or #sl.skip > 0 or #sl.partial > 0 or #sl.group > 0) then

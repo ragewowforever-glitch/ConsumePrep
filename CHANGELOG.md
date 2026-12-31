@@ -3,11 +3,16 @@
 ## Unreleased
 
 ### Added
-- **Coverage → Slot list view** (switch with *Buff bar* / *Slot list* at the top): your slots
-  in a column on the left, each with what fills it and how many you have; pick one to see every
-  consumable for that slot on the right (ticked first, then what you own, then the rest of your
-  list and what you could add), with its effect, how many you have, and a click to tick or untick
-  it. Group buffs that fill the slot are listed at the top.
+- **Coverage is now a slot list**: your slots in a column on the left, ranked by how much they
+  matter (flask, food and your main stats first; school damage, Chili, Gift of Arthas and alcohol
+  last), each with what fills it and how many you have. Pick one to see every consumable for it
+  on the right (ticked first, then what you own, then the rest of your list and what you could
+  add), with its effect, how many you have and a click to tick or untick it. Group buffs that
+  fill the slot are listed at the top. It replaces the buff bar and slot table.
+- Food is grouped by the stat it gives; the five spell schools share one **Spell school damage**
+  slot, with a section per school; a dual wielder's weapon slot has **Main hand** / **Off hand**
+  tabs (no oils on the off hand); Elixir of Brute Force is listed under Strength and Stamina
+  instead of having a slot of its own.
 
 ### Fixed
 - The stats panel next to the character sheet no longer covers the sheet's side tabs

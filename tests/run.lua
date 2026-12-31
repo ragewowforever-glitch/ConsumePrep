@@ -2202,10 +2202,9 @@ do -- coverage and group buffs you count on
 	check(not ns.UI.CoverageIsTicked(pick.key), "click again unticks it")
 	-- the Slot list view: slots on the left, every item for the picked slot on the right
 	ns.UI.OpenCoverage()
-	ns.db.settings.coverageView = "slots"
 	ns.UI.RefreshCoverage()
 	local SV = ns.UI.CoverageSlotView()
-	check(SV and SV:IsShown() and #SV.shownSlots > 0, "Slot list view shows the slots")
+	check(SV and #SV.shownSlots > 0, "the slot list shows the slots")
 	local stamBtn
 	for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "stam" then stamBtn = b end end
 	stamBtn._scripts.OnClick(stamBtn, "LeftButton")
@@ -2220,9 +2219,47 @@ do -- coverage and group buffs you count on
 	check(again and again.tick:IsShown(), "and it shows ticked, at the top")
 	again._scripts.OnClick(again, "LeftButton")
 	check(not ns.UI.CoverageIsTicked(key), "clicking again unticks it")
-	ns.db.settings.coverageView = nil
-	ns.UI.RefreshCoverage()
-	check(not SV:IsShown(), "back to the buff bar view")
+	-- one weapon slot with a tab per hand (Fury dual wields); oils only on the main hand
+	local wslot
+	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY")) do if sl.slot == "weapon" then wslot = sl end end
+	check(wslot and wslot.hands, "dual wield: the weapon slot knows each hand")
+	local wbtn
+	for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "weapon" then wbtn = b end end
+	wbtn._scripts.OnClick(wbtn, "LeftButton")
+	check(SV.tabs[1]:IsShown() and SV.tabs[2]:IsShown(), "Main hand and Off hand tabs")
+	SV.tabs[2]._scripts.OnClick(SV.tabs[2])
+	local oilOff = false
+	for _, r in ipairs(SV.shownItems) do if r.def and r.def.mainHand then oilOff = true end end
+	check(not oilOff, "no oils on the off hand tab")
+	-- spell schools share one slot, ranked low; food is grouped by stat
+	local order, schoolSlot = {}, nil
+	for i, sl in ipairs(CB.Coverage("WARLOCK_DESTRO", nil, true)) do
+		order[sl.slot] = i
+		if sl.slot == "school" then schoolSlot = sl end
+	end
+	check(schoolSlot and not order.shadow and not order.fire, "one Spell school damage slot instead of five")
+	check(order.flask < order.int and order.int < order.school, "ranked: flask, then stats, school damage further down")
+	local stacksSeen = {}
+	for _, list in ipairs({ schoolSlot.items, schoolSlot.options, schoolSlot.extra }) do
+		for _, d in ipairs(list) do stacksSeen[d.stack] = true end
+	end
+	check(stacksSeen.shadow and stacksSeen.fire, "it holds the shadow and fire items")
+	local foodBtn
+	for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "food" then foodBtn = b end end
+	foodBtn._scripts.OnClick(foodBtn, "LeftButton")
+	check(#SV.shownItems > 0, "food lists its items (in sections by stat)")
+	do -- Brute Force has no slot of its own: it's listed under Strength and Stamina
+		local strSl, bruteSlot
+		for _, sl in ipairs(CB.Coverage("WARRIOR_PROT", nil, true)) do
+			if sl.slot == "brute" then bruteSlot = sl end
+			if sl.slot == "str" then strSl = sl end
+		end
+		local found = false
+		for _, list in ipairs({ strSl.items, strSl.options, strSl.extra }) do
+			for _, d in ipairs(list) do if d.key == "250350" or (d.name or ""):find("Brute Force") then found = true end end
+		end
+		check(not bruteSlot and found, "Brute Force: no slot of its own, listed under Strength")
+	end
 	ns.UI.SelectTab(1)
 	local all = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end

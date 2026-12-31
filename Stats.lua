@@ -176,8 +176,17 @@ function ST.Compare(specKey, raidKey)
 	local planned = {}
 	local srcs, seenSlot, critTaken = {}, {}, false
 	for _, sl in ipairs(ns.ClassBuffs.Coverage(specKey, raidKey)) do
-		local d = sl.items[1] -- the first ticked item fills the slot
-		if d then
+		-- the first ticked item fills the slot (the spell-school slot: one per school)
+		local picks, seenStack = {}, {}
+		for _, d in ipairs(sl.items) do
+			if not sl.sections and #picks == 0 then
+				picks[1] = d
+			elseif sl.sections and not seenStack[d.stack or d.key] then
+				seenStack[d.stack or d.key] = true
+				picks[#picks + 1] = d
+			end
+		end
+		for _, d in ipairs(picks) do
 			local stats = d.id and ST.ITEMS[d.id]
 			if stats and not seenSlot[d.key] then
 				seenSlot[d.key] = true
