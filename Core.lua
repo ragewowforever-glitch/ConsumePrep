@@ -2290,6 +2290,20 @@ end
 -------------------------------------------------------------------------------------------
 -- Planning
 -------------------------------------------------------------------------------------------
+-- "Onyxia" / "Barrow Deeps / Hyjal Summit" for an item limited to some raids, or nil.
+function ns.RaidLimitText(def, short)
+	if not def.raids or not next(def.raids) then
+		return nil
+	end
+	local names = {}
+	for _, r in ipairs(ns.RAIDS) do
+		if def.raids[r.key] then
+			names[#names + 1] = short and r.short or r.name
+		end
+	end
+	return #names > 0 and table.concat(names, short and "/" or " / ") or nil
+end
+
 function ns.AppliesToRaids(def, raidSet)
 	if not def.raids or not next(def.raids) then
 		return true

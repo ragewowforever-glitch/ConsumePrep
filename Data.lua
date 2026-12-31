@@ -144,10 +144,10 @@ local NATURAL = { BD = true, HS = true }
 local NAT_NOTE = "Bonus only works in Mount Hyjal, Hyjal Summit and Barrow Deeps (not Onyxia)."
 
 -- Flasks (persist through death, 2 h)
-add(274274, "Flask of Natural Aggression", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, note = "+Stamina, +2% crit. " .. NAT_NOTE })
-add(274273, "Flask of Natural Accuracy", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, note = "+Stamina, +2% hit. " .. NAT_NOTE })
-add(274276, "Flask of Natural Swiftness", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, note = "+Stamina, +haste. " .. NAT_NOTE })
-add(274275, "Flask of Natural Precision", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, note = "+Stamina, reduced chance to be dodged/parried. " .. NAT_NOTE })
+add(274274, "Flask of Natural Aggression", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, raidsHard = true, note = "+Stamina, +2% crit. " .. NAT_NOTE })
+add(274273, "Flask of Natural Accuracy", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, raidsHard = true, note = "+Stamina, +2% hit. " .. NAT_NOTE })
+add(274276, "Flask of Natural Swiftness", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, raidsHard = true, note = "+Stamina, +haste. " .. NAT_NOTE })
+add(274275, "Flask of Natural Precision", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", raids = NATURAL, raidsHard = true, note = "+Stamina, reduced chance to be dodged/parried. " .. NAT_NOTE })
 add(13510, "Flask of the Titans", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", note = "+1200 max health." })
 add(13512, "Flask of Supreme Power", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", note = "+150 spell damage." })
 add(13511, "Flask of Distilled Wisdom", "FLASK", "duration", { dur = 120, persist = true, stack = "flask", note = "+2000 max mana." })

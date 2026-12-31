@@ -792,14 +792,10 @@ function UI.RefreshPrepare()
 					row.check:SetChecked(def.on)
 					row.icon:SetTexture(ns.ItemIcon(def))
 					local name = ns.ItemQualityColor(def) .. (def.displayName or "?") .. "|r"
-					if def.raids and next(def.raids) then
-						local tags = {}
-						for _, r in ipairs(ns.RAIDS) do
-							if def.raids[r.key] then
-								tags[#tags + 1] = r.short
-							end
-						end
-						name = name .. " |cff888888[" .. table.concat(tags, "/") .. "]|r"
+					-- General list: an item limited to some raids is greyed, with where it's used
+					local limited = not def.raidView and ns.RaidLimitText(def, true)
+					if limited then
+						name = name .. " |cffffaa33(" .. limited .. " only)|r"
 					end
 					if not def.id then
 						name = name .. " |cffff5555?|r"
@@ -830,7 +826,7 @@ function UI.RefreshPrepare()
 					FitItemHover(row)
 					row.plan:SetText(def.coveredBy and ("|cff66bbffCovered by " .. def.coveredBy .. "|r") or ns.ModeSummary(def))
 					local active = def.on and def.applies
-					row:SetAlpha(active and 1 or 0.45)
+					row:SetAlpha(active and (limited and 0.65 or 1) or 0.45)
 					row.have:SetText((active and (def.have > 0 and "|cffffffff" or "|cff888888") or "|cffaaaaaa") .. def.have .. "|r")
 					if def.alts and UI.altOpen[def.key] then
 						local top = def.topID or def.id

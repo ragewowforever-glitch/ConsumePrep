@@ -592,6 +592,12 @@ local function ShowItemTooltip(owner, def, rows)
 	if def.note and def.note ~= "" then
 		GameTooltip:AddLine(def.note, 0.7, 0.7, 1, true)
 	end
+	local limit = ns.RaidLimitText(def)
+	if limit then
+		GameTooltip:AddLine(def.raidsHard and ("Only works in " .. limit .. ", so it's only planned there.")
+			or ("Planned for " .. limit .. " only. To use it elsewhere, tick it in that raid's list, or change its raids in the item editor."),
+			1, 0.67, 0.2, true)
+	end
 	GameTooltip:AddLine("Click to edit. Shift-click to link.", 0.5, 0.5, 0.5)
 	GameTooltip:Show()
 end
