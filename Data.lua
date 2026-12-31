@@ -222,7 +222,7 @@ add(12820, "Winterfall Firewater", "BUFF", "duration", { dur = 30, stack = "ap",
 add(5206, "Bogling Root", "BUFF", "duration", { dur = 10, stack = "physdmg", note = "+1 physical damage per hit. Same slot as Elixir of Minor Force." })
 add(12460, "Juju Might", "BUFF", "duration", { needs = 12384, dur = 10, stack = "ap", note = "+40 attack power." })
 add(12451, "Juju Power", "BUFF", "duration", { needs = 12384, dur = 30, stack = "str", note = "+30 Strength." })
-add(12455, "Juju Ember", "BUFF", "duration", { needs = 12384, dur = 10, stack = "juju_res", raids = { ONY = true }, note = "+15 fire resistance." })
+add(12455, "Juju Ember", "BUFF", "duration", { needs = 12384, dur = 10, stack = "juju_res", note = "+15 fire resistance." })
 -- Blasted Lands: one at a time, stacks with everything else, elixirs of the same stat included
 -- (Wowhead's WoW Forever consumable stacking guide). You can carry only one of each.
 add(8412, "Ground Scorpok Assay", "BUFF", "duration", { dur = 60, stack = "blasted", note = "+25 Agility (Blasted Lands). One Blasted Lands buff at a time; stacks with elixirs." })
@@ -261,8 +261,8 @@ add(18253, "Major Rejuvenation Potion", "RECOVERY", "perBoss", { perBoss = 0.5 }
 add(14530, "Heavy Runecloth Bandage", "RECOVERY", "fixed", { fixed = 10, prof = "First Aid" })
 
 -- Protection potions
-add(13457, "Greater Fire Protection Potion", "PROT", "fixed", { fixed = 5, raids = { ONY = true }, note = "Essential for Onyxia (Deep Breath / fire). Shorter duration in Forever - time it." })
-add(13458, "Greater Nature Protection Potion", "PROT", "fixed", { fixed = 3, raids = { BD = true, HS = true }, note = "Provisional: Hyjal/Barrow boss damage schools are still being mapped." })
+add(13457, "Greater Fire Protection Potion", "PROT", "fixed", { fixed = 5, note = "Essential for Onyxia (Deep Breath / fire). Shorter duration in Forever - time it." })
+add(13458, "Greater Nature Protection Potion", "PROT", "fixed", { fixed = 3, note = "Provisional: Hyjal/Barrow boss damage schools are still being mapped." })
 add(13459, "Greater Shadow Protection Potion", "PROT", "fixed", { fixed = 2 })
 add(13456, "Greater Frost Protection Potion", "PROT", "fixed", { fixed = 2 })
 add(13461, "Greater Arcane Protection Potion", "PROT", "fixed", { fixed = 2 })
@@ -462,7 +462,8 @@ local function E(id, on, extra)
 end
 
 local COMMON_TAIL = {
-	E(13457, ON), E(13458, ON), E(5634, OFF), E(9030, OFF), E(13459, OFF), E(13456, OFF), E(13461, OFF),
+	-- protection potions work anywhere; they start ticked only in the raids that need them
+	E(13457, OFF, { raidOn = { "ONY" } }), E(13458, OFF, { raidOn = { "BD", "HS" } }), E(5634, OFF), E(9030, OFF), E(13459, OFF), E(13456, OFF), E(13461, OFF),
 	E(9421, OFF),
 }
 -- camp kits and objects: listed (unticked) for everyone; hidden when you lack the profession

@@ -259,7 +259,30 @@ local titans = ns.GetEffective("WARRIOR_FURY", "13510")
 check(not (titans.raids and next(titans.raids)), "Flask of the Titans works in every raid (General)")
 check(ns.RaidLimitText(nat, true) == "BD/Hyjal" and nat.raidsHard, "Natural flasks: only work in Barrow Deeps / Hyjal")
 check(ns.RaidLimitText(titans) == nil, "Titans: no raid limit text")
-check(ns.RaidLimitText(ns.ITEMS["13457"]) == "Onyxia's Lair" or ns.RaidLimitText(ns.ITEMS["13457"]):find("Onyxia"), "fire protection planned for Onyxia")
+check(ns.RaidLimitText(ns.ITEMS["13457"]) == nil and ns.RaidLimitText(ns.ITEMS["13458"]) == nil
+	and ns.RaidLimitText(ns.ITEMS["12455"]) == nil, "protection potions and Juju Ember: no raid limit")
+do -- only items whose tooltip says "only works in" are limited
+	local limited = {}
+	for key, def in pairs(ns.ITEMS) do
+		if def.raids and next(def.raids) then limited[#limited + 1] = key end
+	end
+	check(#limited == 4, "only the four Natural flasks have raid limits (" .. #limited .. ")")
+	-- ticked protection potions on an old list stay ticked for their old raids
+	local st = ns.GetSpecState("WARRIOR_FURY")
+	local savedItem, savedOv = st.items["13457"], st.raidOverrides
+	st.items["13457"], st.raidOverrides = { on = true, pos = 1 }, nil
+	local fake = { profiles = { x = { specs = { WARRIOR_FURY = st } } }, migrations = {} }
+	for k in pairs(ns.root.migrations or {}) do fake.migrations[k] = true end
+	fake.migrations.resistNoLimit = nil
+	ns.MigrateLists(fake)
+	check(st.items["13457"].on == false and st.raidOverrides.ONY["13457"].on == true and not (st.raidOverrides.BD and st.raidOverrides.BD["13457"]),
+		"migration: fire protection moves to an Onyxia tick")
+	local function planned(raid)
+		for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { raid = raid, hours = 1 })) do if d.key == "13457" then return d.on and d.need > 0 end end
+	end
+	check(planned("ONY") and not planned("BD"), "fire protection still planned only for Onyxia")
+	st.items["13457"], st.raidOverrides = savedItem, savedOv
+end
 do -- a raid's own flask wins there; ticked for the raid, the General one stays
 	local function flaskRow(raid, key)
 		for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { raid = raid, hours = 2 })) do if d.key == key then return d end end
@@ -442,6 +465,13 @@ for _, def in ipairs(r.items) do
 	if def.key == "274274" then foundNat = true end
 end
 check(foundGFPP and not foundNat, "ony includes GFPP, excludes natural flask")
+do
+	local inBD, general = false, nil
+	for _, d in ipairs(ns.RaidReadiness("WARRIOR_FURY", "BD").items) do if d.key == "13457" then inBD = true end end
+	for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { hours = 2 })) do if d.key == "13457" then general = d end end
+	check(not inBD and general and not general.on and not (general.raids and next(general.raids)),
+		"fire protection: no limit, unticked in General, ticked only in Onyxia's list")
+end
 
 -- UI: build everything and click through
 ns.UI.Toggle()
@@ -743,12 +773,13 @@ do
 	check(find(ns.BuildPlan(spec, { raid = "HS" }), "274275").on, "natural flask ticked in Hyjal")
 	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "13510").on, "titans unticked in Hyjal")
 	-- untick Phalanx for Hyjal only
+	local baseHS = ns.CountRaidOverrides(spec, "HS") -- preset raid ticks (nature protection)
 	ns.SetRaidFields(spec, "HS", "250329", { on = false })
 	check(not find(ns.BuildPlan(spec, { raid = "HS" }), "250329").on, "override unticks in Hyjal")
 	check(find(ns.BuildPlan(spec, { raid = "BD" }), "250329").on, "other raids follow General")
 	check(find(ns.BuildPlan(spec), "250329").on, "General unchanged")
 	check(find(ns.BuildPlan(spec, { raid = "HS" }), "250329").overridden, "row marked overridden")
-	check(ns.CountRaidOverrides(spec, "HS") == 1, "override counted")
+	check(ns.CountRaidOverrides(spec, "HS") == baseHS + 1, "override counted")
 	-- readiness and tracker use the raid list
 	local hasBrute = false
 	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "250329" then hasBrute = true end end
@@ -758,7 +789,7 @@ do
 	check(not bruteSlot, "tracker respects override")
 	-- setting it back to the General value drops the override
 	ns.SetRaidFields(spec, "HS", "250329", { on = true })
-	check(ns.CountRaidOverrides(spec, "HS") == 0, "same-as-General override removed")
+	check(ns.CountRaidOverrides(spec, "HS") == baseHS, "same-as-General override removed")
 	-- amounts: Onyxia uses more mana potions
 	ns.SetRaidFields(spec, "ONY", "13444", { mode = "perHour", rate = 6 })
 	local ony = find(ns.BuildPlan(spec, { raid = "ONY" }), "13444")
@@ -880,7 +911,7 @@ do
 	ns.SetRaidFields(spec, "HS", "13452", { on = false })
 	ns.SetRaidFields("WARRIOR_PROT", "HS", "250329", { on = false })
 	ns.ResetRaidChanges("HS", spec)
-	check(ns.CountRaidOverrides(spec, "HS") == 0 and ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 1, "reset raid for one spec")
+	check(ns.CountRaidOverrides(spec, "HS") == 0 and ns.GetRaidOverrides("WARRIOR_PROT", "HS")["250329"], "reset raid for one spec")
 	ns.ResetRaidChanges("HS")
 	check(ns.CountRaidOverrides("WARRIOR_PROT", "HS") == 0, "reset raid for all specs")
 	ns.SetSpecFields(spec, "13452", { on = false, dur = 5 })
@@ -891,7 +922,7 @@ do
 	local g = ns.GetEffective(spec, "13452")
 	check(g.on and g.dur ~= 5, "category reset restores tick and amounts")
 	check(not ns.GetSpecState(spec).items["13445"], "category reset removes added items")
-	check(ns.CountRaidOverrides(spec, "BD") == 0, "category reset clears its raid changes")
+	check(not ns.GetRaidOverrides(spec, "BD")["13452"], "category reset clears its raid changes")
 	check(ns.GetEffective(spec, "13442").on == false, "other categories untouched")
 	ns.SetSpecFields(spec, "13442", { on = true })
 
@@ -969,6 +1000,7 @@ do
 	-- only mana potions (have 30) on the list for Onyxia: fixed 10 -> ready; then 40 -> partial 75%
 	local st = ns.GetSpecState(spec)
 	for key in pairs(st.items) do st.items[key].on = false end
+	st.raidOverrides = nil
 	ns.AddItemToSpec(spec, "13444", true)
 	ns.SetSpecFields(spec, "13444", { on = true, mode = "fixed", fixed = 10 })
 	r = ns.RaidReadiness(spec, "ONY")

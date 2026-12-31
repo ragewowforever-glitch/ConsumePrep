@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Only items whose tooltip says they work in some places only are limited to raids: the four
+  Natural flasks (Barrow Deeps and Hyjal). Juju Ember and Greater Fire / Nature Protection
+  Potions work everywhere now. New lists tick fire protection in Onyxia's list and nature
+  protection in Barrow Deeps' and Hyjal's (unticked in General); on existing lists, where they
+  were ticked they stay ticked for the same raids.
+
 ## v0.8.2
 
 ### Changed

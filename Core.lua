@@ -341,6 +341,26 @@ local MIGRATIONS = {
 			end
 		end
 	end,
+	-- Juju Ember and the fire / nature protection potions lost their raid limits (they work
+	-- anywhere). Where they were ticked, they stay ticked for the raids they were planned for.
+	resistNoLimit = function(state)
+		local was = { ["12455"] = { "ONY" }, ["13457"] = { "ONY" }, ["13458"] = { "BD", "HS" } }
+		for key, raids in pairs(was) do
+			local e = state.items[key]
+			if e and e.on ~= false and not (type(e.raids) == "table" and next(e.raids)) then
+				e.on = false
+				state.raidOverrides = state.raidOverrides or {}
+				for _, r in ipairs(raids) do
+					state.raidOverrides[r] = state.raidOverrides[r] or {}
+					local o = state.raidOverrides[r][key] or {}
+					if o.on == nil then
+						o.on = true
+					end
+					state.raidOverrides[r][key] = o
+				end
+			end
+		end
+	end,
 	-- Troll's Blood Elixir (3826) replaces Major Troll's Blood Elixir (20004) as the default:
 	-- it takes over Major's tick, place and raid changes; Major stays listed, unticked.
 	trollsBlood = function(state)
@@ -554,6 +574,14 @@ function ns.ResetRaidChanges(raidKey, specKey)
 end
 
 -- Puts one category of a spec's list back to the defaults (items, ticks, amounts, raid changes).
+local function presetRaidTicks(state, e)
+	for _, r in ipairs(e.raidOn or {}) do
+		state.raidOverrides = state.raidOverrides or {}
+		state.raidOverrides[r] = state.raidOverrides[r] or {}
+		state.raidOverrides[r][e.key] = { on = true }
+	end
+end
+
 function ns.ResetSpecCategory(specKey, catKey)
 	local state = ns.GetSpecState(specKey)
 	local function clearItem(key)
@@ -574,10 +602,11 @@ function ns.ResetSpecCategory(specKey, catKey)
 			clearItem(e.key)
 			local entry = {}
 			for k, v in pairs(e) do
-				if k ~= "key" then
+				if k ~= "key" and k ~= "raidOn" then
 					entry[k] = v
 				end
 			end
+			presetRaidTicks(state, e)
 			entry.pos = state.nextPos
 			state.nextPos = state.nextPos + 1
 			state.items[e.key] = entry
@@ -954,6 +983,7 @@ end
 -------------------------------------------------------------------------------------------
 -- Spec state: which items are on a spec's list, on/off, and per-spec planning overrides.
 -------------------------------------------------------------------------------------------
+-- A preset entry's raidOn = { "ONY" }: unticked in General, ticked in those raids' lists.
 function ns.GetSpecState(specKey)
 	local state = ns.db.specs[specKey]
 	if not state then
@@ -961,10 +991,11 @@ function ns.GetSpecState(specKey)
 		for _, e in ipairs(ns.BuildDefaultProfile(specKey)) do
 			local entry = {}
 			for k, v in pairs(e) do
-				if k ~= "key" then
+				if k ~= "key" and k ~= "raidOn" then
 					entry[k] = v
 				end
 			end
+			presetRaidTicks(state, e)
 			entry.pos = state.nextPos
 			state.nextPos = state.nextPos + 1
 			state.items[e.key] = entry
