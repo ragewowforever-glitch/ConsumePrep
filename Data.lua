@@ -452,7 +452,6 @@ end
 -------------------------------------------------------------------------------------------
 -- Default profiles: {itemID, on[, overrides]}. "off" entries are listed alternatives.
 -------------------------------------------------------------------------------------------
-local ONY = { ONY = true }
 local ON, OFF = true, false
 
 local function E(id, on, extra)
@@ -473,7 +472,7 @@ end
 
 local ROLE_PROFILES = {
 	TANK = {
-		E(274275, ON), E(274274, OFF), E(13510, ON, { raids = ONY }), E(13513, OFF, { raids = ONY }),
+		E(274275, ON), E(274274, OFF), E(13510, ON), E(13513, OFF),
 		E(250329, ON), E(13453, ON), E(9206, OFF), E(3826, ON), E(20004, OFF), E(13452, ON), E(13445, OFF), E(250335, OFF), E(9088, OFF),
 		E(250068, ON), E(21023, OFF), E(21151, ON),
 		E(18262, ON), E(12404, OFF),
@@ -481,7 +480,7 @@ local ROLE_PROFILES = {
 		E(13455, ON), E(13446, ON), E(3387, OFF), E(18253, OFF), E(14530, OFF),
 	},
 	MSTR = {
-		E(274274, ON), E(274273, OFF), E(13510, ON, { raids = ONY }),
+		E(274274, ON), E(274273, OFF), E(13510, ON),
 		E(250351, ON), E(13452, OFF), E(250350, OFF), E(9206, OFF), E(13453, OFF),
 		E(20452, ON), E(21151, OFF),
 		E(18262, ON), E(12404, OFF), E(12643, OFF), E(23122, OFF),
@@ -489,7 +488,7 @@ local ROLE_PROFILES = {
 		E(250943, ON), E(13446, ON, { perBoss = 0.5 }), E(3387, OFF), E(15993, OFF), E(18641, OFF), E(10646, OFF),
 	},
 	MAGI = {
-		E(274274, ON), E(274273, OFF), E(13510, ON, { raids = ONY }),
+		E(274274, ON), E(274273, OFF), E(13510, ON),
 		E(13452, ON), E(9187, OFF), E(250328, OFF), E(250351, OFF),
 		E(250072, ON), E(13928, OFF), E(21151, OFF),
 		E(18262, ON), E(12404, OFF), E(23122, OFF),
@@ -497,7 +496,7 @@ local ROLE_PROFILES = {
 		E(250943, ON), E(13446, ON, { perBoss = 0.5 }), E(3387, OFF), E(15993, OFF), E(18641, OFF),
 	},
 	HUNTER = {
-		E(274274, ON), E(274273, OFF), E(13510, ON, { raids = ONY }),
+		E(274274, ON), E(274273, OFF), E(13510, ON),
 		E(13452, ON), E(9187, OFF), E(250328, OFF),
 		E(250072, ON), E(13928, OFF),
 		E(8412, OFF), E(10309, OFF),
@@ -506,7 +505,7 @@ local ROLE_PROFILES = {
 		E(15993, OFF), E(18641, OFF),
 	},
 	CASTER = {
-		E(274273, ON), E(274276, OFF), E(13512, ON, { raids = ONY }),
+		E(274273, ON), E(274276, OFF), E(13512, ON),
 		E(13454, ON), E(250337, OFF),
 		E(13935, ON), E(13933, OFF), E(13931, OFF), E(18254, OFF),
 		E(20750, ON), E(20749, OFF), E(23123, OFF),
@@ -514,7 +513,7 @@ local ROLE_PROFILES = {
 		E(250937, ON), E(13444, ON), E(20520, ON), E(12662, OFF), E(13443, OFF), E(13446, OFF),
 	},
 	HEALER = {
-		E(274276, ON), E(274273, OFF), E(13511, ON, { raids = ONY }),
+		E(274276, ON), E(274273, OFF), E(13511, ON),
 		E(250333, ON), E(250341, ON), E(20007, OFF), E(250337, OFF), E(13447, OFF),
 		E(249870, ON), E(18254, OFF),
 		E(20747, ON), E(20748, OFF),

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- Flask of the Titans, Distilled Wisdom, Supreme Power and Chromatic Resistance work in every
+  raid: they're no longer limited to Onyxia (existing lists are updated). In Barrow Deeps and
+  Hyjal a Natural flask you ticked wins (one flask at a time); tick the other one in that raid's
+  list to use it there instead.
+
 ### Fixed
 - Check → Raid: in a raid your own row now updates as soon as you eat or drink (it kept the old
   time left), and the time left on every row counts down instead of freezing between reads.

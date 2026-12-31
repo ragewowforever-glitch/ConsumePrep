@@ -322,6 +322,25 @@ local MIGRATIONS = {
 			end
 		end
 	end,
+	-- Flasks of the Titans, Distilled Wisdom, Supreme Power and Chromatic Resistance work in every
+	-- raid: the old lists limited them to Onyxia. A raid's own flask still wins in that raid.
+	generalFlasks = function(state)
+		for _, key in ipairs({ "13510", "13511", "13512", "13513" }) do
+			local e = state.items[key]
+			if e and type(e.raids) == "table" then
+				local n, ony = 0, false
+				for k, v in pairs(e.raids) do
+					if v then
+						n = n + 1
+						ony = ony or k == "ONY"
+					end
+				end
+				if n == 1 and ony then
+					e.raids = nil
+				end
+			end
+		end
+	end,
 	-- Troll's Blood Elixir (3826) replaces Major Troll's Blood Elixir (20004) as the default:
 	-- it takes over Major's tick, place and raid changes; Major stays listed, unticked.
 	trollsBlood = function(state)
@@ -1052,7 +1071,8 @@ function ns.SetRaidFields(specKey, raidKey, key, fields)
 	end
 	if general then
 		for _, f in ipairs(RAID_FIELDS) do
-			if o[f] ~= nil and o[f] == general[f] then
+			-- a flask's tick is kept: it decides which flask wins in this raid (BuildPlan)
+			if o[f] ~= nil and o[f] == general[f] and not (f == "on" and general.stack == "flask") then
 				o[f] = nil
 			end
 		end
@@ -2407,6 +2427,26 @@ function ns.BuildPlan(specKey, opts)
 			rows[#rows + 1] = def
 		end
 	end
+	-- One flask at a time: in a raid, a ticked flask set for that raid (the Natural flasks in
+	-- Barrow Deeps and Hyjal) wins over one from the General list, unless you ticked that one for
+	-- this raid too.
+	if raid then
+		local raidFlask
+		for _, d in ipairs(rows) do
+			if d.stack == "flask" and d.on and d.raids and d.raids[raid] then
+				raidFlask = raidFlask or d
+			end
+		end
+		if raidFlask then
+			for _, d in ipairs(rows) do
+				if d.stack == "flask" and d.on and not (d.raids and next(d.raids))
+					and not (d.overridden and d.overridden.on ~= nil) then
+					d.on, d.need, d.buy = false, 0, 0
+					d.yieldTo = raidFlask.displayName
+				end
+			end
+		end
+	end
 	-- Dual wield: two hands. Stones and oils share them (one per weapon; oils only on the main
 	-- hand), poisons share them separately (a poison stacks with a stone). One ticked item covers
 	-- both hands (x2); with two, or an oil on the main hand, it's one hand each (x1).
@@ -2511,6 +2551,11 @@ function ns.MarkConflicts(rows, raidSet, oneRaid)
 			end
 			-- two weapon buffs of one kind on a dual wielder: one per hand, not a clash
 			if (shared == "weapon" or shared == "poison") and a.handShared and b.handShared then
+				shared = nil
+			end
+			-- a raid's own flask and a General one: the raid's wins there (BuildPlan), not a clash
+			if shared == "flask" and not oneRaid and a.stack == "flask" and b.stack == "flask"
+				and ((a.raids and next(a.raids)) and 1 or 0) + ((b.raids and next(b.raids)) and 1 or 0) == 1 then
 				shared = nil
 			end
 			if shared and (oneRaid or sameRaid(a, b, raidSet)) then

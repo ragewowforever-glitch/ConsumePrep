@@ -256,7 +256,35 @@ local nat = ns.GetEffective("WARRIOR_FURY", "274274")
 check(ns.AppliesToRaids(nat, { ONY = true }) == false, "natural flask not for Ony")
 check(ns.AppliesToRaids(nat, { BD = true }) == true, "natural flask for BD")
 local titans = ns.GetEffective("WARRIOR_FURY", "13510")
-check(titans.raids and titans.raids.ONY, "titans ONY-only in fury profile")
+check(not (titans.raids and next(titans.raids)), "Flask of the Titans works in every raid (General)")
+do -- a raid's own flask wins there; ticked for the raid, the General one stays
+	local function flaskRow(raid, key)
+		for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { raid = raid, hours = 2 })) do if d.key == key then return d end end
+	end
+	local t = flaskRow("BD", "13510")
+	check(t and not t.on and t.need == 0 and t.yieldTo, "Barrow Deeps: Natural flask instead of Titans")
+	t = flaskRow("ONY", "13510")
+	check(t and t.on and t.need > 0, "Onyxia: Titans planned")
+	ns.SetRaidFields("WARRIOR_FURY", "BD", "13510", { on = true })
+	t = flaskRow("BD", "13510")
+	check(t and t.on and t.need > 0 and not t.yieldTo, "ticked for Barrow Deeps: Titans planned there")
+	ns.ClearRaidOverride("WARRIOR_FURY", "BD", "13510")
+	local general = ns.BuildPlan("WARRIOR_FURY", { hours = 2 })
+	ns.MarkConflicts(general)
+	for _, d in ipairs(general) do
+		if d.key == "13510" then check(not d.conflicts, "General: Titans and a Natural flask don't clash") end
+	end
+	-- old lists had Titans limited to Onyxia: the migration lifts it
+	local st = ns.GetSpecState("WARRIOR_FURY")
+	local saved = st.items["13510"].raids
+	st.items["13510"].raids = { ONY = true }
+	local fake = { profiles = { x = { specs = { WARRIOR_FURY = st } } }, migrations = { } }
+	for k in pairs(ns.root.migrations or {}) do fake.migrations[k] = true end
+	fake.migrations.generalFlasks = nil
+	ns.MigrateLists(fake)
+	check(st.items["13510"].raids == nil, "migration: Titans no longer Onyxia only")
+	st.items["13510"].raids = saved
+end
 
 -- tooltip learning
 local d, c = ns.ParseTooltipLines(tooltipLines[20749])
@@ -1628,6 +1656,7 @@ do -- setup CSV keeps per-hour amounts, "Onyxia only" and your own items' defini
 	local spec, other = "MAGE_ARCANE", "MAGE_FROST"
 	ns.ResetSpec(spec)
 	ns.SetSpecFields(spec, "17020", { on = true })
+	ns.SetSpecFields(spec, "13512", { raids = { ONY = true } })
 	local ck = ns.CreateCustomItem({ name = "Homebrew Tonic", id = 88001, mode = "perHour", rate = 2 })
 	ns.AddItemToSpec(spec, ck, true)
 	local csv = ns.ExportCSV(spec)

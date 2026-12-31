@@ -813,6 +813,9 @@ function UI.RefreshPrepare()
 					row.revert:SetShown(def.overridden and true or false)
 					row.edit:SetShown(UI.editMode and true or false)
 					row.remove:SetShown(UI.editMode and true or false)
+					if def.yieldTo then
+						name = name .. " |cff888888(" .. def.yieldTo .. " here)|r"
+					end
 					if def.picked then
 						name = name .. " |cff888888(instead of " .. (def.topName or "?") .. ")|r"
 					end
