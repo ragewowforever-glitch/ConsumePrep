@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Coverage → Slot list view** (switch with *Buff bar* / *Slot list* at the top): your slots
+  in a column on the left, each with what fills it and how many you have; pick one to see every
+  consumable for that slot on the right (ticked first, then what you own, then the rest of your
+  list and what you could add), with its effect, how many you have, and a click to tick or untick
+  it. Group buffs that fill the slot are listed at the top.
+
 ## v0.8.3
 
 ### Changed

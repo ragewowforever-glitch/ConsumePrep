@@ -17,7 +17,8 @@ your buffs before the pull.
 - One-click Auctionator shopping list, and a ConsumePrep tab at the Auction House
 - Buff check for you and your raid, with **Use** buttons, and a small on-screen tracker
 - **Coverage**: your buffs on the pull, what stacks with your group's buffs, and your stats
-  without buffs and with your plan (also next to the character sheet)
+  without buffs and with your plan (also next to the character sheet). Switch to the *Slot list*
+  view to see every consumable for a slot and how many you have
 - Class buffs your group can give you, and sharing your setup as a chat link
 - Warnings for elixirs that don't stack and potions that share a cooldown
 - Works in any client language

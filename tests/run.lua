@@ -2200,6 +2200,30 @@ do -- coverage and group buffs you count on
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do tiles[sl.slot] = sl end
 	ns.UI.CoverageToggle(tiles.stam)
 	check(not ns.UI.CoverageIsTicked(pick.key), "click again unticks it")
+	-- the Slot list view: slots on the left, every item for the picked slot on the right
+	ns.UI.OpenCoverage()
+	ns.db.settings.coverageView = "slots"
+	ns.UI.RefreshCoverage()
+	local SV = ns.UI.CoverageSlotView()
+	check(SV and SV:IsShown() and #SV.shownSlots > 0, "Slot list view shows the slots")
+	local stamBtn
+	for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "stam" then stamBtn = b end end
+	stamBtn._scripts.OnClick(stamBtn, "LeftButton")
+	check(#SV.shownItems > 0 and SV.shownItems[1].def, "picking Stamina lists its items")
+	local first = SV.shownItems[1]
+	local key = first.def.key
+	check(not ns.UI.CoverageIsTicked(key), "nothing ticked for Stamina yet")
+	first._scripts.OnClick(first, "LeftButton")
+	check(ns.UI.CoverageIsTicked(key), "clicking an item in the list ticks it")
+	local again
+	for _, r in ipairs(SV.shownItems) do if r.def and r.def.key == key then again = r end end
+	check(again and again.tick:IsShown(), "and it shows ticked, at the top")
+	again._scripts.OnClick(again, "LeftButton")
+	check(not ns.UI.CoverageIsTicked(key), "clicking again unticks it")
+	ns.db.settings.coverageView = nil
+	ns.UI.RefreshCoverage()
+	check(not SV:IsShown(), "back to the buff bar view")
+	ns.UI.SelectTab(1)
 	local all = {}
 	for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", nil, true)) do all[sl.slot] = sl end
 	check(all.int, "Show every slot shows it")
