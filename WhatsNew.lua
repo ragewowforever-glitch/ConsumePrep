@@ -4,6 +4,18 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.8.2",
+		date = "31 Dec 2026",
+		items = {
+			{ "Flasks in every raid",
+				"Flask of the Titans, Distilled Wisdom, Supreme Power and Chromatic Resistance are no longer Onyxia only. In Barrow Deeps and Hyjal your Natural flask still wins; tick another one in that raid's list to use it there instead." },
+			{ "Clearer raid limits",
+				"Items planned only for some raids are greyed in the General list and say where, like |cffffaa33(Ony only)|r." },
+			{ "Raid check timers",
+				"In a raid, your own row in |cffffd100Check|r now updates as soon as you eat or drink." },
+		},
+	},
+	{
 		version = "0.8.0",
 		date = "30 Dec 2026",
 		items = {

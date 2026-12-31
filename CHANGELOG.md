@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.2
 
 ### Changed
 - Flask of the Titans, Distilled Wisdom, Supreme Power and Chromatic Resistance work in every
