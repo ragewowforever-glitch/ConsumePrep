@@ -257,7 +257,7 @@ check(ns.AppliesToRaids(nat, { ONY = true }) == false, "natural flask not for On
 check(ns.AppliesToRaids(nat, { BD = true }) == true, "natural flask for BD")
 local titans = ns.GetEffective("WARRIOR_FURY", "13510")
 check(not (titans.raids and next(titans.raids)), "Flask of the Titans works in every raid (General)")
-check(ns.RaidLimitText(nat, true) == "BD/HS" and nat.raidsHard, "Natural flasks: only work in Barrow Deeps / Hyjal")
+check(ns.RaidLimitText(nat, true) == "BD/Hyjal" and nat.raidsHard, "Natural flasks: only work in Barrow Deeps / Hyjal")
 check(ns.RaidLimitText(titans) == nil, "Titans: no raid limit text")
 check(ns.RaidLimitText(ns.ITEMS["13457"]) == "Onyxia's Lair" or ns.RaidLimitText(ns.ITEMS["13457"]):find("Onyxia"), "fire protection planned for Onyxia")
 do -- a raid's own flask wins there; ticked for the raid, the General one stays

@@ -8,7 +8,7 @@
   Hyjal a Natural flask you ticked wins (one flask at a time); tick the other one in that raid's
   list to use it there instead.
 - In the General list, an item planned only for some raids is greyed and says where, for example
-  "(Ony only)", and its tooltip says why: the Natural flasks only work in Barrow Deeps and Hyjal;
+  "(Ony only)" or "(BD/Hyjal only)", and its tooltip says why: the Natural flasks only work in Barrow Deeps and Hyjal;
   fire and nature protection are just planned for the raids that need them.
 
 ### Fixed
