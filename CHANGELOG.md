@@ -6,6 +6,11 @@
 - The item browser's **Up to my level** checkbox (was "Usable at my level") is on by default
   and remembers if you turn it off.
 
+### Added
+- The item browser has a **Slot** filter, like Coverage's slots: pick *Stamina* with the type
+  *Elixir* to see only Stamina elixirs. It reads what an item gives from its preset, the built-in
+  stat table, or its tooltip.
+
 ## v0.9.1
 
 ### Added

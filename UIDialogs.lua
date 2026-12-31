@@ -837,6 +837,33 @@ function UI.OpenBrowser(catKey)
 			UI.RefreshBrowser()
 		end, "Hide soulbound items, which can't be bought on the Auction House.")
 		BR.buyable:SetPoint("LEFT", BR.usable.label, "RIGHT", 16, -1)
+		-- what it gives, like Coverage's slots (Stamina elixirs: type Elixir + slot Stamina)
+		BR.slotBtn = Button(BR, "", 200, 22)
+		BR.slotBtn:SetPoint("TOPRIGHT", -16, -68)
+		BR.slotBtn:SetScript("OnClick", function(self)
+			OpenMenu(self, function(_, root)
+				root:CreateRadio("Any slot", function() return BR.slot == nil end, function()
+					BR.slot, BR.retries = nil, 0
+					UI.RefreshBrowser()
+				end)
+				for _, f in ipairs(ns.Database.SLOT_FILTERS) do
+					root:CreateRadio(f[2], function() return BR.slot == f[1] end, function()
+						BR.slot, BR.retries = f[1], 0
+						UI.RefreshBrowser()
+					end)
+				end
+			end)
+		end)
+		BR.slotBtn:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText("Slot", 1, 1, 1)
+			GameTooltip:AddLine("Only items that give this, like the slots in Coverage. Combine it with the type: Elixir + Stamina.", nil, nil, nil, true)
+			GameTooltip:AddLine("Read from the item's tooltip, so an item the game hasn't loaded yet shows up a moment later.", 0.7, 0.7, 0.7, true)
+			GameTooltip:Show()
+		end)
+		BR.slotBtn:SetScript("OnLeave", GameTooltip_Hide)
+		local slotLabel = Text(BR, "GameFontHighlightSmall", "Slot")
+		slotLabel:SetPoint("RIGHT", BR.slotBtn, "LEFT", -6, 0)
 
 		local head = BR:CreateTexture(nil, "ARTWORK")
 		head:SetColorTexture(1, 0.82, 0, 0.3)
@@ -883,11 +910,25 @@ function UI.RefreshBrowser()
 	local cat = ns.GetCategory(BR.cat)
 	BR.catBtn:SetText((cat and cat.name or "Other") .. "  v")
 	BR.type:SetText((BR.sub and ns.SubclassName(BR.sub) or "All types") .. "  v")
+	local slotName = "Any slot"
+	for _, f in ipairs(ns.Database.SLOT_FILTERS) do
+		if f[1] == BR.slot then
+			slotName = f[2]
+		end
+	end
+	BR.slotBtn:SetText(slotName .. "  v")
 	local shipped, learned = ns.Database.Count()
 	BR.info:SetText(string.format("%d consumables in the database%s", shipped + learned,
 		learned > 0 and string.format(" (%d learned)", learned) or ""))
 	local text = filterState("browser").text or ""
-	local results = ns.Database.Search({ text = text, sub = BR.sub, usable = BR.onlyUsable, buyable = BR.onlyBuyable })
+	local results = ns.Database.Search({ text = text, sub = BR.sub, usable = BR.onlyUsable, buyable = BR.onlyBuyable, slot = BR.slot })
+	-- some tooltips weren't loaded yet: look again shortly (a few times at most)
+	if results.pending and (BR.retries or 0) < 5 then
+		BR.retries = (BR.retries or 0) + 1
+		C_Timer.After(0.5, UI.RefreshBrowser)
+	elseif not results.pending then
+		BR.retries = 0
+	end
 	local list = BR.list
 	list:Begin()
 	local prices = ns.PricesAvailable()

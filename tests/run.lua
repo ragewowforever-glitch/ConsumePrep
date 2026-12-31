@@ -2759,6 +2759,31 @@ do -- item browser and AH scan
 	check(br.usable:GetChecked() == false, "stays off when reopened")
 	br.usable:SetChecked(true); br.usable:GetScript("OnClick")(br.usable)
 	check(ns.db.settings.browserAllLevels == nil and br.onlyUsable, "back on")
+	do -- the Slot filter: from the preset's stacking group, the stat table, or the tooltip
+		local DB = ns.Database
+		local s1 = DB.ItemSlots(13453) -- Elixir of Brute Force: Strength and Stamina
+		check(s1.str and s1.stam, "Brute Force is in Strength and Stamina")
+		check(DB.ItemSlots(9206).str and not DB.ItemSlots(9206).stam, "Giants is Strength only")
+		tooltipLines[888001] = { "Test Elixir", "Use: Increases Stamina by 8 for 1 hour." }
+		check(DB.ItemSlots(888001).stam and not DB.ItemSlots(888001).str, "a tooltip's Use line gives the slot")
+		tooltipLines[888002] = { "Test Food", "Use: Restores 874 health over 27 sec. If you spend at least 10 seconds eating you will become well fed and gain 12 Agility and Spirit for 15 min." }
+		local f = DB.ItemSlots(888002)
+		check(f.agi and f.spirit and not f.stam, "food: the stats it gives when well fed")
+		tooltipLines[888003] = { "Test Antidote", "Use: Cures 1 poison effect." }
+		check(not DB.ItemSlots(888003).weapon, "an antidote isn't a weapon buff")
+		tooltipLines[888004] = { "Test Poison", "Use: Coats a weapon with poison that lasts for 30 minutes." }
+		check(DB.ItemSlots(888004).weapon, "a weapon poison is")
+		local stam = DB.Search({ slot = "stam" })
+		local found, foundStr = false, false
+		for _, r in ipairs(stam) do
+			if r.id == 13453 then found = true end
+			if r.id == 9206 then foundStr = true end
+		end
+		check(found and not foundStr, "Search by slot: Stamina keeps Brute Force, drops Giants")
+		br.slot = "stam"; UI.RefreshBrowser()
+		check(br.slotBtn:GetText():find("Stamina"), "the Slot button shows the pick")
+		br.slot = nil; UI.RefreshBrowser()
+	end
 	local r = ns.Database.Search({ text = "rage potion" })
 	local rage
 	for _, e in ipairs(r) do if e.id == 5631 then rage = e end end
