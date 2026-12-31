@@ -2752,6 +2752,13 @@ do -- item browser and AH scan
 	UI.OpenBrowser("POTION")
 	local br = _G.ConsumePrepBrowser
 	check(br and br:IsShown(), "browser opens")
+	check(br.usable:GetChecked() == true and br.onlyUsable == true, "Up to my level is on by default")
+	br.usable:SetChecked(false); br.usable:GetScript("OnClick")(br.usable)
+	check(ns.db.settings.browserAllLevels == true and not br.onlyUsable, "turning it off is remembered")
+	br:Hide(); UI.OpenBrowser("POTION")
+	check(br.usable:GetChecked() == false, "stays off when reopened")
+	br.usable:SetChecked(true); br.usable:GetScript("OnClick")(br.usable)
+	check(ns.db.settings.browserAllLevels == nil and br.onlyUsable, "back on")
 	local r = ns.Database.Search({ text = "rage potion" })
 	local rage
 	for _, e in ipairs(r) do if e.id == 5631 then rage = e end end

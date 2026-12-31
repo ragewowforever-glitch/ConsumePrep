@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The item browser's **Up to my level** checkbox (was "Usable at my level") is on by default
+  and remembers if you turn it off.
+
 ## v0.9.1
 
 ### Added

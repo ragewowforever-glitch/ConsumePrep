@@ -825,10 +825,12 @@ function UI.OpenBrowser(catKey)
 		local addTo = Text(BR, "GameFontHighlightSmall", "Add to")
 		addTo:SetPoint("RIGHT", BR.catBtn, "LEFT", -6, 0)
 
-		BR.usable = Check(BR, "Usable at my level", function(on)
+		BR.usable = Check(BR, "Up to my level", function(on)
+			-- remembered; on unless you turn it off
+			ns.db.settings.browserAllLevels = (not on) or nil
 			BR.onlyUsable = on
 			UI.RefreshBrowser()
-		end, "Hide items that need a higher level than yours.")
+		end, "Hide items that need a higher level than yours. On by default.")
 		BR.usable:SetPoint("TOPLEFT", 12, -70)
 		BR.buyable = Check(BR, "Buyable only (no soulbound)", function(on)
 			BR.onlyBuyable = on
@@ -866,7 +868,8 @@ function UI.OpenBrowser(catKey)
 		end
 	end
 	BR.cat = catKey or BR.cat or "OTHER"
-	BR.usable:SetChecked(BR.onlyUsable and true or false)
+	BR.onlyUsable = not ns.db.settings.browserAllLevels
+	BR.usable:SetChecked(BR.onlyUsable)
 	BR.buyable:SetChecked(BR.onlyBuyable and true or false)
 	BR:Show()
 	BR.search:SetFocus()
