@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.3
 
 ### Changed
 - Only items whose tooltip says they work in some places only are limited to raids: the four

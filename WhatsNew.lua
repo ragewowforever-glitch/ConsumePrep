@@ -4,6 +4,14 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.8.3",
+		date = "31 Dec 2026",
+		items = {
+			{ "Resistance potions anywhere",
+				"Fire and Nature Protection Potions and Juju Ember work in every raid now. They start ticked in the raids that need them (fire in Onyxia, nature in Barrow Deeps and Hyjal); tick them in any other raid's list. Only the Natural flasks stay limited, because they only work in Barrow Deeps and Hyjal." },
+		},
+	},
+	{
 		version = "0.8.2",
 		date = "31 Dec 2026",
 		items = {
