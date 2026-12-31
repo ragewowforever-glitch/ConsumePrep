@@ -1209,10 +1209,34 @@ function UI.CoverageScope()
 	return UI.GetViewSpec(), UI.ReadyRaid and UI.ReadyRaid() or nil
 end
 
+-- A Coverage suggestion from the item database becomes an item of yours (with its slot), not
+-- ticked yet. Returns the real item.
+function UI.AdoptSuggestion(def)
+	if not (def and def.fromDB) then
+		return def
+	end
+	local spec = UI.CoverageScope()
+	local key = ns.FindItemKey(def.id, nil)
+	if not key then
+		local fields = defaultsFor(def.sub, def.id)
+		fields.name, fields.id, fields.cat, fields.note = def.name, def.id, def.cat or "OTHER", def.note
+		fields.stack = def.stack
+		if def.cat == "WEAPON" then
+			fields.persist = true
+		end
+		key = ns.CreateCustomItem(fields)
+	end
+	ns.AddItemToSpec(spec, key, false)
+	local real = ns.GetEffective(spec, key)
+	return real or def
+end
+
 -- Tick or untick an item from the Coverage window (in the list it shows: General or a raid).
 local function setTicked(def, on)
 	local spec, raid = UI.CoverageScope()
-	if on and def.notListed then
+	if on and def.fromDB then
+		def = UI.AdoptSuggestion(def)
+	elseif on and def.notListed then
 		ns.AddItemToSpec(spec, def.key, false)
 	end
 	if raid then
@@ -1228,6 +1252,9 @@ UI.CoverageSetTicked = setTicked
 -- One item per hand: what was on that hand moves off it. On neither hand: unticked.
 function UI.CoverageSetHand(sl, def, hand, on)
 	local spec, raid = UI.CoverageScope()
+	if on and def.fromDB then
+		def = UI.AdoptSuggestion(def)
+	end
 	local function where(d)
 		local m, o = false, false
 		for _, x in ipairs(sl.hands.main) do
@@ -1792,7 +1819,7 @@ local function fillSlotView(slots)
 			rank[k] = i
 		end
 		foodStat = function(d)
-			local st = ST and ST.ITEMS[tonumber(d.id) or 0]
+			local st = (ST and ST.ITEMS[tonumber(d.id) or 0]) or (d.id and ns.Database.ItemStats(d.id))
 			local best, v = nil, -1
 			for k, x in pairs(st or {}) do
 				if type(x) == "number" and x > v and k ~= "natural" then

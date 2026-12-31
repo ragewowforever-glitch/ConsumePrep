@@ -194,7 +194,8 @@ function ST.Compare(specKey, raidKey)
 			end
 		end
 		for _, d in ipairs(picks) do
-			local stats = d.id and ST.ITEMS[d.id]
+			-- the built-in table, else what the tooltip says (items added from the database)
+			local stats = d.id and (ST.ITEMS[d.id] or (ns.Database and ns.Database.ItemStats(d.id)))
 			if stats and not seenSlot[d.key] then
 				seenSlot[d.key] = true
 				local copy = {}

@@ -15,6 +15,13 @@
   Fortitude, Mageblood, Cleric's, Spirit and Troll's Blood. New casters start with the spell damage
   row, tanks with Fortitude, healers with Cleric's and Mageblood. Coverage now has something to
   suggest for these slots while you level.
+- **Coverage suggests from the whole item database**, not just the built-in presets: every
+  consumable usable at your level that gives a slot's stat (scrolls, leveling food, spell oils,
+  imbue scrolls, rogue poisons, ...), read from its tooltip. Each slot shows the few strongest that
+  beat what it already has, food only for stats your spec uses, stones only for physical specs,
+  spell oils only for casters, poisons only for rogues, one rank per poison. Nothing bound on
+  pickup (except rogue poisons), no combat potions, no damage or protection items. Click one to
+  add it to your list, in its slot.
 
 ### Fixed
 - Coverage lists each suggestion once (not the "(for your level)" row and its item), and hides

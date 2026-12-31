@@ -438,6 +438,214 @@ local function roleSlots(specKey)
 	return set
 end
 
+-------------------------------------------------------------------------------------------
+-- Suggestions from the whole item database (not just the presets): every consumable usable at
+-- your level that gives a slot's stat, and only the few strongest ones that beat what the slot
+-- already has. Clicking one adds it to your list (UI.CoverageSetTicked).
+-------------------------------------------------------------------------------------------
+local DB_PER_SLOT, DB_PER_FOOD_STAT = 3, 2
+local CAT_OF_SUB = { [1] = "POTION", [2] = "ELIXIR", [4] = "BUFF", [5] = "FOOD", [6] = "WEAPON", [8] = "BUFF" }
+
+-- what the item does, short ("+12 Agility, +12 Spirit")
+local function effectNote(stats)
+	local ST, parts = ns.Stats, {}
+	for _, k in ipairs({ "str", "agi", "sta", "int", "spi", "ap", "crit", "sp", "heal", "hp", "armor", "hp5", "mp5" }) do
+		local v = stats[k]
+		if type(v) == "number" then
+			local label = (k == "hp5" and "health per 5 sec") or (k == "mp5" and "mana per 5 sec")
+				or (k == "sp" and stats.school and (stats.school:gsub("^%l", string.upper) .. " damage"))
+				or (k == "crit" and "% crit") or (ST.LABELS[k] or k)
+			parts[#parts + 1] = k == "crit" and ("+" .. v .. label) or ("+" .. v .. " " .. label)
+		end
+	end
+	return table.concat(parts, ", ")
+end
+
+-- the stats, or else the tooltip's Use line ("coats a weapon with poison...")
+local function noteFor(b)
+	local n = effectNote(b.stats)
+	if n ~= "" then
+		return n
+	end
+	local t = ns.Database.UseText(b.id) or ""
+	t = t:gsub("^use:%s*", ""):gsub("^%l", string.upper)
+	return #t > 70 and (t:sub(1, 67) .. "...") or t
+end
+
+-- the weapon items by name: stones for physical specs, spell oils for casters, poisons for rogues
+local function weaponSlot(lname, physical, class)
+	if lname:find("poison", 1, true) and not lname:find("potion", 1, true) and not lname:find("anti-venom", 1, true)
+		and not lname:find("cleansing", 1, true) and not lname:find("mushroom", 1, true) then
+		return class == "ROGUE" and "poison" or false
+	elseif lname:find("^scroll of imbue") then
+		return "imbue"
+	elseif lname:find("sharpening stone", 1, true) or lname:find("weightstone", 1, true)
+		or lname:find("shadow oil", 1, true) or lname:find("frost oil", 1, true) then
+		return physical and "weapon" or false
+	elseif lname:find("wizard oil", 1, true) or lname:find("mana oil", 1, true) then
+		return (not physical) and "weapon" or false
+	end
+end
+
+local candCache = {}
+local function dbCandidates(specKey)
+	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
+	local spec = ns.SPECS[specKey]
+	local class = spec and spec.class
+	local physical = spec and PHYSICAL_ROLES[spec.role] or false
+	local cacheKey = specKey .. ":" .. level
+	if candCache[cacheKey] then
+		return candCache[cacheKey]
+	end
+	local DB, list, pending = ns.Database, {}, false
+	if not (DB and DB.ForEach and ns.ITEMDB) then
+		return list
+	end
+	-- names we already have (the database can hold another copy of a preset item)
+	local presetNames = {}
+	for _, d in pairs(ns.ITEMS) do
+		if d.name then
+			presetNames[strlower(d.name)] = true
+		end
+	end
+	local seenName = {}
+	DB.ForEach(function(id, name, sub, minLevel, _, _, bind)
+		-- bound on pickup or quest items can't be bought; flasks are all presets; potions are
+		-- combat potions (their own cooldown), not a slot; bandages and explosives aren't buffs
+		if (minLevel or 0) > level or ns.ITEMS[tostring(id)] or (ns.LADDER_BY_ITEM and ns.LADDER_BY_ITEM[id])
+			or sub == 0 or sub == 1 or sub == 3 or sub == 7 then
+			return
+		end
+		local lname = strlower(name)
+		-- only against demons, beasts, ...
+		if presetNames[lname] or seenName[lname] or lname:find("slaying", 1, true) then
+			return
+		end
+		local wslot = weaponSlot(lname, physical, class)
+		if wslot == false or (sub == 8 and not wslot) then
+			return
+		end
+		-- rogues make their poisons (bound on pickup); other bound items can't be bought
+		if (bind == 1 or bind == 4) and wslot ~= "poison" then
+			return
+		end
+		seenName[lname] = true
+		local stats, loading = DB.ItemStats(id)
+		if loading then
+			pending = true
+			return
+		end
+		local base = { id = id, name = name, sub = sub, minLevel = minLevel, stats = stats }
+		if wslot then
+			local power = 0
+			for _, v in pairs(stats) do
+				if type(v) == "number" then
+					power = power + v
+				end
+			end
+			-- one per kind (Instant Poison), its best rank: the name without the rank numeral
+			local family = lname:gsub("%s+[ivx]+$", "")
+			list[#list + 1] = { def = base, slot = wslot, power = power + (minLevel or 0) / 100, family = family }
+		elseif sub == 5 then
+			-- food: Well Fed, grouped by its biggest stat
+			local best, v = nil, 0
+			for k, x in pairs(stats) do
+				if type(x) == "number" and x > v then
+					best, v = k, x
+				end
+			end
+			if best then
+				list[#list + 1] = { def = base, slot = "food", power = v, foodStat = best }
+			end
+		else
+			for k, v in pairs(stats) do
+				local slot = DB.STAT_SLOT[k]
+				if slot == "sp" and stats.school then
+					slot = stats.school
+				end
+				if slot and type(v) == "number" then
+					list[#list + 1] = { def = base, slot = slot, power = v, stat = k }
+				end
+			end
+		end
+	end)
+	-- only remembered once every tooltip was read
+	if not pending then
+		candCache[cacheKey] = list
+	end
+	return list
+end
+CB.DatabaseCandidates = dbCandidates
+function CB.ResetCandidates()
+	candCache = {}
+end
+
+function CB.AddDatabaseSuggestions(specKey, slots, slotFor, relevant, showAll)
+	local cands = dbCandidates(specKey)
+	if #cands == 0 then
+		return
+	end
+	local DB = ns.Database
+	-- the strongest a slot already has (your list and the presets), per stat
+	local function bestIn(sl, stat)
+		local best = 0
+		for _, list in ipairs({ "items", "options", "extra", "skip", "partial" }) do
+			for _, d in ipairs(sl[list]) do
+				local st = d.id and DB.ItemStats(d.id)
+				local v = st and st[stat]
+				if type(v) == "number" and v > best then
+					best = v
+				end
+			end
+		end
+		return best
+	end
+	local bySlot = {}
+	for _, c in ipairs(cands) do
+		if CB.SLOT_LABELS[c.slot] and (relevant[c.slot] or showAll) then
+			bySlot[c.slot] = bySlot[c.slot] or {}
+			table.insert(bySlot[c.slot], c)
+		end
+	end
+	for slotKey, list in pairs(bySlot) do
+		table.sort(list, function(a, b)
+			if a.power ~= b.power then
+				return a.power > b.power
+			end
+			return a.def.id > b.def.id
+		end)
+		local sl = slots[slotKey] or slotFor(slotKey)
+		local kept, perStat, families = 0, {}, {}
+		for _, c in ipairs(list) do
+			local dupFamily = c.family and families[c.family]
+			if c.family then
+				families[c.family] = true
+			end
+			local limitOk
+			if slotKey == "food" then
+				-- only food for a stat that matters to you
+				local statSlot = DB.STAT_SLOT[c.foodStat]
+				perStat[c.foodStat] = (perStat[c.foodStat] or 0) + 1
+				limitOk = perStat[c.foodStat] <= DB_PER_FOOD_STAT and (showAll and not statSlot or relevant[statSlot] or false)
+			else
+				limitOk = kept < (slotKey == "poison" and 5 or DB_PER_SLOT) and not dupFamily
+			end
+			-- worth showing: stronger than what the slot has (weapon items: always, they're per type)
+			local better = c.stat == nil or c.power > bestIn(sl, c.stat)
+			if limitOk and better then
+				kept = kept + 1
+				local b = c.def
+				local stack = slotKey == "food" and "food" or slotKey
+				sl.extra[#sl.extra + 1] = {
+					key = "db:" .. b.id, id = b.id, name = b.name, displayName = b.name, note = noteFor(b),
+					cat = CAT_OF_SUB[b.sub] or "OTHER", sub = b.sub, stack = stack, minLevel = b.minLevel,
+					notListed = true, fromDB = true, on = false, applies = true, pos = 100000, power = c.power,
+				}
+			end
+		end
+	end
+end
+
 function CB.Coverage(specKey, raidKey, showAll)
 	local rows = ns.BuildPlan(specKey, { raid = raidKey, light = true, all = true })
 	local assumed = CB.Assumed(specKey)
@@ -498,9 +706,13 @@ function CB.Coverage(specKey, raidKey, showAll)
 		end
 		return a.key < b.key
 	end
+	CB.AddDatabaseSuggestions(specKey, slots, slotFor, relevant, showAll)
 	-- suggestions: one row per item (a "(for your level)" row and the item it picks are the
 	-- same thing), and no ranks you've outgrown (Minor Arcane once Lesser is usable)
 	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
+	local specInfo = ns.SPECS[specKey]
+	local physicalSpec = specInfo and PHYSICAL_ROLES[specInfo.role] or false
+	local specClass = specInfo and specInfo.class
 	local function outgrown(def)
 		local lkey = def.id and ns.LADDER_BY_ITEM and ns.LADDER_BY_ITEM[tonumber(def.id)]
 		local ladder = lkey and ns.ITEMS[lkey] and ns.ITEMS[lkey].ladder
@@ -530,7 +742,10 @@ function CB.Coverage(specKey, raidKey, showAll)
 		local kept = {}
 		for _, d in ipairs(sl.extra) do
 			local id = tonumber(d.id)
-			if not (id and seen[id]) and not outgrown(d) then
+			-- suggestions only: no stones for a mage, no spell oils for a warrior
+			local wrongWeapon = (sl.slot == "weapon" or sl.slot == "poison")
+				and weaponSlot(strlower(d.displayName or d.name or ""), physicalSpec, specClass) == false
+			if not (id and seen[id]) and not outgrown(d) and not wrongWeapon then
 				kept[#kept + 1] = d
 				if id then
 					seen[id] = true

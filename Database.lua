@@ -232,28 +232,41 @@ DB.SLOT_FILTERS = {
 }
 local STAT_SLOT = { str = "str", agi = "agi", sta = "stam", int = "int", spi = "spirit", ap = "ap", crit = "crit",
 	scrit = "crit", sp = "sp", heal = "heal", hp = "hp", armor = "armor", hp5 = "regen", mp5 = "mageblood" }
+DB.STAT_SLOT = STAT_SLOT
 local STACK_SLOT = { stam = "stam", alcohol = "stam", str = "str", agi = "agi", int = "int", spirit = "spirit",
 	ap = "ap", crit = "crit", sp = "sp", heal = "heal", hp = "hp", armor = "armor", regen = "regen",
 	mageblood = "mageblood", juju_res = "resist", weapon = "weapon", poison = "weapon",
 	shadow = "sp", fire = "sp", frost = "sp", nature = "sp", holy = "sp" }
--- tooltip words: { pattern (lower case), slot }
-local WORDS = {
-	{ "all stats", "allstats" }, { "all attributes", "allstats" }, { "strength", "str" }, { "agility", "agi" },
-	{ "stamina", "stam" }, { "intellect", "int" }, { "spirit", "spirit" }, { "attack power", "ap" },
+-- tooltip stat words (lower case) -> Stats key; the number is the one after "by (up to)" or
+-- the one just before the word ("gain 12 Agility and Spirit")
+local STAT_WORDS = {
+	{ "all stats", "all" }, { "all attributes", "all" }, { "strength", "str" }, { "agility", "agi" },
+	{ "stamina", "sta" }, { "intellect", "int" }, { "spirit", "spi" }, { "attack power", "ap" },
 	{ "critical", "crit" }, { "spell damage", "sp" }, { "damage done by magical spells", "sp" },
-	{ "damage done by shadow", "sp" }, { "damage done by fire", "sp" }, { "damage done by frost", "sp" },
-	{ "damage done by nature", "sp" }, { "damage done by holy", "sp" }, { "spell power", "sp" },
-	{ "healing done", "heal" }, { "healing spells", "heal" }, { "healing effects", "heal" },
+	{ "spell power", "sp" }, { "healing done", "heal" }, { "healing spells", "heal" }, { "healing effects", "heal" },
 	{ "maximum health", "hp" }, { "max health", "hp" }, { "armor", "armor" },
-	{ "health every 5", "regen" }, { "health per 5", "regen" }, { "health regeneration", "regen" },
-	{ "mana every 5", "mageblood" }, { "mana per 5", "mageblood" }, { "mana regeneration", "mageblood" },
+	{ "health every 5", "hp5" }, { "health per 5", "hp5" }, { "mana every 5", "mp5" }, { "mana per 5", "mp5" },
+	{ "shadow damage", "sp", "shadow" }, { "fire damage", "sp", "fire" }, { "frost damage", "sp", "frost" },
+	{ "nature damage", "sp", "nature" }, { "holy damage", "sp", "holy" },
+	{ "shadow spell", "sp", "shadow" }, { "fire spell", "sp", "fire" }, { "frost spell", "sp", "frost" },
+	{ "nature spell", "sp", "nature" }, { "holy spell", "sp", "holy" },
+}
+-- other things the browser's Slot filter knows (no number needed)
+local OTHER_WORDS = {
 	{ "resistance", "resist" }, { "sharpen", "weapon" }, { "a melee weapon", "weapon" },
 	{ "your weapon", "weapon" }, { "a weapon", "weapon" }, { "coats", "weapon" },
 }
-local ALL_STATS = { "str", "agi", "stam", "int", "spirit" }
-local slotCache = {}
+local ALL_STATS = { "str", "agi", "sta", "int", "spi" }
+local statCache, slotCache = {}, {}
+-- forget what tooltips said (tests; a new client language)
+function DB.ResetItemStats()
+	statCache, slotCache = {}, {}
+	if ns.ClassBuffs and ns.ClassBuffs.ResetCandidates then
+		ns.ClassBuffs.ResetCandidates()
+	end
+end
 
--- The tooltip's "Use:" lines (where the effect is), lower case; nil while the item isn't loaded.
+-- The tooltip's effect lines, lower case; nil while the item isn't loaded.
 local function useText(id)
 	if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then
 		return ""
@@ -273,7 +286,6 @@ local function useText(id)
 		local t = line.leftText
 		if t and not issecretvalue(t) then
 			local l = strlower(t)
-			-- the effect lines; food says "well fed" in its Use line too
 			if l:find("^use:") or l:find("well fed", 1, true) or l:find("^increases") then
 				parts[#parts + 1] = l
 			end
@@ -281,8 +293,67 @@ local function useText(id)
 	end
 	return table.concat(parts, " ")
 end
+DB.UseText = useText
 
--- A set of slot keys for an item ID (empty when unknown); `pending` when the tooltip isn't loaded.
+local function numberNear(text, s, e)
+	local after = text:sub(e + 1, e + 50)
+	local n = after:match("^[^.]-by up to (%d+)") or after:match("^[^.]-by (%d+)")
+	if n then
+		return tonumber(n)
+	end
+	local before = text:sub(math.max(1, s - 32), s - 1)
+	n = before:match("(%d+)[^%d.]*$")
+	return n and tonumber(n)
+end
+
+-- What an item gives, as Stats keys ({ sta = 25, school = "fire" }): the built-in stat table,
+-- else the tooltip (English). Second value: true while the tooltip isn't loaded.
+function DB.ItemStats(id)
+	id = tonumber(id)
+	if not id then
+		return {}
+	end
+	local known = ns.Stats and ns.Stats.ITEMS and ns.Stats.ITEMS[id]
+	if known then
+		return known
+	end
+	if statCache[id] then
+		return statCache[id]
+	end
+	local text = useText(id)
+	if text == nil then
+		return {}, true
+	end
+	local out = {}
+	-- a protection potion absorbs fire damage and a bomb deals it: no spell damage from those
+	local hurts = text:find("absorb", 1, true) or text:find("inflict", 1, true) or text:find("deals ", 1, true)
+		or text:find("damage to ", 1, true)
+	for _, w in ipairs(STAT_WORDS) do
+		local s, e = text:find(w[1], 1, true)
+		if s and hurts and w[2] == "sp" then
+			s = nil
+		end
+		if s then
+			local n = numberNear(text, s, e)
+			if n and n > 0 then
+				if w[2] == "all" then
+					for _, k in ipairs(ALL_STATS) do
+						out[k] = math.max(out[k] or 0, n)
+					end
+				else
+					out[w[2]] = math.max(out[w[2]] or 0, n)
+					if w[3] then
+						out.school = w[3]
+					end
+				end
+			end
+		end
+	end
+	statCache[id] = out
+	return out
+end
+
+-- A set of slot keys for an item ID (empty when unknown); second value: still loading.
 function DB.ItemSlots(id)
 	id = tonumber(id)
 	if not id then
@@ -291,44 +362,49 @@ function DB.ItemSlots(id)
 	if slotCache[id] then
 		return slotCache[id]
 	end
-	local set, known = {}, false
+	local set = {}
 	local def = ns.ITEMS and ns.ITEMS[tostring(id)]
 	if def then
 		for _, st in ipairs({ def.stack, unpack(def.alsoStack or {}) }) do
 			if STACK_SLOT[st] then
 				set[STACK_SLOT[st]] = true
-				known = true
 			end
 		end
 	end
-	local stats = ns.Stats and ns.Stats.ITEMS and ns.Stats.ITEMS[id]
-	if stats then
-		for k in pairs(stats) do
-			if STAT_SLOT[k] then
-				set[STAT_SLOT[k]] = true
-				known = true
-			end
+	local stats, loading = DB.ItemStats(id)
+	for k in pairs(stats) do
+		if STAT_SLOT[k] then
+			set[STAT_SLOT[k]] = true
 		end
 	end
-	if not known then
-		local text = useText(id)
-		if text == nil then
-			return {}, true -- not loaded yet: try again later
+	local text = ""
+	if not (ns.Stats and ns.Stats.ITEMS and ns.Stats.ITEMS[id]) then
+		text = useText(id)
+		if text == nil or loading then
+			return set, true
 		end
-		for _, w in ipairs(WORDS) do
-			if text:find(w[1], 1, true) then
-				if w[2] == "allstats" then
-					for _, k in ipairs(ALL_STATS) do
-						set[k] = true
-					end
-				else
-					set[w[2]] = true
-				end
-			end
+	end
+	for _, w in ipairs(OTHER_WORDS) do
+		if text:find(w[1], 1, true) then
+			set[w[2]] = true
 		end
 	end
 	slotCache[id] = set
 	return set
+end
+
+-- Calls fn(id, name, sub, minLevel, spell, dur, bind) for every consumable in the database (shipped
+-- and learned), junk left out.
+function DB.ForEach(fn)
+	local seen = {}
+	for _, src in ipairs({ ns.ITEMDB, learned() }) do
+		for id, r in pairs(src) do
+			if not seen[id] and r[NAME] and r[NAME] ~= "" and not ns.NotAConsumable(r[NAME], r[SPELL] or 0, id, r[SUB], r[DUR]) then
+				seen[id] = true
+				fn(id, r[NAME], r[SUB], r[MINLVL] or 0, r[SPELL], r[DUR], r[BIND])
+			end
+		end
+	end
 end
 
 -- opts: { text=, sub= (subclass or nil), usable= (bool), buyable= (bool), slot= (slot key or nil) }

@@ -905,6 +905,8 @@ function ns.CreateCustomItem(fields)
 		rate = fields.rate or 1,
 		perBoss = fields.perBoss or 1,
 		trash = fields.trash or 0,
+		stack = fields.stack, -- its Coverage slot (stacking group)
+		persist = fields.persist,
 	}
 	ns.db.custom[key] = def
 	return key

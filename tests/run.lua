@@ -1769,6 +1769,43 @@ do -- spec defaults for weapon buffs, data durations
 	check(ns.ITEMS["246948"].dur == 30 and ns.ITEMS["12820"].dur == 30, "firewater lasts 30 min")
 end
 
+do -- Coverage suggests from the whole item database (level 25 mage)
+	local savedLevel, savedClass = UnitLevel, UnitClass
+	UnitLevel = function() return 25 end
+	UnitClass = function() return "Mage", "MAGE", 8 end
+	tooltipLines[1711] = { "Scroll of Stamina II", "Use: Increases Stamina by 8 for 30 min." }
+	tooltipLines[3728] = { "Tasty Lion Steak", "Use: Restores 874 health over 27 sec. If you spend at least 10 seconds eating you will become well fed and gain 6 Stamina and Spirit for 15 min." }
+	tooltipLines[250353] = { "Elixir of Lesser Intellect", "Use: Drink to increase your Intellect by 6. Lasts for 1 hour." }
+	ns.Database.ResetItemStats()
+	check(ns.Database.ItemStats(3728).sta == 6 and ns.Database.ItemStats(3728).spi == 6, "food stats read from the tooltip")
+	check(ns.Database.ItemStats(1711).sta == 8, "scroll stats read from the tooltip")
+	local CB = ns.ClassBuffs
+	local function slotOf(cov, key) for _, sl in ipairs(cov) do if sl.slot == key then return sl end end end
+	local function has(sl, id) for _, d in ipairs(sl and sl.extra or {}) do if tonumber(d.id) == id then return d end end end
+	local cov = CB.Coverage("MAGE_ARCANE", nil, true)
+	local scroll = has(slotOf(cov, "stam"), 1711)
+	check(scroll and scroll.fromDB and scroll.note:find("8 Stamina"), "a scroll from the database is suggested for Stamina")
+	check(has(slotOf(cov, "food"), 3728), "leveling food from the database is suggested")
+	local weapon = slotOf(cov, "weapon")
+	local stone = false
+	for _, d in ipairs(weapon and weapon.extra or {}) do if (d.name or ""):find("Stone") or (d.name or ""):find("Weightstone") then stone = true end end
+	check(not stone, "no sharpening stones suggested for a mage")
+	-- ticking one adds it to the list, in its slot
+	local savedView = ns.UI.GetViewSpec
+	ns.UI.GetViewSpec = function() return "MAGE_ARCANE" end
+	ns.UI.CoverageSetTicked(scroll, true)
+	local key = ns.FindItemKey(1711, nil)
+	local _, scopeRaid = ns.UI.CoverageScope()
+	local def = key and ns.GetEffective("MAGE_ARCANE", key, scopeRaid)
+	check(def and def.stack == "stam" and def.on and ns.GetSpecState("MAGE_ARCANE").items[key], "ticking a suggestion adds it, ticked, in its slot")
+	cov = CB.Coverage("MAGE_ARCANE", scopeRaid, true)
+	local ticked = false
+	for _, d in ipairs(slotOf(cov, "stam").items) do if d.key == key then ticked = true end end
+	check(ticked and not has(slotOf(cov, "stam"), 1711), "then it's in the slot, not suggested twice")
+	ns.UI.GetViewSpec = savedView
+	UnitLevel, UnitClass = savedLevel, savedClass
+end
+
 do -- character level: hidden items, leveling rows, level-up news
 	local spec = "WARRIOR_ARMS"
 	local savedLevel = UnitLevel
