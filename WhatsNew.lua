@@ -4,6 +4,20 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.9.0",
+		date = "31 Dec 2026",
+		items = {
+			{ "A new Coverage tab",
+				"Your slots in a list on the left (|cffffd100For your spec|r and |cffffd100Others|r), ranked by how much they matter. Pick one to see every consumable for it, what it does and how many you have, and click to tick it. A bar shows how covered you are." },
+			{ "Weapons per hand",
+				"Dual wielding? The weapon slot has |cffffd100Main hand|r and |cffffd100Off hand|r tabs: put a stone on one hand or both, and the amount to buy follows." },
+			{ "Fewer, tidier slots",
+				"Food is grouped by stat, the spell schools share one slot, Chili, Gift of Arthas and +1 damage are |cffffd100Extras|r, alcohol sits under Stamina, and Brute Force under the stats it gives. Stacking with a group buff shows in green." },
+			{ "Character sheet",
+				"A |cffffd100ConsumePrep|r tab below the character sheet shows or hides your stats panel, which no longer covers the sheet's side tabs." },
+		},
+	},
+	{
 		version = "0.8.3",
 		date = "31 Dec 2026",
 		items = {

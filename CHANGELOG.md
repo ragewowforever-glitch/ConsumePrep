@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.0
 
 ### Added
 - **Coverage is now a slot list**: your slots in a column on the left, ranked by how much they
