@@ -545,6 +545,20 @@ function UI.BuildPreparePage(page)
 	revertAll:SetScript("OnLeave", GameTooltip_Hide)
 	U.P.overrideInfo = Text(page, "GameFontDisableSmall", "")
 	U.P.overrideInfo:SetPoint("LEFT", view, "RIGHT", 10, 0)
+	-- a small reset icon right after "N changes from General" (same as Reset to General)
+	local resetIcon = IconButton(page, "Interface\\Buttons\\UI-RefreshButton", 16)
+	resetIcon:SetScript("OnClick", function()
+		revertAll:Click()
+	end)
+	resetIcon:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Reset to General", 1, 1, 1)
+		GameTooltip:AddLine("Removes this raid's changes, so it follows your General list again.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	resetIcon:SetScript("OnLeave", GameTooltip_Hide)
+	resetIcon:Hide()
+	U.P.resetIcon = resetIcon
 	U.P.raidChecks = {}
 	local prev = raidLabel
 	for _, raid in ipairs(ns.RAIDS) do
@@ -565,6 +579,7 @@ function UI.BuildPreparePage(page)
 	U.P.filter:SetPoint("TOPRIGHT", 0, 1)
 	U.P.overrideInfo:SetPoint("RIGHT", U.P.filter, "LEFT", -6, 0)
 	U.P.overrideInfo:SetWordWrap(false)
+	U.P.overrideInfo:SetJustifyH("LEFT")
 
 	-- column headers
 	local hdr = CreateFrame("Frame", nil, page)
@@ -619,12 +634,16 @@ function UI.BuildPreparePage(page)
 	addItem:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText("Add item", 1, 1, 1)
+		if not UI.editMode then
+			GameTooltip:AddLine("Click Edit first.", 1, 0.82, 0, true)
+		end
 		GameTooltip:AddLine("Search every known consumable by name and add it. You can also add one by hand from there.", nil, nil, nil, true)
 		GameTooltip:AddLine("Tip: you can also drag an item from your bags onto the list.", 0.7, 0.7, 0.7, true)
 		GameTooltip:Show()
 	end)
 	addItem:SetScript("OnLeave", GameTooltip_Hide)
 
+	addItem:SetMotionScriptsWhileDisabled(true) -- (its tooltip says to click Edit)
 	U.P.addItem = addItem
 	local addCat = Button(page, "New category", 100, 22)
 	U.P.addCat = addCat
@@ -710,11 +729,15 @@ function UI.RefreshPrepare()
 	U.P.hideCheck:ClearAllPoints()
 	U.P.hideCheck:SetPoint("LEFT", showRevert and U.P.revertAll or U.P.addCat, "RIGHT", 6, 0)
 	U.P.overrideInfo:SetShown(raid ~= nil)
+	U.P.resetIcon:SetShown(raid ~= nil and ns.CountRaidOverrides(specKey, raid) > 0)
 	if raid then
 		local n = ns.CountRaidOverrides(specKey, raid)
 		U.P.revertAll:SetEnabled(n > 0)
 		U.P.overrideInfo:SetText(n > 0 and string.format("|cff66bbff%d %s from General|r", n, n == 1 and "change" or "changes")
 			or "Same as General")
+		local w = U.P.overrideInfo:GetStringWidth() or 0
+		U.P.resetIcon:ClearAllPoints()
+		U.P.resetIcon:SetPoint("LEFT", U.P.overrideInfo, "LEFT", math.min(w, (U.P.overrideInfo:GetWidth() or w)) + 4, 0)
 	end
 	U.P.hideCheck:SetChecked(s.hideDisabled)
 	U.P.editBtn:SetText(UI.editMode and "Done" or "Edit")
@@ -723,7 +746,7 @@ function UI.RefreshPrepare()
 	else
 		U.P.editBtn:UnlockHighlight()
 	end
-	U.P.addItem:SetEnabled(true) -- adding is always allowed; edit mode is for moving, renaming and removing
+	U.P.addItem:SetEnabled(UI.editMode and true or false)
 	U.P.addCat:SetEnabled(UI.editMode and true or false)
 	local anyOpen = false
 	for _, c in ipairs(ns.db.categories) do

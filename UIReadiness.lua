@@ -174,9 +174,23 @@ local function CreateReadyRow(parent)
 	AddItemHover(row, function(r)
 		return r.def
 	end)
-	row:SetScript("OnClick", function(self)
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	row:SetScript("OnClick", function(self, button)
 		if IsShiftKeyDown() then
 			InsertLink(self.def)
+			return
+		end
+		local def, raid = self.def, UI.ReadyRaid()
+		if button == "RightButton" and def and raid then
+			local r = ns.RaidByKey(raid)
+			OpenMenu(self, function(_, root)
+				root:CreateTitle(def.displayName or def.name)
+				root:CreateButton("Untick for " .. (r and r.name or raid), function()
+					ns.SetRaidFields(UI.GetViewSpec(), raid, def.key, { on = false })
+					ns.Print("Unticked %s for %s.", def.displayName or def.name, r and r.name or raid)
+					UI.Refresh()
+				end)
+			end)
 		end
 	end)
 	return row
@@ -259,9 +273,33 @@ function UI.BuildReadyPage(page)
 		return R.cost:GetText()
 	end
 
-	local note = Text(page, "GameFontDisableSmall", "Counts include bags and bank (open your bank once to update it); alts via Syndicator if enabled in Settings.")
+	local note = Text(page, "GameFontDisableSmall", "Counts include bags, bank (open it once to update), mail and your other characters. Right-click an item to untick it for this raid.")
 	note:SetPoint("BOTTOMLEFT", 2, 10)
-	note:SetPoint("BOTTOMRIGHT", -2, 10)
+	note:SetPoint("BOTTOMRIGHT", -170, 10)
+	note:SetJustifyH("LEFT")
+	-- untick everything ticked only for this raid (back to the General list's picks)
+	R.raidOnlyBtn = Button(page, "", 164, 20)
+	R.raidOnlyBtn:SetPoint("BOTTOMRIGHT", -2, 6)
+	R.raidOnlyBtn:SetScript("OnClick", function(self)
+		local raid, spec = UI.ReadyRaid(), UI.GetViewSpec()
+		local keys = self.keys or {}
+		local r = ns.RaidByKey(raid)
+		UI.Confirm(string.format("Untick the %d items ticked only for %s?\nYour General list's picks stay.", #keys, r and r.name or raid), function()
+			for _, key in ipairs(keys) do
+				ns.SetRaidFields(spec, raid, key, { on = false })
+			end
+			ns.Print("Unticked %d items for %s.", #keys, r and r.name or raid)
+			UI.Refresh()
+		end)
+	end)
+	R.raidOnlyBtn:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText("Ticked only for this raid", 1, 1, 1)
+		GameTooltip:AddLine("Items marked |cff66bbff*|r are ticked in this raid's list but not in General (for example from Coverage). This unticks them for this raid.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	R.raidOnlyBtn:SetScript("OnLeave", GameTooltip_Hide)
+	R.raidOnlyBtn:Hide()
 end
 
 function UI.RefreshReady()
@@ -347,6 +385,15 @@ function UI.RefreshReady()
 			R.cost:SetText("")
 		end
 		R.filter.updateCats()
+		local raidOnlyKeys = {}
+		for _, def in ipairs(r.items) do
+			if def.overridden and def.overridden.on == true and not def.generalOn then
+				raidOnlyKeys[#raidOnlyKeys + 1] = def.key
+			end
+		end
+		R.raidOnlyBtn.keys = raidOnlyKeys
+		R.raidOnlyBtn:SetText(string.format("Untick %d raid-only", #raidOnlyKeys))
+		R.raidOnlyBtn:SetShown(#raidOnlyKeys > 0 and not raid.activity)
 		local shown = 0
 		for _, def in ipairs(r.items) do
 			if UI.FilterMatch("ready", def.displayName or def.name, def.cat) then
@@ -356,7 +403,10 @@ function UI.RefreshReady()
 			row.status:SetTexture(def.readyState == "full" and TEX.ready or (def.readyState == "partial" and TEX.waiting or TEX.notReady))
 			row.icon:SetTexture(ns.ItemIcon(def))
 			row.lock:SetShown(def.id and ns.IsSoulbound(def.id) or false)
-			row.name:SetText(ns.ItemQualityColor(def) .. def.displayName .. "|r")
+			-- ticked only in this raid's list (unticked in General)
+			local raidOnly = def.overridden and def.overridden.on == true and not def.generalOn
+			row.name:SetText((raidOnly and "|cff66bbff*|r " or "") .. ns.ItemQualityColor(def) .. def.displayName .. "|r"
+				.. (raidOnly and " |cff66bbff(this raid only)|r" or ""))
 			SetConflictIcon(row, def, row.name)
 			FitItemHover(row)
 			row.count:SetText(string.format("%s%d|r / %d", def.short == 0 and "|cff55ff55" or (def.have > 0 and "|cffffcc44" or "|cffff5555"), def.have, def.need))

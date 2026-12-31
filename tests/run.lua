@@ -780,6 +780,14 @@ do
 	check(find(ns.BuildPlan(spec), "250329").on, "General unchanged")
 	check(find(ns.BuildPlan(spec, { raid = "HS" }), "250329").overridden, "row marked overridden")
 	check(ns.CountRaidOverrides(spec, "HS") == baseHS + 1, "override counted")
+	do -- the small reset icon next to "N changes from General"
+		local savedPrep = ns.db.prepView
+		ns.UI.SelectTab(1)
+		ns.UI.Refresh()
+		local icon = ns.UI._.P and ns.UI._.P.resetIcon
+		check(icon ~= nil, "a reset icon next to the changes count")
+		ns.db.prepView = savedPrep
+	end
 	-- readiness and tracker use the raid list
 	local hasBrute = false
 	for _, d in ipairs(ns.RaidReadiness(spec, "HS").items) do if d.key == "250329" then hasBrute = true end end

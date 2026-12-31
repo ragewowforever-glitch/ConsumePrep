@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Readiness**: items ticked only in this raid's list (not in General) are marked `*` and
+  "(this raid only)"; right-click an item to untick it for this raid, or use *Untick N raid-only*
+  next to the footer to untick them all.
+- **Prepare**: a small reset icon next to "N changes from General" puts the raid back on your
+  General list (same as *Reset to General*).
+
+### Changed
+- *Add item* needs Edit mode again, like *New category* (its tooltip says so).
+- The Readiness footer says what's counted: bags, bank, mail and your other characters.
+
 ## v0.9.0
 
 ### Added
