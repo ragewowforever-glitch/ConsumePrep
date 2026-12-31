@@ -15,7 +15,7 @@
   instead of having a slot of its own.
 - Stacking with a group buff shows in **green** (a brighter green border, "+ Battle Shout" in
   green). +1 physical damage, Dragonbreath Chili and Gift of Arthas share one **Extras** slot
-  (a section each).
+  (a section each), and alcohol (Rumsey Rum, Gordok Green Grog) is a section of the Stamina slot.
 - **Weapons per hand**: on the Main hand / Off hand tabs, a click puts a stone or oil on that
   hand or takes it off that hand only (one item per hand; off both hands, it's unticked), and
   the amount to buy follows: one weapon's worth per hand.

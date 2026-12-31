@@ -2299,6 +2299,16 @@ do -- coverage and group buffs you count on
 			for _, d in ipairs(list) do if d.key == "250350" or (d.name or ""):find("Brute Force") then found = true end end
 		end
 		check(not bruteSlot and found, "Brute Force: no slot of its own, listed under Strength")
+		local stamSl, alcSlot
+		for _, sl in ipairs(CB.Coverage("WARRIOR_PROT", nil, true)) do
+			if sl.slot == "alcohol" then alcSlot = sl end
+			if sl.slot == "stam" then stamSl = sl end
+		end
+		local rum = false
+		for _, list in ipairs({ stamSl.items, stamSl.options, stamSl.extra }) do
+			for _, d in ipairs(list) do if d.key == "21151" then rum = true end end
+		end
+		check(not alcSlot and rum and stamSl.sections, "alcohol: a section of the Stamina slot")
 	end
 	ns.UI.SelectTab(1)
 	local all = {}

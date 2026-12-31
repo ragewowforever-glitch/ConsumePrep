@@ -231,13 +231,15 @@ CB.SLOT_LABELS = {
 }
 -- The sidebar's order, by how much each slot matters: the big buffs first, the niche ones last.
 local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "int", "sp", "heal", "stam", "crit", "spirit", "mageblood",
-	"weapon", "poison", "imbue", "armor", "hp", "regen", "blasted", "juju_res", "school", "extras", "alcohol" }
+	"weapon", "poison", "imbue", "armor", "hp", "regen", "blasted", "juju_res", "school", "extras" }
 -- slots that share one place in the sidebar (a section each on the right); the items keep
 -- their own group, so what stacks still stacks
 CB.SCHOOL_SLOTS = { "shadow", "fire", "frost", "nature", "holy" }
 CB.MERGED = {
 	{ key = "school", label = "Spell school damage", short = "Schools", parts = CB.SCHOOL_SLOTS },
 	{ key = "extras", label = "Extras", short = "Extras", parts = { "physdmg", "chili", "arthas" } },
+	-- alcohol gives Stamina (and stacks with a Stamina elixir): a section of the Stamina slot
+	{ key = "stam", label = "Stamina", short = "Stamina", parts = { "stam", "alcohol" } },
 }
 
 
@@ -511,7 +513,7 @@ function CB.Coverage(specKey, raidKey, showAll)
 			if sl then
 				merged = merged or { slot = m.key, label = m.label, items = {}, skip = {}, partial = {},
 					options = {}, extra = {}, group = {}, sections = true, parts = m.parts }
-				for _, list in ipairs({ "items", "skip", "partial", "options", "extra" }) do
+				for _, list in ipairs({ "items", "skip", "partial", "options", "extra", "group" }) do
 					for _, d in ipairs(sl[list]) do
 						table.insert(merged[list], d)
 					end
