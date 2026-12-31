@@ -373,22 +373,66 @@ end
 -- options = {unticked defs on your list}, group = { {key=, name=, replaces=} },
 -- state = "ok" | "group" | "clash" | "open" }.
 -- Slots that matter for a role (others are shown with "Show every slot").
-local PHYS = { "flask", "food", "str", "agi", "ap", "crit", "stam", "physdmg", "weapon", "alcohol", "chili", "blasted" }
-local CAST = { "flask", "food", "int", "spirit", "stam", "crit", "sp", "shadow", "fire", "frost", "nature", "holy", "mageblood", "weapon", "blasted" }
-local HEAL = { "flask", "food", "int", "spirit", "stam", "crit", "heal", "mageblood", "weapon", "blasted" }
-local ROLE_SLOTS = { MSTR = PHYS, MAGI = PHYS, HUNTER = PHYS, CASTER = CAST, HEALER = HEAL,
-	TANK = { "flask", "food", "str", "agi", "ap", "stam", "armor", "hp", "regen", "arthas", "physdmg", "weapon", "alcohol", "chili", "blasted", "juju_res" } }
-local function roleSlots(specKey)
+-- The slots that do nothing for a class or spec (the sidebar's "Others" tab). Only what's
+-- certain is listed; everything else counts as yours.
+local MANA_SLOTS = { "int", "spirit", "mageblood" }
+local NO_SPELL = { "sp", "heal", "school" }
+local NO_MELEE = { "str", "agi", "ap" }
+local IRRELEVANT_BY_CLASS = {
+	WARRIOR = { MANA_SLOTS, NO_SPELL, { "imbue", "poison" } },
+	ROGUE = { MANA_SLOTS, NO_SPELL, { "imbue" } },
+	HUNTER = { NO_SPELL, { "poison" } },
+	PALADIN = { { "poison", "imbue" } },
+	SHAMAN = { { "poison" } },
+	MAGE = { NO_MELEE, { "poison", "heal" } },
+	WARLOCK = { NO_MELEE, { "poison", "heal" } },
+	PRIEST = { NO_MELEE, { "poison" } },
+	DRUID = { { "poison" } },
+}
+local IRRELEVANT_BY_SPEC = {
+	PALADIN_HOLY = { NO_MELEE, { "sp", "school" } },
+	SHAMAN_ELE = { NO_MELEE },
+	SHAMAN_RESTO = { NO_MELEE, { "sp", "school" } },
+	PRIEST_HOLY = { { "sp", "school" } },
+	PRIEST_DISC = { { "sp", "school" } },
+	DRUID_BALANCE = { NO_MELEE },
+	DRUID_RESTO = { NO_MELEE, { "sp", "school" } },
+	DRUID_CAT = { NO_SPELL },
+	DRUID_BEAR = { NO_SPELL },
+}
+
+function CB.Irrelevant(specKey)
 	local spec = ns.SPECS[specKey]
 	local set = {}
-	for _, k in ipairs(spec and ROLE_SLOTS[spec.role] or PHYS) do
-		set[k] = true
+	local function add(lists)
+		for _, list in ipairs(lists or {}) do
+			for _, k in ipairs(list) do
+				set[k] = true
+			end
+		end
 	end
-	if spec and spec.class == "ROGUE" then
-		set.poison = true
+	if spec then
+		add(IRRELEVANT_BY_CLASS[spec.class])
+		add(IRRELEVANT_BY_SPEC[specKey])
 	end
-	if spec and (spec.role == "CASTER" or spec.role == "HEALER") then
-		set.imbue = true
+	-- a merged slot's parts go with it
+	for _, m in ipairs(CB.MERGED) do
+		if set[m.key] then
+			for _, k in ipairs(m.parts) do
+				set[k] = true
+			end
+		end
+	end
+	return set
+end
+
+local function roleSlots(specKey)
+	local off = CB.Irrelevant(specKey)
+	local set = {}
+	for key in pairs(CB.SLOT_LABELS) do
+		if not off[key] then
+			set[key] = true
+		end
 	end
 	return set
 end
@@ -541,6 +585,7 @@ function CB.Coverage(specKey, raidKey, showAll)
 		-- shown: what your list or group fills, and the slots your role uses
 		if sl and (showAll or relevant[key] or #sl.items > 0 or #sl.skip > 0 or #sl.partial > 0 or #sl.group > 0) then
 			table.sort(sl.group, function(a, b) return a.name < b.name end)
+			sl.relevant = relevant[key] == true
 			if #sl.items > 1 and clashes(sl.items) then
 				sl.state = "clash"
 			elseif #sl.items > 0 then

@@ -2272,6 +2272,22 @@ do -- coverage and group buffs you count on
 	for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "food" then foodBtn = b end end
 	foodBtn._scripts.OnClick(foodBtn, "LeftButton")
 	check(#SV.shownItems > 0, "food lists its items (in sections by stat)")
+	do -- sidebar tabs: your spec's slots, and the others (only what surely does nothing)
+		local off = CB.Irrelevant("WARRIOR_FURY")
+		check(off.int and off.sp and off.school and not off.str and not off.agi and not off.stam and not off.armor, "warrior: Intellect and spell power are Others, Strength isn't")
+		check(CB.Irrelevant("MAGE_FIRE").str and not CB.Irrelevant("MAGE_FIRE").int, "mage: Strength is Others, Intellect isn't")
+		check(not CB.Irrelevant("ROGUE_COMBAT").poison and CB.Irrelevant("HUNTER_MM").poison, "poisons: a rogue's, not a hunter's")
+		check(not CB.Irrelevant("SHAMAN_ENH").sp and not CB.Irrelevant("PALADIN_RET").int, "hybrids keep spell power and mana")
+		ns.UI.RefreshCoverage()
+		local mineHasInt = false
+		for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "int" then mineHasInt = true end end
+		check(not mineHasInt, "For your spec: no Intellect for a warrior")
+		SV.sideTabs[2]._scripts.OnClick(SV.sideTabs[2])
+		local othersHasInt = false
+		for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "int" then othersHasInt = true end end
+		check(othersHasInt, "Others: Intellect")
+		SV.sideTabs[1]._scripts.OnClick(SV.sideTabs[1])
+	end
 	do -- Brute Force has no slot of its own: it's listed under Strength and Stamina
 		local strSl, bruteSlot
 		for _, sl in ipairs(CB.Coverage("WARRIOR_PROT", nil, true)) do

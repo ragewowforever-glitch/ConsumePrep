@@ -1508,20 +1508,40 @@ end
 
 local function CreateSlotView()
 	local SV = CreateFrame("Frame", nil, CV)
-	SV:SetPoint("TOPLEFT", 14, -148)
+	SV:SetPoint("TOPLEFT", 14, -166)
 	SV:SetPoint("BOTTOMRIGHT", -14, 70)
 	CV.slotView = SV
+	-- the sidebar's tabs: the slots that help your spec, and the others
+	SV.sideTabs = {}
+	for i, t in ipairs({ { "mine", "For your spec" }, { "others", "Others" } }) do
+		local b = Button(SV, t[2], SLOT_W / 2 - 2, 20)
+		b:SetPoint("TOPLEFT", (i - 1) * (SLOT_W / 2 + 2), 0)
+		b:SetScript("OnClick", function()
+			CV.sideTab = t[1]
+			UI.RefreshCoverage()
+		end)
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(t[2], 1, 1, 1)
+			GameTooltip:AddLine(t[1] == "mine" and "Slots that make your class and spec stronger."
+				or "Slots that do nothing for your class and spec (Intellect for a warrior, Strength for a mage...). Anything ticked here still counts.", nil, nil, nil, true)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", GameTooltip_Hide)
+		b.tab, b.label = t[1], t[2]
+		SV.sideTabs[i] = b
+	end
 	SV.left = CreateList(SV)
-	SV.left:SetPoint("TOPLEFT", 0, 0)
+	SV.left:SetPoint("TOPLEFT", 0, -24)
 	SV.left:SetPoint("BOTTOMLEFT", 0, 0)
 	SV.left:SetWidth(SLOT_W)
 	local sep = SV:CreateTexture(nil, "ARTWORK")
 	sep:SetColorTexture(1, 1, 1, 0.08)
-	sep:SetPoint("TOPLEFT", SV.left, "TOPRIGHT", 10, 0)
+	sep:SetPoint("TOPLEFT", SV, "TOPLEFT", SLOT_W + 10, 0)
 	sep:SetPoint("BOTTOMLEFT", SV.left, "BOTTOMRIGHT", 10, 0)
 	sep:SetWidth(1)
 	SV.head = Text(SV, "GameFontNormal", "")
-	SV.head:SetPoint("TOPLEFT", SV.left, "TOPRIGHT", 22, -2)
+	SV.head:SetPoint("TOPLEFT", SV, "TOPLEFT", SLOT_W + 22, -2)
 	SV.head:SetPoint("RIGHT", SV, "RIGHT", 0, 0)
 	SV.head:SetJustifyH("LEFT")
 	SV.hint = Text(SV, "GameFontDisableSmall", "")
@@ -1529,7 +1549,7 @@ local function CreateSlotView()
 	SV.hint:SetPoint("RIGHT", SV, "RIGHT", 0, 0)
 	SV.hint:SetJustifyH("LEFT")
 	SV.right = CreateList(SV)
-	SV.right:SetPoint("TOPLEFT", SV.left, "TOPRIGHT", 20, -40)
+	SV.right:SetPoint("TOPLEFT", SV, "TOPLEFT", SLOT_W + 20, -40)
 	SV.right:SetPoint("BOTTOMRIGHT", 0, 0)
 	-- the weapon slot with two weapons: a tab per hand
 	SV.tabs = {}
@@ -1893,11 +1913,23 @@ local function CreateCoverage(page)
 	head2:SetPoint("TOPLEFT", 14, -126)
 	CV.verdict = Text(CV, "GameFontNormal", "")
 	CV.verdict:SetPoint("LEFT", head2, "RIGHT", 12, 0)
-	CV.all = Check(CV, "Show every slot", function(on)
-		ns.db.settings.coverageAll = on or nil
-		UI.RefreshCoverage()
-	end, "Also show slots your role doesn't usually use (e.g. Intellect for a warrior).")
-	CV.all:SetPoint("TOPRIGHT", -130, -122)
+	-- how covered you are: your consumables (green), then your group's buffs (blue)
+	local barBg = CV:CreateTexture(nil, "ARTWORK")
+	barBg:SetColorTexture(0.15, 0.15, 0.15, 1)
+	barBg:SetPoint("TOPLEFT", 14, -146)
+	barBg:SetPoint("TOPRIGHT", -14, -146)
+	barBg:SetHeight(12)
+	CV.barFill = CV:CreateTexture(nil, "OVERLAY")
+	CV.barFill:SetPoint("TOPLEFT", barBg, "TOPLEFT")
+	CV.barFill:SetHeight(12)
+	CV.barFill:SetColorTexture(0.25, 0.85, 0.3, 1)
+	CV.barGroup = CV:CreateTexture(nil, "OVERLAY")
+	CV.barGroup:SetPoint("TOPLEFT", CV.barFill, "TOPRIGHT")
+	CV.barGroup:SetHeight(12)
+	CV.barGroup:SetColorTexture(0.3, 0.65, 1, 1)
+	CV.barText = Text(CV, "GameFontHighlightSmall", "")
+	CV.barText:SetPoint("CENTER", barBg, "CENTER", 0, 0)
+	CV.barText:SetDrawLayer("OVERLAY", 7)
 	CreateSlotView()
 
 	-- 3. what you don't need with these group buffs
@@ -2124,14 +2156,34 @@ function UI.RefreshCoverage()
 		c:SetChecked(assumed[c.key] == true)
 		c:SetAlpha(following and 0.6 or 1)
 	end
-	CV.all:SetChecked(ns.db.settings.coverageAll == true)
-	local slots = ns.ClassBuffs.Coverage(spec, raid, ns.db.settings.coverageAll)
-	local filled, clashes, open, groupN, stackN = 0, 0, 0, 0, 0
+	local all = ns.ClassBuffs.Coverage(spec, raid, true)
+	-- the sidebar tab: your spec's slots, or the others
+	local mine, others = {}, {}
+	for _, sl in ipairs(all) do
+		table.insert(sl.relevant and mine or others, sl)
+	end
+	local tab = CV.sideTab == "others" and "others" or "mine"
+	for _, b in ipairs(CV.slotView.sideTabs) do
+		b:SetText(string.format("%s (%d)", b.label, b.tab == "mine" and #mine or #others))
+		if b.tab == tab then
+			b:LockHighlight()
+		else
+			b:UnlockHighlight()
+		end
+	end
+	-- counted: your spec's slots, and any other slot you ticked something for
+	local slots = {}
+	for _, sl in ipairs(all) do
+		if sl.relevant or sl.state ~= "open" then
+			slots[#slots + 1] = sl
+		end
+	end
+	local filled, clashes, open, groupN, stackN, mineN = 0, 0, 0, 0, 0, 0
 	for _, sl in ipairs(slots) do
 		if sl.state == "clash" then
-			clashes, filled = clashes + 1, filled + 1
+			clashes, filled, mineN = clashes + 1, filled + 1, mineN + 1
 		elseif sl.state == "ok" then
-			filled = filled + 1
+			filled, mineN = filled + 1, mineN + 1
 		elseif sl.state == "group" then
 			filled, groupN = filled + 1, groupN + 1
 		else
@@ -2141,7 +2193,12 @@ function UI.RefreshCoverage()
 			stackN = stackN + 1
 		end
 	end
-	fillSlotView(slots)
+	fillSlotView(tab == "others" and others or mine)
+	local w = CV:GetWidth() - 28
+	local total = math.max(1, #slots)
+	CV.barFill:SetWidth(math.max(0.01, w * mineN / total))
+	CV.barGroup:SetWidth(math.max(0.01, w * groupN / total))
+	CV.barText:SetText(#slots > 0 and string.format("%d%% covered", math.floor(filled / total * 100 + 0.5)) or "")
 	local stackText = stackN > 0 and string.format("  |cff66ff66+%d stacking|r", stackN) or ""
 	if #slots == 0 then
 		CV.verdict:SetText("")

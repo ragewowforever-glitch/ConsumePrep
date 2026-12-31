@@ -21,6 +21,13 @@
   the amount to buy follows: one weapon's worth per hand.
 - Coverage shows a slot's "don't stack" rule only when two items you ticked there really don't
   stack.
+- The sidebar has two tabs: **For your spec** and **Others**. Others holds only the slots that
+  surely do nothing for your class and spec (Intellect, Spirit and spell power for a warrior or
+  rogue, Strength, Agility and attack power for casters and healers, spell damage for healers,
+  poisons for everyone but rogues...); anything you tick there still counts. It replaces
+  *Show every slot*.
+- A **coverage bar** under "Your slots": green for your consumables, blue for your group's buffs,
+  with the percentage covered.
 
 ### Fixed
 - The stats panel next to the character sheet no longer covers the sheet's side tabs
