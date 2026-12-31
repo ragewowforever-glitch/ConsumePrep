@@ -273,10 +273,11 @@ function UI.BuildReadyPage(page)
 		return R.cost:GetText()
 	end
 
-	local note = Text(page, "GameFontDisableSmall", "Counts include bags, bank (open it once to update), mail and your other characters. Right-click an item to untick it for this raid.")
+	local note = Text(page, "GameFontDisableSmall", "Counts bags, bank (open it once), mail and alts. Right-click an item to untick it for this raid.")
 	note:SetPoint("BOTTOMLEFT", 2, 10)
 	note:SetPoint("BOTTOMRIGHT", -170, 10)
 	note:SetJustifyH("LEFT")
+	note:SetWordWrap(false)
 	-- untick everything ticked only for this raid (back to the General list's picks)
 	R.raidOnlyBtn = Button(page, "", 164, 20)
 	R.raidOnlyBtn:SetPoint("BOTTOMRIGHT", -2, 6)

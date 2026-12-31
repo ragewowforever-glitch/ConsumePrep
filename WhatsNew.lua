@@ -4,6 +4,16 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.9.1",
+		date = "31 Dec 2026",
+		items = {
+			{ "Tidy up a raid's list",
+				"On |cffffd100Readiness|r, items ticked only for that raid are marked |cff66bbff*|r. Right-click one to untick it, or untick them all at once. On |cffffd100Prepare|r, the small reset icon next to \"changes from General\" puts the raid back on your General list." },
+			{ "Simpler bottom bar",
+				"|cffffd100Edit|r is a pencil (a tick while editing), with |cffffd100+ Item|r and |cffffd100+ Category|r next to it. New: |cffffd100Hide empty categories|r." },
+		},
+	},
+	{
 		version = "0.9.0",
 		date = "31 Dec 2026",
 		items = {

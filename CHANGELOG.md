@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.1
 
 ### Added
 - **Readiness**: items ticked only in this raid's list (not in General) are marked `*` and
@@ -15,6 +15,11 @@
 - **Hide empty categories**, under *Hide unticked items* in Prepare's footer: categories with
   nothing to show aren't listed (in edit mode they stay, to drag items into).
 - The Readiness footer says what's counted: bags, bank, mail and your other characters.
+
+### Fixed
+- The stats panel no longer gives warriors and rogues mana from Intellect.
+- The Readiness footer no longer wraps over the gold totals.
+- New screenshots in the README and on CurseForge.
 
 ## v0.9.0
 

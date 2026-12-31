@@ -141,7 +141,8 @@ local function derive(class, d, primary)
 	local out = {}
 	out.ap = (d.ap or 0) + (primary.str or 0) * c.apStr + (primary.agi or 0) * (c.rapAgi or c.apAgi)
 	out.hp = (d.hp or 0) + (primary.sta or 0) * 10
-	out.mana = (d.mana or 0) + (primary.int or 0) * 15
+	-- warriors and rogues have no mana, so Intellect gives them none
+	out.mana = (class == "WARRIOR" or class == "ROGUE") and 0 or (d.mana or 0) + (primary.int or 0) * 15
 	out.crit = (d.crit or 0) + (primary.agi or 0) / c.critAgi
 	out.scrit = (d.scrit or 0) + (c.scritInt and (primary.int or 0) / c.scritInt or 0)
 	out.sp = d.sp or 0
