@@ -167,6 +167,28 @@ add(250335, "Elixir of Greater Fortitude", "ELIXIR", "duration", { dur = 60, sta
 add(3826, "Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "Health regeneration." })
 add(20004, "Major Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "Stronger health regeneration. Doesn't stack with Troll's Blood Elixir." })
 add(13454, "Greater Arcane Elixir", "ELIXIR", "duration", { dur = 60, stack = "sp", note = "+35 spell damage." })
+-- Leveling ranks (WoW Forever), lowest first. The "(for your level)" rows below pick from them.
+add(247754, "Minor Arcane Elixir", "ELIXIR", "duration", { dur = 60, stack = "sp", note = "+5 spell damage." })
+add(250342, "Lesser Arcane Elixir", "ELIXIR", "duration", { dur = 60, stack = "sp", note = "+15 spell damage." })
+add(9155, "Arcane Elixir", "ELIXIR", "duration", { dur = 60, stack = "sp", note = "+20 spell damage." })
+add(2458, "Elixir of Minor Fortitude", "ELIXIR", "duration", { dur = 60, stack = "hp", note = "+27 max health." })
+add(3825, "Elixir of Lesser Fortitude", "ELIXIR", "duration", { dur = 60, stack = "hp", note = "+120 max health." })
+add(250334, "Elixir of Fortitude", "ELIXIR", "duration", { dur = 60, stack = "hp", note = "+200 max health." })
+add(250339, "Minor Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "+3 mana per 5 sec." })
+add(250340, "Lesser Mageblood Elixir", "ELIXIR", "duration", { dur = 60, stack = "mageblood", note = "+6 mana per 5 sec." })
+add(250330, "Minor Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack = "heal", note = "+10 healing." })
+add(250331, "Lesser Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack = "heal", note = "+20 healing." })
+add(250332, "Cleric's Elixir", "ELIXIR", "duration", { dur = 60, stack = "heal", note = "+30 healing." })
+add(250344, "Elixir of Minor Spirit", "ELIXIR", "duration", { dur = 60, stack = "spirit", note = "+3 Spirit." })
+add(250345, "Elixir of Lesser Spirit", "ELIXIR", "duration", { dur = 60, stack = "spirit", note = "+6 Spirit." })
+add(250346, "Elixir of Spirit", "ELIXIR", "duration", { dur = 60, stack = "spirit", note = "+10 Spirit." })
+add(250347, "Elixir of Greater Spirit", "ELIXIR", "duration", { dur = 60, stack = "spirit", note = "+18 Spirit." })
+add(250353, "Elixir of Lesser Intellect", "ELIXIR", "duration", { dur = 60, stack = "int", note = "+6 Intellect." })
+add(250354, "Elixir of Intellect", "ELIXIR", "duration", { dur = 60, stack = "int", note = "+10 Intellect." })
+add(250349, "Elixir of Strength", "ELIXIR", "duration", { dur = 60, stack = "str", note = "+10 Strength." })
+add(3382, "Minor Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "+2 health per 5 sec." })
+add(3388, "Lesser Troll's Blood Elixir", "ELIXIR", "duration", { dur = 60, stack = "regen", note = "+6 health per 5 sec." })
+add(250336, "Elixir of Wicked Regeneration", "ELIXIR", "duration", { dur = 60, stack = "regen", alsoStack = { "mageblood" }, note = "+9 health and +10 mana per 5 sec." })
 add(9264, "Elixir of Shadow Power", "ELIXIR", "duration", { dur = 60, stack = "shadow", note = "+40 Shadow damage." })
 add(6373, "Elixir of Fire Power", "ELIXIR", "duration", { dur = 60, stack = "fire", note = "+10 Fire spell damage (low level)." })
 add(17708, "Elixir of Frost Power", "ELIXIR", "duration", { dur = 60, stack = "frost", note = "+15 Frost spell damage." })
@@ -342,6 +364,24 @@ ns.LADDERS = {
 			{ 13445, 43, "Elixir of Greater Defense" } } },
 	{ key = "L_INT", name = "Intellect elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "int" },
 		rungs = { { 3383, 10, "Elixir of Wisdom" }, { 9179, 37, "Elixir of Greater Intellect" } } },
+	{ key = "L_SP", name = "Spell damage elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "sp" },
+		rungs = { { 247754, 1, "Minor Arcane Elixir" }, { 250342, 25, "Lesser Arcane Elixir" }, { 9155, 37, "Arcane Elixir" },
+			{ 13454, 47, "Greater Arcane Elixir" } } },
+	{ key = "L_FORT", name = "Fortitude elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "hp" },
+		rungs = { { 2458, 2, "Elixir of Minor Fortitude" }, { 3825, 25, "Elixir of Lesser Fortitude" }, { 250334, 45, "Elixir of Fortitude" },
+			{ 250335, 55, "Elixir of Greater Fortitude" } } },
+	{ key = "L_MAGEBLOOD", name = "Mageblood elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "mageblood" },
+		rungs = { { 250339, 5, "Minor Mageblood Elixir" }, { 250340, 25, "Lesser Mageblood Elixir" }, { 20007, 40, "Mageblood Elixir" },
+			{ 250341, 55, "Greater Mageblood Elixir" } } },
+	{ key = "L_CLERIC", name = "Healing elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "heal" },
+		rungs = { { 250330, 5, "Minor Cleric's Elixir" }, { 250331, 25, "Lesser Cleric's Elixir" }, { 250332, 45, "Cleric's Elixir" },
+			{ 250333, 55, "Greater Cleric's Elixir" } } },
+	{ key = "L_SPIRIT", name = "Spirit elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "spirit" },
+		rungs = { { 250344, 5, "Elixir of Minor Spirit" }, { 250345, 25, "Elixir of Lesser Spirit" }, { 250346, 45, "Elixir of Spirit" },
+			{ 250347, 55, "Elixir of Greater Spirit" } } },
+	{ key = "L_TROLL", name = "Troll's Blood elixir (for your level)", cat = "ELIXIR", mode = "duration", opts = { dur = 60, stack = "regen" },
+		rungs = { { 3382, 1, "Minor Troll's Blood Elixir" }, { 3388, 15, "Lesser Troll's Blood Elixir" }, { 3826, 26, "Troll's Blood Elixir" },
+			{ 20004, 53, "Major Troll's Blood Elixir" } } },
 	{ key = "L_SHARP", name = "Sharpening stone (for your level)", cat = "WEAPON", mode = "duration", opts = { dur = 30, persist = true, stack = "weapon" },
 		rungs = { { 2862, 1, "Rough Sharpening Stone" }, { 2863, 5, "Coarse Sharpening Stone" }, { 2871, 15, "Heavy Sharpening Stone" },
 			{ 7964, 25, "Solid Sharpening Stone" }, { 12404, 35, "Dense Sharpening Stone" } } },
@@ -383,12 +423,12 @@ for _, l in ipairs(ns.LADDERS) do
 end
 -- Leveling rows each role starts with (ticked).
 ns.LADDER_ROLES = {
-	TANK = { "L_HEAL", "L_STR", "L_DEF", "L_SHARP" },
+	TANK = { "L_HEAL", "L_STR", "L_DEF", "L_SHARP", "L_FORT" },
 	MSTR = { "L_HEAL", "L_STR", "L_SHARP" },
 	MAGI = { "L_HEAL", "L_AGI", "L_SHARP" },
 	HUNTER = { "L_HEAL", "L_AGI" },
-	CASTER = { "L_HEAL", "L_MANA", "L_INT" },
-	HEALER = { "L_MANA", "L_INT", "L_HEAL" },
+	CASTER = { "L_HEAL", "L_MANA", "L_INT", "L_SP" },
+	HEALER = { "L_MANA", "L_INT", "L_HEAL", "L_CLERIC", "L_MAGEBLOOD" },
 }
 
 -- Why items in the same stack group conflict (shown in the conflict warning).

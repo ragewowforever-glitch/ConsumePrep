@@ -498,6 +498,47 @@ function CB.Coverage(specKey, raidKey, showAll)
 		end
 		return a.key < b.key
 	end
+	-- suggestions: one row per item (a "(for your level)" row and the item it picks are the
+	-- same thing), and no ranks you've outgrown (Minor Arcane once Lesser is usable)
+	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
+	local function outgrown(def)
+		local lkey = def.id and ns.LADDER_BY_ITEM and ns.LADDER_BY_ITEM[tonumber(def.id)]
+		local ladder = lkey and ns.ITEMS[lkey] and ns.ITEMS[lkey].ladder
+		if not ladder then
+			return false
+		end
+		local mine, best = nil, nil
+		for _, r in ipairs(ladder.rungs) do
+			if r[1] == tonumber(def.id) then
+				mine = r[2]
+			end
+			if r[2] <= level and (not best or r[2] > best) then
+				best = r[2]
+			end
+		end
+		return mine and best and mine < best
+	end
+	for _, sl in pairs(slots) do
+		local seen = {}
+		for _, list in ipairs({ "items", "skip", "partial", "options" }) do
+			for _, d in ipairs(sl[list]) do
+				if d.id then
+					seen[tonumber(d.id)] = true
+				end
+			end
+		end
+		local kept = {}
+		for _, d in ipairs(sl.extra) do
+			local id = tonumber(d.id)
+			if not (id and seen[id]) and not outgrown(d) then
+				kept[#kept + 1] = d
+				if id then
+					seen[id] = true
+				end
+			end
+		end
+		sl.extra = kept
+	end
 	for _, sl in pairs(slots) do
 		table.sort(sl.items, byPos)
 		table.sort(sl.skip, byPos)

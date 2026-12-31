@@ -10,6 +10,16 @@
 - The item browser has a **Slot** filter, like Coverage's slots: pick *Stamina* with the type
   *Elixir* to see only Stamina elixirs. It reads what an item gives from its preset, the built-in
   stat table, or its tooltip.
+- **Leveling elixirs**: the lower ranks of Arcane, Fortitude, Mageblood, Cleric's, Spirit,
+  Intellect, Strength and Troll's Blood elixirs, and *(for your level)* rows for spell damage,
+  Fortitude, Mageblood, Cleric's, Spirit and Troll's Blood. New casters start with the spell damage
+  row, tanks with Fortitude, healers with Cleric's and Mageblood. Coverage now has something to
+  suggest for these slots while you level.
+
+### Fixed
+- Coverage lists each suggestion once (not the "(for your level)" row and its item), and hides
+  ranks you've outgrown.
+- The item browser shows the item tooltip over the name too, not only the icon.
 
 ## v0.9.1
 

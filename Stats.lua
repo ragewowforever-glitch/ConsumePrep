@@ -13,6 +13,12 @@ ns.Stats = ST
 -- spell crit %. sp: spell damage. heal: healing. armor. mp5 / hp5: per 5 sec.
 -- crit2: the elixir +2% crit (one counts). natural: Natural flask bonus (only in its raids).
 ST.ITEMS = {
+	-- leveling ranks
+	[247754] = { sp = 5 }, [250342] = { sp = 15 }, [9155] = { sp = 20 }, [2458] = { hp = 27 }, [3825] = { hp = 120 },
+	[250334] = { hp = 200 }, [250339] = { mp5 = 3 }, [250340] = { mp5 = 6 }, [250330] = { heal = 10 },
+	[250331] = { heal = 20 }, [250332] = { heal = 30 }, [250344] = { spi = 3 }, [250345] = { spi = 6 },
+	[250346] = { spi = 10 }, [250347] = { spi = 18 }, [250353] = { int = 6 }, [250354] = { int = 10 },
+	[250349] = { str = 10 }, [3382] = { hp5 = 2 }, [3388] = { hp5 = 6 }, [250336] = { hp5 = 9, mp5 = 10 },
 	[274274] = { sta = 30, crit = 2, natural = true }, [274273] = { sta = 30 }, [274276] = { sta = 30 },
 	[274275] = { sta = 30 }, [13510] = { hp = 1200 }, [13512] = { sp = 150 }, [13511] = { mana = 2000 },
 	[13452] = { agi = 25, crit = 2 }, [250351] = { str = 25, crit = 2 }, [9187] = { agi = 25 },

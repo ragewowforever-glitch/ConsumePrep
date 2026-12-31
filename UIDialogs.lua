@@ -940,6 +940,7 @@ function UI.RefreshBrowser()
 		row.icon:SetTexture(r.icon or ns.ItemIcon(def))
 		row.lock:SetShown(r.soulbound or (not r.bindKnown and ns.IsSoulbound(r.id)) or false)
 		row.name:SetText(ns.ItemQualityColor(def) .. r.name .. "|r")
+		FitItemHover(row) -- the tooltip over the name too, not just the icon
 		local kind = r.sub and ns.SubclassName(r.sub) or ""
 		if (r.minLevel or 0) > 1 then
 			kind = kind .. string.format("  |cff%sLv %d|r", r.minLevel > (ns.PlayerLevel() or 60) and "ff5555" or "888888", r.minLevel)
