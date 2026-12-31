@@ -27,7 +27,7 @@
   poisons for everyone but rogues...); anything you tick there still counts. It replaces
   *Show every slot*.
 - A **coverage bar** under "Your slots": green for your consumables, blue for your group's buffs,
-  with the percentage covered.
+  with the percentage covered; hover it for what the colours mean and how many slots each has.
 
 ### Fixed
 - The stats panel next to the character sheet no longer covers the sheet's side tabs

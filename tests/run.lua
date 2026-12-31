@@ -2287,6 +2287,8 @@ do -- coverage and group buffs you count on
 		for _, b in ipairs(SV.shownSlots) do if b.slot.slot == "int" then othersHasInt = true end end
 		check(othersHasInt, "Others: Intellect")
 		SV.sideTabs[1]._scripts.OnClick(SV.sideTabs[1])
+		local bar, info = ns.UI.CoverageBar()
+		check(bar and info and info.total > 0 and pcall(bar._scripts.OnEnter, bar), "coverage bar: tooltip with what the colours mean")
 	end
 	do -- Brute Force has no slot of its own: it's listed under Strength and Stamina
 		local strSl, bruteSlot

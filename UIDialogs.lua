@@ -1930,6 +1930,29 @@ local function CreateCoverage(page)
 	CV.barText = Text(CV, "GameFontHighlightSmall", "")
 	CV.barText:SetPoint("CENTER", barBg, "CENTER", 0, 0)
 	CV.barText:SetDrawLayer("OVERLAY", 7)
+	-- hover: what the colours mean, with the counts
+	local barHover = CreateFrame("Frame", nil, CV)
+	barHover:SetPoint("TOPLEFT", barBg, "TOPLEFT", 0, 2)
+	barHover:SetPoint("BOTTOMRIGHT", barBg, "BOTTOMRIGHT", 0, -2)
+	barHover:EnableMouse(true)
+	barHover:SetScript("OnEnter", function(self)
+		local b = CV.barInfo or {}
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:SetText(string.format("%d of %d slots covered (%d%%)", b.filled or 0, b.total or 0, b.pct or 0), 1, 1, 1)
+		GameTooltip:AddDoubleLine("|cff40d94dGreen|r: your consumables", tostring(b.mine or 0), 0.85, 0.85, 0.85, 1, 1, 1)
+		if (b.stack or 0) > 0 then
+			GameTooltip:AddDoubleLine("   of them stacking with a group buff", tostring(b.stack), 0.4, 1, 0.4, 1, 1, 1)
+		end
+		GameTooltip:AddDoubleLine("|cff4da6ffBlue|r: only your group's buffs", tostring(b.group or 0), 0.85, 0.85, 0.85, 1, 1, 1)
+		GameTooltip:AddDoubleLine("|cff666666Dark|r: empty slots", tostring(b.open or 0), 0.85, 0.85, 0.85, 1, 1, 1)
+		if (b.clash or 0) > 0 then
+			GameTooltip:AddDoubleLine("|cffff7766Of the green|r: two items that don't stack", tostring(b.clash), 0.85, 0.85, 0.85, 1, 1, 1)
+		end
+		GameTooltip:AddLine("Counts the slots for your spec, plus any other slot you ticked something for.", 0.6, 0.6, 0.6, true)
+		GameTooltip:Show()
+	end)
+	barHover:SetScript("OnLeave", GameTooltip_Hide)
+	CV.barHover = barHover
 	CreateSlotView()
 
 	-- 3. what you don't need with these group buffs
@@ -2125,6 +2148,10 @@ function UI.CoverageSlotView()
 	return CV and CV.slotView
 end
 
+function UI.CoverageBar()
+	return CV and CV.barHover, CV and CV.barInfo
+end
+
 function UI.BuildCoveragePage(page)
 	CreateCoverage(page)
 end
@@ -2198,7 +2225,10 @@ function UI.RefreshCoverage()
 	local total = math.max(1, #slots)
 	CV.barFill:SetWidth(math.max(0.01, w * mineN / total))
 	CV.barGroup:SetWidth(math.max(0.01, w * groupN / total))
-	CV.barText:SetText(#slots > 0 and string.format("%d%% covered", math.floor(filled / total * 100 + 0.5)) or "")
+	local pct = math.floor(filled / total * 100 + 0.5)
+	CV.barText:SetText(#slots > 0 and string.format("%d%% covered", pct) or "")
+	CV.barInfo = { filled = filled, total = #slots, pct = #slots > 0 and pct or 0, mine = mineN, group = groupN,
+		open = open, clash = clashes, stack = stackN }
 	local stackText = stackN > 0 and string.format("  |cff66ff66+%d stacking|r", stackN) or ""
 	if #slots == 0 then
 		CV.verdict:SetText("")
