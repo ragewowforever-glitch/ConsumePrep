@@ -9,6 +9,10 @@
   list and what you could add), with its effect, how many you have, and a click to tick or untick
   it. Group buffs that fill the slot are listed at the top.
 
+### Fixed
+- The stats panel next to the character sheet no longer covers the sheet's side tabs
+  (Reputation, PvP and the rest): it sits clear of them.
+
 ## v0.8.3
 
 ### Changed

@@ -2236,6 +2236,26 @@ local function charPanelWanted()
 	return ns.db and ns.db.settings and ns.db.settings.charStats ~= false
 end
 
+-- How far the character sheet's own parts (its side tabs: Reputation, PvP, ...) stick out
+-- past its right edge, so the panel sits clear of them. At least 32 px for the side tabs.
+local function charSheetOverhang(cf)
+	local right = cf.GetRight and cf:GetRight()
+	local most = 32
+	if not right or not cf.GetChildren then
+		return most
+	end
+	for _, child in ipairs({ cf:GetChildren() }) do
+		if child ~= CP and child.IsShown and child:IsShown() and child.GetRight then
+			local r = child:GetRight()
+			-- (only parts hanging just past the edge; something far away isn't part of the sheet)
+			if r and r > right and r - right < 120 then
+				most = math.max(most, math.ceil(r - right))
+			end
+		end
+	end
+	return most
+end
+
 function UI.CharStatsPanel()
 	return CP
 end
@@ -2304,7 +2324,7 @@ function UI.RefreshCharStats()
 		CP.title:SetText("ConsumePrep stats")
 	end
 	CP:ClearAllPoints()
-	CP:SetPoint("TOPLEFT", cf, "TOPRIGHT", 2, 0)
+	CP:SetPoint("TOPLEFT", cf, "TOPRIGHT", charSheetOverhang(cf) + 4, 0)
 	CP:Show()
 	UI.FillStatsPanel(CP, ns.GetCurrentSpec(), UI.ReadyRaid and UI.ReadyRaid() or nil)
 end
