@@ -51,10 +51,11 @@ flasks, elixirs and food for your whole group.
 
 ![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/main/docs/screenshots/quick-check.png)
 
-**6. See your raid night before it starts.** The **Coverage** tab shows your buffs on the pull
-as a buff bar: one icon per slot (flask, food, each stat, crit, weapon), gold where your
-consumable and a group buff **stack**, blue where your group covers it, grey where it's still
-empty. Click a slot to fill it. Tick the group buffs you'll have, or let it **follow your group**
+**6. See your raid night before it starts.** The **Coverage** tab lists your buff slots (flask,
+food, each stat, crit, weapon...), ranked by how much they matter: gold where your consumable
+and a group buff **stack**, blue where your group covers it, grey where it's still empty. Pick a
+slot to see **every consumable that fills it**, what it does and how many you own, and tick the
+one you want. Tick the group buffs you'll have, or let it **follow your group**
 (one blessing per paladin): consumables a raid buff replaces, like Intellect scrolls next to a
 mage, drop off your shopping list. A **stats panel**, next to the window and next to your
 character sheet (C), shows Strength, attack power, health, mana, crit and more **without buffs
