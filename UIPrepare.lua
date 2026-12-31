@@ -604,7 +604,7 @@ function UI.BuildPreparePage(page)
 
 	local list = CreateList(page)
 	list:SetPoint("TOPLEFT", 0, -52)
-	list:SetPoint("BOTTOMRIGHT", 0, 34)
+	list:SetPoint("BOTTOMRIGHT", 0, 38)
 	U.P.list = list
 
 	-- bottom bar
@@ -674,8 +674,19 @@ function UI.BuildPreparePage(page)
 		ns.db.settings.hideDisabled = on
 		UI.Refresh()
 	end)
+	local hideEmpty = Check(page, "Hide empty categories", function(on)
+		ns.db.settings.hideEmptyCats = on or nil
+		UI.Refresh()
+	end, "Categories with nothing to show aren't listed (in edit mode they stay, so you can drag items into them).")
+	-- the two stacked, small
+	for _, c in ipairs({ hide, hideEmpty }) do
+		c:SetSize(16, 16)
+		c:SetHitRectInsets(0, -((c.label:GetStringWidth() or 100) + 4), 0, 0)
+	end
+	hideEmpty:SetPoint("TOPLEFT", hide, "BOTTOMLEFT", 0, 1)
+	U.P.hideEmpty = hideEmpty
 	revertAll:SetPoint("LEFT", addCat, "RIGHT", 4, 0)
-	hide:SetPoint("LEFT", addCat, "RIGHT", 6, 0)
+	hide:SetPoint("BOTTOMLEFT", addCat, "RIGHT", 6, 0)
 	U.P.hideCheck = hide
 
 	local send = Button(page, "Send to Auctionator", 210, 24)
@@ -742,7 +753,7 @@ function UI.RefreshPrepare()
 	local showRevert = raid ~= nil and UI.editMode and true or false
 	U.P.revertAll:SetShown(showRevert)
 	U.P.hideCheck:ClearAllPoints()
-	U.P.hideCheck:SetPoint("LEFT", showRevert and U.P.revertAll or U.P.addCat, "RIGHT", 6, 0)
+	U.P.hideCheck:SetPoint("BOTTOMLEFT", showRevert and U.P.revertAll or U.P.addCat, "RIGHT", 6, 0)
 	U.P.overrideInfo:SetShown(raid ~= nil)
 	U.P.resetIcon:SetShown(raid ~= nil and ns.CountRaidOverrides(specKey, raid) > 0)
 	if raid then
@@ -755,6 +766,7 @@ function UI.RefreshPrepare()
 		U.P.resetIcon:SetPoint("LEFT", U.P.overrideInfo, "LEFT", math.min(w, (U.P.overrideInfo:GetWidth() or w)) + 4, 0)
 	end
 	U.P.hideCheck:SetChecked(s.hideDisabled)
+	U.P.hideEmpty:SetChecked(s.hideEmptyCats == true)
 	U.P.editBtn.icon:SetTexture(UI.editMode and "Interface\\Buttons\\UI-CheckBox-Check"
 		or "Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
 	if UI.editMode then
@@ -797,8 +809,19 @@ function UI.RefreshPrepare()
 			end
 			items = kept
 		end
-		-- categories with nothing matching (and Camp when it's off) aren't shown
-		if items ~= nil and not (filtering and #items == 0) then
+		-- categories with nothing matching (and Camp when it's off) aren't shown; "Hide empty
+		-- categories": nor ones with nothing to show (in edit mode they stay, to drag into)
+		local hideEmpty = false
+		if items ~= nil and s.hideEmptyCats and not UI.editMode then
+			local visible = 0
+			for _, def in ipairs(items) do
+				if all or not (s.hideDisabled and not def.on) then
+					visible = visible + 1
+				end
+			end
+			hideEmpty = visible == 0
+		end
+		if items ~= nil and not (filtering and #items == 0) and not hideEmpty then
 			shownAny = true
 		local enabled = 0
 		for _, def in ipairs(items) do

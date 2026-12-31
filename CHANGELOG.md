@@ -12,6 +12,8 @@
 ### Changed
 - Prepare's bottom bar: **Edit** is a pencil icon (a tick while editing), and the add buttons are
   **+ Item** and **+ Category**. Both need edit mode (their tooltips say so).
+- **Hide empty categories**, under *Hide unticked items* in Prepare's footer: categories with
+  nothing to show aren't listed (in edit mode they stay, to drag items into).
 - The Readiness footer says what's counted: bags, bank, mail and your other characters.
 
 ## v0.9.0
