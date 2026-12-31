@@ -1179,6 +1179,60 @@ local function setTicked(def, on)
 end
 UI.CoverageSetTicked = setTicked
 
+-- Dual wield: put a weapon item on one hand or take it off (the Coverage tab's hand tabs).
+-- One item per hand: what was on that hand moves off it. On neither hand: unticked.
+function UI.CoverageSetHand(sl, def, hand, on)
+	local spec, raid = UI.CoverageScope()
+	local function where(d)
+		local m, o = false, false
+		for _, x in ipairs(sl.hands.main) do
+			m = m or x.key == d.key
+		end
+		for _, x in ipairs(sl.hands.off) do
+			o = o or x.key == d.key
+		end
+		return m, o
+	end
+	local function apply(d, m, o)
+		local fields
+		if not m and not o then
+			fields = { on = false, hand = "__nil" }
+		else
+			fields = { on = true, hand = (m and o) and "both" or (m and "main" or "off") }
+		end
+		if not ns.GetSpecState(spec).items[d.key] then
+			ns.AddItemToSpec(spec, d.key, false)
+		end
+		if raid then
+			ns.SetRaidFields(spec, raid, d.key, fields)
+		else
+			ns.SetSpecFields(spec, d.key, fields)
+		end
+	end
+	if on then
+		-- what's on this hand now moves off it
+		for _, x in ipairs(sl.hands[hand]) do
+			if x.key ~= def.key then
+				local m, o = where(x)
+				if hand == "main" then
+					m = false
+				else
+					o = false
+				end
+				apply(x, m, o)
+			end
+		end
+	end
+	local m, o = where(def)
+	if hand == "main" then
+		m = on
+	else
+		o = on
+	end
+	apply(def, m, o)
+	UI.Refresh()
+end
+
 -- Whether an item is ticked in the list the window shows (General or a raid).
 function UI.CoverageIsTicked(key)
 	local spec, raid = UI.CoverageScope()
@@ -1276,7 +1330,7 @@ function UI.CoverageTooltip(self)
 			if g.replaces then
 				GameTooltip:AddLine("From your group: " .. g.name .. " (replaces consumables for this stat)", 0.4, 0.75, 1, true)
 			elseif #sl.items > 0 then
-				GameTooltip:AddLine("Stacks: " .. g.name .. " adds on top of your consumable. Both count.", 1, 0.82, 0.1, true)
+				GameTooltip:AddLine("Stacks: " .. g.name .. " adds on top of your consumable. Both count.", 0.4, 1, 0.4, true)
 			else
 				GameTooltip:AddLine("From your group: " .. g.name .. " (a consumable here would stack with it)", 0.4, 0.75, 1, true)
 			end
@@ -1294,16 +1348,16 @@ function UI.CoverageTooltip(self)
 			GameTooltip:AddLine("Not on your list: " .. itemList({ unpack(sl.extra, 1, math.min(#sl.extra, 6)) }, false), 0.6, 0.6, 0.6, true)
 		end
 		GameTooltip:AddLine("Click: untick this slot's items (or tick the suggestion).  Right-click: choose items.", 0.4, 1, 0.4, true)
-		local reason = ns.STACK_REASONS[sl.slot]
+		local reason = sl.state == "clash" and ns.STACK_REASONS[sl.slot]
 		if reason then
-			GameTooltip:AddLine(reason, 1, 0.82, 0, true)
+			GameTooltip:AddLine(reason, 1, 0.47, 0.4, true)
 		end
 		GameTooltip:Show()
 	end
 end
 
 local BORDER = { ok = { 0.25, 0.85, 0.3 }, group = { 0.3, 0.65, 1 }, clash = { 1, 0.35, 0.3 }, open = { 0.35, 0.35, 0.35 },
-	stack = { 1, 0.82, 0.1 } }
+	stack = { 0.4, 1, 0.4 } }
 
 -- your consumable and a group buff both count in this slot: the best case
 local function stacks(sl)
@@ -1417,6 +1471,10 @@ local function CreateSlotItemRow(parent)
 		end
 		if IsShiftKeyDown and IsShiftKeyDown() and d.id then
 			InsertLink(d)
+			return
+		end
+		if self.hand and self.slot then
+			UI.CoverageSetHand(self.slot, d, self.hand, not self.inHand)
 			return
 		end
 		local on = not UI.CoverageIsTicked(d.key)
@@ -1600,7 +1658,7 @@ local function fillSlotView(slots)
 			name, icon = mine.displayName or mine.name, ns.ItemIcon(mine)
 			n = ns.GetHave(mine)
 			if g then
-				name = name .. " |cffffd100+ " .. g.name .. "|r"
+				name = name .. " |cff66ff66+ " .. g.name .. "|r"
 			end
 		elseif g then
 			name, icon = "|cff66bbff" .. g.name .. "|r", groupIcon(g)
@@ -1611,7 +1669,7 @@ local function fillSlotView(slots)
 		b.icon:SetDesaturated(sl.state == "open")
 		b.icon:SetAlpha(sl.state == "open" and 0.45 or 1)
 		b.count:SetText(n and (n > 0 and n or "|cffff55550|r") or "")
-		b.label:SetText((stacked and "|cffffd100" or "") .. sl.label)
+		b.label:SetText((stacked and "|cff66ff66" or "") .. sl.label)
 		b.name:SetText(name)
 		b.status:SetTexture(CV_TEX[sl.state])
 	end
@@ -1641,7 +1699,7 @@ local function fillSlotView(slots)
 	local foodStat, sectionLabel
 	if sel.sections then
 		local rank = {}
-		for i, k in ipairs(ns.ClassBuffs.SCHOOL_SLOTS) do
+		for i, k in ipairs(sel.parts or {}) do
 			rank[k] = i
 		end
 		for _, it in ipairs(items) do
@@ -1702,8 +1760,11 @@ local function fillSlotView(slots)
 			return (a.value or 0) > (b.value or 0)
 		end)
 	end
-	local reason = ns.STACK_REASONS[sel.slot]
-	SV.hint:SetText(reason and ("|cffbbaa66" .. reason .. "|r") or "Click an item to tick or untick it. Only one item counts per slot.")
+	-- the stacking rule only when two ticked items here really don't stack
+	local reason = sel.state == "clash" and ns.STACK_REASONS[sel.slot]
+	SV.hint:SetText(reason and ("|cffff7766" .. reason .. "|r")
+		or (hand and "Click an item to put it on this hand or take it off. One item per hand."
+		or "Click an item to tick or untick it."))
 	for _, g in ipairs(sel.group) do
 		local row = right:Acquire("item", CreateSlotItemRow, ITEM_H)
 		row.def, row.groupBuff, row.haveDetail = nil, g, nil
@@ -1730,7 +1791,12 @@ local function fillSlotView(slots)
 		SV.shownItems[#SV.shownItems + 1] = row
 		local n, detail = ns.GetHave(d)
 		row.def, row.groupBuff, row.haveN, row.haveDetail = d, nil, n, detail
-		local ticked = it.kind == "ticked" or it.kind == "clash" or it.kind == "partial" or it.kind == "skip" or it.kind == "otherhand"
+		local ticked = it.kind == "ticked" or it.kind == "clash" or it.kind == "partial" or it.kind == "skip"
+		-- a hand tab: the box shows this hand only
+		row.hand, row.slot, row.inHand = hand, sel, nil
+		if hand then
+			row.inHand = ticked
+		end
 		row.box:Show()
 		row.tick:SetShown(ticked)
 		row.icon:SetTexture(ns.ItemIcon(d))
@@ -2076,7 +2142,7 @@ function UI.RefreshCoverage()
 		end
 	end
 	fillSlotView(slots)
-	local stackText = stackN > 0 and string.format("  |cffffd100+%d stacking|r", stackN) or ""
+	local stackText = stackN > 0 and string.format("  |cff66ff66+%d stacking|r", stackN) or ""
 	if #slots == 0 then
 		CV.verdict:SetText("")
 	elseif open == 0 and clashes == 0 then
@@ -2096,7 +2162,7 @@ function UI.RefreshCoverage()
 	CV.skipText:SetText(#skip > 0 and ("|cffffd100Not needed with these group buffs:|r |cff55ff55" .. itemList(skip, general) .. "|r  |cff888888- these aren't bought now.|r")
 		or "|cff888888Not needed with these group buffs: nothing (Arcane Intellect, Divine Spirit and Fortitude replace consumables).|r")
 	CV.untick:SetEnabled(#skip > 0)
-	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Gold: yours and a group buff stack. Right-click a slot to choose its items.", filled, #slots,
+	CV.summary:SetText(string.format("|cffffffff%d|r of |cffffffff%d|r slots covered%s%s. Bright green: yours and a group buff stack. Right-click a slot to choose its items.", filled, #slots,
 		clashes > 0 and string.format(", |cffff7766%d with two items that don't stack|r", clashes) or "",
 		open > 0 and string.format(", |cffffcc44%d empty|r", open) or ""))
 end

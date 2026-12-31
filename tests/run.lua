@@ -2231,6 +2231,30 @@ do -- coverage and group buffs you count on
 	local oilOff = false
 	for _, r in ipairs(SV.shownItems) do if r.def and r.def.mainHand then oilOff = true end end
 	check(not oilOff, "no oils on the off hand tab")
+	do -- tick per hand: one stone on both, then off one hand only
+		local function wsl()
+			for _, sl in ipairs(CB.Coverage("WARRIOR_FURY", select(2, ns.UI.CoverageScope()))) do
+				if sl.slot == "weapon" then return sl end
+			end
+		end
+		local function plan(key)
+			for _, d in ipairs(ns.BuildPlan("WARRIOR_FURY", { hours = 2, raid = select(2, ns.UI.CoverageScope()) })) do if d.key == key then return d end end
+		end
+		ns.ResetSpec("WARRIOR_FURY")
+		local stone = ns.GetEffective("WARRIOR_FURY", "12404") -- Dense Sharpening Stone
+		for _, d in ipairs(wsl().items) do ns.UI.CoverageSetTicked(d, false) end
+		ns.UI.CoverageSetHand(wsl(), stone, "main", true)
+		check(plan("12404").on and plan("12404").hand == "main" and plan("12404").mult == 1, "stone on the main hand only: one weapon's worth")
+		ns.UI.CoverageSetHand(wsl(), stone, "off", true)
+		check(plan("12404").hand == "both" and plan("12404").mult == 2, "and on the off hand too: both")
+		ns.UI.CoverageSetHand(wsl(), stone, "main", false)
+		local sl = wsl()
+		check(plan("12404").on and plan("12404").hand == "off" and sl.hands.off[1] and sl.hands.off[1].key == "12404"
+			and not sl.hands.main[1], "untick on the main hand: still on the off hand")
+		ns.UI.CoverageSetHand(wsl(), stone, "off", false)
+		check(not plan("12404").on, "off both hands: unticked")
+		ns.ResetSpec("WARRIOR_FURY")
+	end
 	-- spell schools share one slot, ranked low; food is grouped by stat
 	local order, schoolSlot = {}, nil
 	for i, sl in ipairs(CB.Coverage("WARLOCK_DESTRO", nil, true)) do

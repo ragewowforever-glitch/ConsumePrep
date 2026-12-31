@@ -13,6 +13,14 @@
   slot, with a section per school; a dual wielder's weapon slot has **Main hand** / **Off hand**
   tabs (no oils on the off hand); Elixir of Brute Force is listed under Strength and Stamina
   instead of having a slot of its own.
+- Stacking with a group buff shows in **green** (a brighter green border, "+ Battle Shout" in
+  green). +1 physical damage, Dragonbreath Chili and Gift of Arthas share one **Extras** slot
+  (a section each).
+- **Weapons per hand**: on the Main hand / Off hand tabs, a click puts a stone or oil on that
+  hand or takes it off that hand only (one item per hand; off both hands, it's unticked), and
+  the amount to buy follows: one weapon's worth per hand.
+- Coverage shows a slot's "don't stack" rule only when two items you ticked there really don't
+  stack.
 
 ### Fixed
 - The stats panel next to the character sheet no longer covers the sheet's side tabs

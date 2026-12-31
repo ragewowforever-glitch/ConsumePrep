@@ -817,7 +817,7 @@ end
 -- name / id / category. Planning numbers live per spec (see spec entries).
 -------------------------------------------------------------------------------------------
 local DEF_FIELDS = { "name", "id", "cat", "note" }
-local PLAN_FIELDS = { "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "raids", "stack", "pick" }
+local PLAN_FIELDS = { "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "raids", "stack", "pick", "hand" }
 ns.PLAN_FIELDS = PLAN_FIELDS
 
 function ns.GetDef(key)
@@ -1086,7 +1086,7 @@ function ns.GetRaidOverrides(specKey, raidKey)
 	return state.raidOverrides[raidKey]
 end
 
-local RAID_FIELDS = { "on", "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "pick" }
+local RAID_FIELDS = { "on", "mode", "dur", "charges", "mult", "rate", "fixed", "perBoss", "trash", "persist", "pick", "hand" }
 
 -- Sets raid-specific values; values equal to the General list are dropped.
 function ns.SetRaidFields(specKey, raidKey, key, fields)
@@ -2496,11 +2496,18 @@ function ns.BuildPlan(specKey, opts)
 	-- hand), poisons share them separately (a poison stacks with a stone). One ticked item covers
 	-- both hands (x2); with two, or an oil on the main hand, it's one hand each (x1).
 	-- A multiplier you set wins.
+	-- A hand you picked (d.hand: "main", "off" or "both", from the Coverage tab) sets it.
 	for _, kind in ipairs({ "weapon", "poison" }) do
 		local autos, mainHandTaken = {}, false
 		for _, d in ipairs(rows) do
 			if d.stack == kind and d.on and d.applies then
-				if d.multAuto then
+				if d.multAuto and d.hand then
+					d.mult = d.hand == "both" and 2 or 1
+					d.handShared = true
+					d.need = ns.ComputeNeed(d, hours, wipes, s.buffer, bosses)
+					d.buy = s.subtractOwned and math.max(0, d.need - d.have) or d.need
+					mainHandTaken = true
+				elseif d.multAuto then
 					autos[#autos + 1] = d
 				elseif d.mainHand then
 					mainHandTaken = true

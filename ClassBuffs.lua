@@ -231,10 +231,14 @@ CB.SLOT_LABELS = {
 }
 -- The sidebar's order, by how much each slot matters: the big buffs first, the niche ones last.
 local SLOT_ORDER = { "flask", "food", "str", "agi", "ap", "int", "sp", "heal", "stam", "crit", "spirit", "mageblood",
-	"weapon", "poison", "imbue", "armor", "hp", "regen", "physdmg", "blasted", "juju_res", "school", "chili",
-	"arthas", "alcohol" }
--- the spell schools share one slot (a section each on the right)
+	"weapon", "poison", "imbue", "armor", "hp", "regen", "blasted", "juju_res", "school", "extras", "alcohol" }
+-- slots that share one place in the sidebar (a section each on the right); the items keep
+-- their own group, so what stacks still stacks
 CB.SCHOOL_SLOTS = { "shadow", "fire", "frost", "nature", "holy" }
+CB.MERGED = {
+	{ key = "school", label = "Spell school damage", short = "Schools", parts = CB.SCHOOL_SLOTS },
+	{ key = "extras", label = "Extras", short = "Extras", parts = { "physdmg", "chili", "arthas" } },
+}
 
 
 -- The buffs a spec gets from your current group (you included: a priest buffs herself).
@@ -338,8 +342,9 @@ CB.SLOT_SHORT = {
 	arthas = "Arthas", allstats = "All stats",
 }
 table.insert(SLOT_ORDER, 3, "allstats")
-CB.SLOT_LABELS.school = "Spell school damage"
-CB.SLOT_SHORT.school = "Schools"
+for _, m in ipairs(CB.MERGED) do
+	CB.SLOT_LABELS[m.key], CB.SLOT_SHORT[m.key] = m.label, m.short
+end
 
 local function buffName(key)
 	local b = CB.ByKey(key)
@@ -455,41 +460,57 @@ function CB.Coverage(specKey, raidKey, showAll)
 		table.sort(sl.options, byPos)
 		table.sort(sl.extra, function(a, b) return (tonumber(a.id) or 0) > (tonumber(b.id) or 0) end)
 	end
-	-- the five spell schools: one slot, the items keep their school (sections on the right)
-	local school
-	for _, k in ipairs(CB.SCHOOL_SLOTS) do
-		local sl = slots[k]
-		if sl then
-			school = school or { slot = "school", label = CB.SLOT_LABELS.school, items = {}, skip = {}, partial = {},
-				options = {}, extra = {}, group = {}, sections = true }
-			for _, list in ipairs({ "items", "skip", "partial", "options", "extra" }) do
-				for _, d in ipairs(sl[list]) do
-					table.insert(school[list], d)
+	-- merged slots (spell schools, extras): one slot, the items keep their group (sections)
+	for _, m in ipairs(CB.MERGED) do
+		local merged
+		for _, k in ipairs(m.parts) do
+			local sl = slots[k]
+			if sl then
+				merged = merged or { slot = m.key, label = m.label, items = {}, skip = {}, partial = {},
+					options = {}, extra = {}, group = {}, sections = true, parts = m.parts }
+				for _, list in ipairs({ "items", "skip", "partial", "options", "extra" }) do
+					for _, d in ipairs(sl[list]) do
+						table.insert(merged[list], d)
+					end
 				end
+				slots[k] = nil
 			end
-			slots[k] = nil
+			if relevant[k] then
+				relevant[m.key] = true
+			end
 		end
-		if relevant[k] then
-			relevant.school = true
-		end
+		slots[m.key] = merged
 	end
-	slots.school = school
 	-- Two weapons: the weapon slot says what's on each hand (sl.hands.main / .off). One stone
 	-- covers both hands; two ticked items go one per hand; oils only on the main hand.
 	local wsl = slots.weapon
 	if wsl and ns.SpecDualWields(specKey) then
-		local main, off = {}, {}
-		local mainPick
+		local main, off, autos = {}, {}, {}
+		-- the hands you picked first, then the rest the old way
 		for _, d in ipairs(wsl.items) do
-			if d.mainHand then
-				mainPick = mainPick or d
+			if d.hand == "main" or d.hand == "both" then
+				main[#main + 1] = d
+			end
+			if (d.hand == "off" or d.hand == "both") and not d.mainHand then
+				off[#off + 1] = d
+			end
+			if not d.hand then
+				autos[#autos + 1] = d
 			end
 		end
-		mainPick = mainPick or wsl.items[1]
-		if mainPick then
-			main[1] = mainPick
+		local mainPick
+		if #main == 0 then
+			for _, d in ipairs(autos) do
+				if d.mainHand then
+					mainPick = mainPick or d
+				end
+			end
+			mainPick = mainPick or autos[1]
+			if mainPick then
+				main[1] = mainPick
+			end
 		end
-		for _, d in ipairs(wsl.items) do
+		for _, d in ipairs(autos) do
 			if d ~= mainPick then
 				if d.mainHand or #off > 0 then
 					main[#main + 1] = d -- a second oil, or a third item: only one counts
