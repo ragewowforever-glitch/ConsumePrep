@@ -372,7 +372,6 @@ end
 -- a group buff makes pointless}, partial = {ticked defs that lose only this part},
 -- options = {unticked defs on your list}, group = { {key=, name=, replaces=} },
 -- state = "ok" | "group" | "clash" | "open" }.
--- Slots that matter for a role (others are shown with "Show every slot").
 -- The slots that do nothing for a class or spec (the sidebar's "Others" tab). Only what's
 -- certain is listed; everything else counts as yours.
 local MANA_SLOTS = { "int", "spirit", "mageblood" }
