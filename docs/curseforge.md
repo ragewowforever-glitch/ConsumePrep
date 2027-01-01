@@ -13,7 +13,7 @@ Built for **WoW Forever**: Forever item IDs and stacking rules, and the raids **
 and checks work for dungeons, PvP, the open world and leveling (it shows the best potion, elixir
 and stone for your level).
 
-![The Prepare tab](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/prepare.png)
+![The Prepare tab](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/prepare.png?v=3)
 
 ---
 
@@ -32,7 +32,7 @@ elixirs and food you re-apply after a wipe, potions per pull, oil charges, stone
 are counted automatically (no bag addon needed). Each raid shows *Raid ready*, *62% ready*
 or *Nothing yet*, item by item.
 
-![Readiness for Barrow Deeps](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/raid-ready.png)
+![Readiness for Barrow Deeps](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/raid-ready.png?v=3)
 
 **4. Buy everything in one click.** The **ConsumePrep tab at the Auction House** lists what
 you're missing with prices and a **Buy** button that fills in the amount. Or *Send to Auctionator*
@@ -40,16 +40,16 @@ turns it into a shopping list with quantities. Untick what you'll farm yourself,
 With Auctionator's price scans you also see **what the night will cost**: *about 140g to use,
 35g to buy*.
 
-![The ConsumePrep tab at the Auction House](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/auction-house-tab.png)
+![The ConsumePrep tab at the Auction House](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/auction-house-tab.png?v=3)
 
-![The shopping list in Auctionator](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/auctionator-list.png)
+![The shopping list in Auctionator](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/auctionator-list.png?v=3)
 
 **5. Never pull without your buffs.** A small, draggable **buff tracker** shows *Flask 1/1,
 Elixirs 1/2, Food 0/1* at a glance. Click it for a quick check with **Use** buttons for whatever
 is missing from your bags. The **Check** tab does the same in full, and its Raid view checks
 flasks, elixirs and food for your whole group.
 
-![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/quick-check.png)
+![Quick check from the buff tracker](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/quick-check.png?v=3)
 
 **6. See your raid night before it starts.** The **Coverage** tab lists your buff slots (flask,
 food, each stat, crit, weapon...), ranked by how much they matter: gold where your consumable
@@ -61,9 +61,9 @@ mage, drop off your shopping list. A **stats panel**, next to the window and nex
 character sheet (C), shows Strength, attack power, health, mana, crit and more **without buffs
 and with your plan**.
 
-![The Coverage tab with the stats panel](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/coverage.png)
+![The Coverage tab with the stats panel](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/coverage.png?v=3)
 
-![ConsumePrep stats next to the character sheet](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/character-stats.png)
+![ConsumePrep stats next to the character sheet](https://raw.githubusercontent.com/ragewowforever-glitch/ConsumePrep/a72363538e2d42a3977deead185265f3b39725c2/docs/screenshots/character-stats.png?v=3)
 
 **7. Stacking warnings.** Forever's elixir rules are tricky. When two ticked items don't stack,
 a warning icon tells you which ones clash and why (following Wowhead's WoW Forever stacking
