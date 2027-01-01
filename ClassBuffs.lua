@@ -487,6 +487,14 @@ local function weaponSlot(lname, physical, class)
 	end
 end
 
+-- Fixes by item ID for the database suggestions below, when a rule guesses wrong.
+-- SUGGEST_NEVER: never suggested. SUGGEST_ALWAYS: skips the type, name and bind rules
+-- (it still needs your level and a stat the tooltip names).
+CB.SUGGEST_NEVER = {
+}
+CB.SUGGEST_ALWAYS = {
+}
+
 local candCache = {}
 local function dbCandidates(specKey)
 	local level = ns.PlayerLevel and ns.PlayerLevel() or 60
@@ -509,27 +517,32 @@ local function dbCandidates(specKey)
 		end
 	end
 	local seenName = {}
+	local never, always = CB.SUGGEST_NEVER, CB.SUGGEST_ALWAYS
 	DB.ForEach(function(id, name, sub, minLevel, _, _, bind)
+		if never[id] or (minLevel or 0) > level then
+			return
+		end
+		local forced = always[id]
 		-- bound on pickup or quest items can't be bought; flasks are all presets; potions are
 		-- combat potions (their own cooldown), not a slot; bandages and explosives aren't buffs
-		if (minLevel or 0) > level or ns.ITEMS[tostring(id)] or (ns.LADDER_BY_ITEM and ns.LADDER_BY_ITEM[id])
-			or sub == 0 or sub == 1 or sub == 3 or sub == 7 then
+		if ns.ITEMS[tostring(id)] or (ns.LADDER_BY_ITEM and ns.LADDER_BY_ITEM[id])
+			or (not forced and (sub == 0 or sub == 1 or sub == 3 or sub == 7)) then
 			return
 		end
 		local lname = strlower(name)
 		-- only against demons, beasts, ...
-		if presetNames[lname] or seenName[lname] or lname:find("slaying", 1, true) then
+		if seenName[lname] or (not forced and (presetNames[lname] or lname:find("slaying", 1, true))) then
 			return
 		end
 		local wslot = weaponSlot(lname, physical, class)
 		if sub == 8 and not wslot and DB.IsBuffFood(id) then
 			sub = 5 -- food the game files under "Other" (feasts, some Forever food)
 		end
-		if wslot == false or (sub == 8 and not wslot) then
+		if not forced and (wslot == false or (sub == 8 and not wslot)) then
 			return
 		end
 		-- rogues make their poisons (bound on pickup); other bound items can't be bought
-		if (bind == 1 or bind == 4) and wslot ~= "poison" then
+		if not forced and (bind == 1 or bind == 4) and wslot ~= "poison" then
 			return
 		end
 		seenName[lname] = true

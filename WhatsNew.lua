@@ -4,6 +4,16 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.9.2",
+		date = "1 Jan 2027",
+		items = {
+			{ "Made for leveling too",
+				"|cffffd100Coverage|r now suggests consumables for your level from the whole item database: scrolls, leveling food, lower-rank elixirs, spell oils and poisons. Click one to add it to your list." },
+			{ "Better item browser",
+				"|cffffd100Up to my level|r is on by default, a new |cffffd100Slot|r filter shows e.g. only Stamina elixirs, and the item name shows its tooltip." },
+		},
+	},
+	{
 		version = "0.9.1",
 		date = "31 Dec 2026",
 		items = {

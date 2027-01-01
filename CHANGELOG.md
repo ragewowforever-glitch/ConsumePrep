@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.2
 
 ### Changed
 - The item browser's **Up to my level** checkbox (was "Usable at my level") is on by default
@@ -27,6 +27,8 @@
 - Coverage lists each suggestion once (not the "(for your level)" row and its item), and hides
   ranks you've outgrown.
 - The item browser shows the item tooltip over the name too, not only the icon.
+- Coverage suggestions include food the game files under "Other" (level 55 Forever food) and
+  teas that give Healing Power. Wrong guesses can be fixed by item ID (never / always suggest).
 
 ## v0.9.1
 

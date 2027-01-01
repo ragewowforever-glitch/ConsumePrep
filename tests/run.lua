@@ -1786,6 +1786,13 @@ do -- Coverage suggests from the whole item database (level 25 mage)
 	local scroll = has(slotOf(cov, "stam"), 1711)
 	check(scroll and scroll.fromDB and scroll.note:find("8 Stamina"), "a scroll from the database is suggested for Stamina")
 	check(has(slotOf(cov, "food"), 3728), "leveling food from the database is suggested")
+	CB.SUGGEST_NEVER[3728] = true
+	CB.ResetCandidates()
+	check(not has(slotOf(CB.Coverage("MAGE_ARCANE", nil, true), "food"), 3728), "an item on the never list isn't suggested")
+	CB.SUGGEST_NEVER[3728] = nil
+	CB.ResetCandidates()
+	cov = CB.Coverage("MAGE_ARCANE", nil, true)
+	scroll = has(slotOf(cov, "stam"), 1711)
 	local weapon = slotOf(cov, "weapon")
 	local stone = false
 	for _, d in ipairs(weapon and weapon.extra or {}) do if (d.name or ""):find("Stone") or (d.name or ""):find("Weightstone") then stone = true end end
