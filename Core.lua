@@ -161,6 +161,17 @@ local dbProxy = setmetatable({}, {
 	end,
 })
 
+local function deepCopyProfile(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local t = {}
+	for k, x in pairs(v) do
+		t[k] = deepCopyProfile(x)
+	end
+	return t
+end
+
 local function activateProfile(name)
 	ns.profile = ns.root.profiles[name]
 	initProfile(ns.profile)
@@ -210,7 +221,30 @@ function ns.InitDB()
 	while name and not db.profiles[name] and db.profileRenames and db.profileRenames[name] and hops < 20 do
 		name, hops = db.profileRenames[name], hops + 1
 	end
-	activateProfile(db.profiles[name or ""] and name or "Default")
+	name = db.profiles[name or ""] and name or "Default"
+	-- each character gets its own profile, starting as a copy of Default, so a choice made on
+	-- one character (Leveling, a list change) doesn't change the others. Picking Default (or any profile) later sticks.
+	if not cdb.ownProfile then
+		local me = UnitName and UnitName("player")
+		if me and me ~= "" and me ~= _G.UNKNOWNOBJECT then
+			local realm = GetRealmName and GetRealmName()
+			local own = (realm and realm ~= "") and (me .. " - " .. realm) or me
+			if #own > 40 then
+				own = me
+			end
+			if not db.profiles[own] then
+				db.profiles[own] = deepCopyProfile(db.profiles.Default)
+			end
+			if db.profileRenames then
+				db.profileRenames[own] = nil
+			end
+			if cdb.profile == nil or name == "Default" then
+				name = own
+			end
+			cdb.ownProfile = true
+		end
+	end
+	activateProfile(name)
 	ns.db = dbProxy
 end
 

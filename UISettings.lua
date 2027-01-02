@@ -432,7 +432,7 @@ function UI.BuildSettingsPage(outer)
 			UI.OpenResetMenu(self)
 		end)
 		L.note("A profile holds your lists for every spec, raid changes, categories, custom items and planning settings.", 16)
-		L.note("Each character remembers its profile. Bag, bank and alt counts are shared by all profiles.", 16)
+		L.note("Each character starts with its own profile (a copy of Default) and remembers the one you pick. Bag, bank and alt counts are shared by all profiles.", 16)
 	end
 
 	---------------------------------------------------------------- Planning

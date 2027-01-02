@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Each character gets its own profile**, named after it and copied from Default the first
+  time it logs in with this version. Picking Leveling on an alt no longer changes your main.
+  Pick Default (or any profile) in Settings to share one again.
+
 ## v0.9.2
 
 ### Changed

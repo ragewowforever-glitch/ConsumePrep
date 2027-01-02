@@ -875,8 +875,15 @@ do
 		settings = { hours = 6 }, chars = { x = 1 }, learned = { ids = { foo = 1 } } }
 	ConsumePrepCharDB = { auto = true }
 	ns.InitDB()
-	check(ns.CurrentProfile() == "Default", "old data goes to Default")
-	check(ns.db.settings.hours == 6 and ns.db.specs.WARRIOR_FURY.items["13452"], "old lists and settings migrated")
+	local pd = ConsumePrepDB.profiles.Default
+	check(pd.settings.hours == 6 and pd.specs.WARRIOR_FURY.items["13452"], "old data goes to Default")
+	check(ns.CurrentProfile() ~= "Default" and ns.CurrentProfile():find("Tester", 1, true), "the character gets its own profile (" .. tostring(ns.CurrentProfile()) .. ")")
+	check(ns.db.settings.hours == 6 and ns.db.specs.WARRIOR_FURY.items["13452"], "old lists and settings migrated, copied from Default")
+	ns.db.settings.hours = 5
+	check(pd.settings.hours == 6, "a change on this character leaves Default alone")
+	ns.SetProfile("Default")
+	ns.InitDB()
+	check(ns.CurrentProfile() == "Default", "picking Default later sticks")
 	check(ConsumePrepDB.specs == nil and ConsumePrepDB.profiles.Default.specs, "root no longer holds profile data")
 	check(ns.db.chars.x == 1 and ns.db.learned.ids.foo == 1, "shared data stays at root")
 	ConsumePrepDB, ConsumePrepCharDB = saved, savedChar
@@ -884,6 +891,7 @@ do
 
 	-- profiles are independent
 	local spec = "WARRIOR_FURY"
+	local home = ns.CurrentProfile()
 	ns.ResetProfile()
 	ns.db.settings.hours = 4
 	ns.db.settings.showTracker = false
@@ -893,7 +901,7 @@ do
 	ns.db.settings.hours = 2
 	ns.SetSpecFields(spec, "13452", { on = false })
 	check(not ns.CopyProfile("Farm"), "duplicate name refused")
-	check(ns.SetProfile("Default"), "switch back")
+	check(ns.SetProfile(home), "switch back")
 	check(ns.db.settings.hours == 4 and ns.GetEffective(spec, "13452").on, "Default unchanged by Farm edits")
 	check(ns.db.settings.showTracker == false, "display settings carried across profiles")
 	check(ns.SetProfile("Fresh") and ns.db.settings.hours == 3, "new profile starts at defaults")
@@ -1054,7 +1062,7 @@ do
 	ConsumePrepDB = { profiles = { Default = { specs = { WARRIOR_PROT = { nextPos = 5, items = {
 		["20004"] = { on = true, pos = 3 }, ["13453"] = { on = true, pos = 2 } },
 		raidOverrides = { HS = { ["20004"] = { on = false } } } } } } } }
-	ConsumePrepCharDB = { auto = true }
+	ConsumePrepCharDB = { auto = true, ownProfile = true }
 	ns.InitDB()
 	local st = ns.db.specs.WARRIOR_PROT
 	check(st.items["3826"] and st.items["3826"].on and st.items["3826"].pos == 3, "Troll's Blood takes Major's tick and place")
@@ -1080,7 +1088,7 @@ do
 	ConsumePrepDB = { profiles = { Default = { specs = {
 		WARRIOR_PROT = { nextPos = 3, items = { ["13453"] = { on = true, pos = 1 } } },
 		MAGE_FIRE = { nextPos = 2, items = { ["13454"] = { on = true, pos = 1 } } } } } } }
-	ConsumePrepCharDB = { auto = true }
+	ConsumePrepCharDB = { auto = true, ownProfile = true }
 	ns.InitDB()
 	local gs = ns.db.specs.WARRIOR_PROT.items["9206"]
 	check(gs and gs.on == false, "Greater Strength added unticked to saved Protection list")
@@ -1167,7 +1175,7 @@ do
 	ConsumePrepDB = { profiles = { Default = { specs = { WARRIOR_PROT = { nextPos = 3, items = {
 		["13442"] = { on = true, pos = 1, rate = 2 },
 		["13444"] = { on = true, pos = 2, rate = 4, mode = "perHour" } } } } } } }
-	ConsumePrepCharDB = { auto = true }
+	ConsumePrepCharDB = { auto = true, ownProfile = true }
 	ns.InitDB()
 	local it = ns.db.specs.WARRIOR_PROT.items
 	check(it["13442"].perBoss == 1 and it["13442"].rate == nil, "saved rate 2/h becomes 1 per boss")
