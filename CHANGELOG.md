@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.9.3
 
 ### Changed
-- **Each character gets its own profile**, named after it and copied from Default the first
+- **Each character gets its own profile**, named after it (e.g. *Rage Problem*) and copied from Default the first
   time it logs in with this version. Picking Leveling on an alt no longer changes your main.
   Pick Default (or any profile) in Settings to share one again.
 

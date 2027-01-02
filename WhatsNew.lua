@@ -4,6 +4,14 @@ local _, ns = ...
 -- Written for players: what the change lets you do, not how it was built.
 ns.WHATS_NEW = {
 	{
+		version = "0.9.3",
+		date = "2 Jan 2027",
+		items = {
+			{ "A profile for each character",
+				"Each character now has its own profile, named after it and copied from |cffffd100Default|r. Picking |cffffd100Leveling|r on an alt no longer hides the raids on your main. To share one setup again, pick it under |cffffd100Settings > General > Profile|r." },
+		},
+	},
+	{
 		version = "0.9.2",
 		date = "1 Jan 2027",
 		items = {

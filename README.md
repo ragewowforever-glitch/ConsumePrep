@@ -179,7 +179,7 @@ posts a link that other ConsumePrep users click to import your setup.
 General (what you prepare for, Camp, profile and resets), Planning (buffer, subtract owned, bank,
 mail and other characters, level and profession filters), Look & feel (window size 70–200 %, tracker, minimap
 button), Notifications (ready check, expiry warnings, update notice), Usage log, Item database, Import / Export, Help & feedback, About. **Profiles** hold your lists and planning settings; each character
-starts with its own profile (a copy of Default) and remembers the one you pick. **Reset** can reset one raid, one category, one spec or everything.
+starts with its own profile, named after it and copied from Default, and remembers the one you pick. **Reset** can reset one raid, one category, one spec or everything.
 
 ## Slash commands
 

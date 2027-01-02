@@ -225,10 +225,13 @@ function ns.InitDB()
 	-- each character gets its own profile, starting as a copy of Default, so a choice made on
 	-- one character (Leveling, a list change) doesn't change the others. Picking Default (or any profile) later sticks.
 	if not cdb.ownProfile then
-		local me = UnitName and UnitName("player")
+		local me, surname = nil, nil
+		if UnitName then
+			me, surname = UnitName("player")
+		end
 		if me and me ~= "" and me ~= _G.UNKNOWNOBJECT then
-			local realm = GetRealmName and GetRealmName()
-			local own = (realm and realm ~= "") and (me .. " - " .. realm) or me
+			-- named like the character: "Rage Problem" (Forever has surnames)
+			local own = (type(surname) == "string" and surname ~= "") and (me .. " " .. surname) or me
 			if #own > 40 then
 				own = me
 			end

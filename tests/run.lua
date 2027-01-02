@@ -877,7 +877,7 @@ do
 	ns.InitDB()
 	local pd = ConsumePrepDB.profiles.Default
 	check(pd.settings.hours == 6 and pd.specs.WARRIOR_FURY.items["13452"], "old data goes to Default")
-	check(ns.CurrentProfile() ~= "Default" and ns.CurrentProfile():find("Tester", 1, true), "the character gets its own profile (" .. tostring(ns.CurrentProfile()) .. ")")
+	check(ns.CurrentProfile() ~= "Default" and ns.CurrentProfile() == "Tester Surname", "the character gets its own profile (" .. tostring(ns.CurrentProfile()) .. ")")
 	check(ns.db.settings.hours == 6 and ns.db.specs.WARRIOR_FURY.items["13452"], "old lists and settings migrated, copied from Default")
 	ns.db.settings.hours = 5
 	check(pd.settings.hours == 6, "a change on this character leaves Default alone")
